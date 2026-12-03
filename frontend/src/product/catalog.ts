@@ -30,6 +30,7 @@ export const catalogBenefits = (page = 1, search = '', category = '', signal?: A
   if (options.providerId) params.set('provider', options.providerId)
   return api<Page<PublicBenefit>>(`/api/v1/catalog/benefits/?${params}`, { auth: false, signal })
 }
+export const homeProposals = (signal?: AbortSignal) => api<{ results: PublicBenefit[] }>('/api/v1/catalog/home-proposals/', { auth: false, credentials: 'omit', signal })
 export const catalogBenefit = (id: string, signal?: AbortSignal) => api<PublicBenefit>(`/api/v1/catalog/benefits/${encodeURIComponent(id)}/`, { auth: false, signal })
 export const publicNetwork = (page = 1, signal?: AbortSignal) => api<NetworkPage>(`/api/v1/catalog/network/?page=${page}`, { auth: false, signal })
 

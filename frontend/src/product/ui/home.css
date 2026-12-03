@@ -1,0 +1,120 @@
+/* Editorial home: scoped to the public landing page, not the shared catalogue. */
+.product-shell .product-home .home-hero {
+  background: var(--client-petrol) url('/images/ushuaia-harbor.jpg') center / cover;
+  color: white;
+}
+.product-shell .product-home .home-hero::before {
+  content: '';
+  background: linear-gradient(90deg, #092d32e8 0%, #092d32b8 36%, #092d3233 70%, #092d320a 100%);
+}
+.product-shell .product-home .home-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(28px, 4vw, 64px);
+  min-height: 620px;
+  padding-block: 64px 38px;
+}
+.product-shell .product-home .home-hero-copy { align-self: center; min-width: 0; }
+.product-shell .product-home .home-hero-copy > .eyebrow {
+  margin: 0 0 22px;
+  color: #fff4df;
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .16em;
+}
+.product-shell .product-home .home-hero h1 {
+  margin: 0 0 22px;
+  font: 600 clamp(2.6rem, 4.7vw, 4.5rem) / 1.1 Montserrat, sans-serif;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+.product-shell .product-home .home-hero-copy > p:not(.eyebrow) {
+  max-width: 580px;
+  color: #f7f7ef;
+  font-size: 1rem;
+  line-height: 1.75;
+}
+.product-shell .product-home .home-hero .product-hero-actions { gap: 18px; margin-top: 30px; align-items: center; }
+.product-shell .product-home .home-hero .product-hero-actions .button { font-size: .9rem; border-radius: 7px; padding: 14px 22px; }
+.product-shell .product-home .home-hero .button-orange { background: var(--client-orange); color: #182d2d; }
+.product-shell .product-home .home-hero .button-white { color: white; background: transparent; text-decoration: underline; text-underline-offset: 6px; padding-inline: 8px; }
+.product-shell .product-home .home-hero-qr-links { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+.product-shell .product-home .home-hero .home-hero-qr-links .button { min-height: 44px; padding: 6px 0; text-align: start; }
+.product-shell .product-home .home-hero-copy > .home-hero-location { margin: 38px 0 0; font-size: .8rem; letter-spacing: .03em; }
+.product-shell .product-home .home-hero-feature {
+  width: 100%; max-width: 520px; margin: 0; padding: 14px;
+  border: 1px solid #fff8ed; border-radius: 8px;
+  background: #fffdf7; color: var(--client-ink);
+  box-shadow: 0 12px 34px #092d3226;
+}
+.product-shell .product-home .home-hero-feature > span { margin: 0 0 10px; color: var(--client-petrol); font-size: .6rem; font-weight: 600; letter-spacing: .14em; }
+.product-shell .product-home .home-hero-feature .catalog-card {
+  display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1fr); gap: 16px;
+  min-height: 0; border: 0; border-radius: 0; background: transparent;
+  box-shadow: none; transform: none;
+  animation: home-feature-enter 220ms ease-out both;
+}
+.product-shell .product-home .home-hero-feature .catalog-card > .catalog-photo { width: 100%; height: 100%; min-height: 130px; aspect-ratio: auto; border-radius: 4px; overflow: hidden; }
+.product-shell .product-home .home-hero-feature .catalog-card-copy { min-width: 0; min-height: 0; padding: 0; }
+.product-shell .product-home .home-hero-feature .catalog-card-copy > span { font-size: .65rem; color: #844104; }
+.product-shell .product-home .home-hero-feature .catalog-card-copy h3 { margin: 6px 0; font: 600 1.06rem / 1.35 Montserrat, sans-serif; letter-spacing: -.02em; }
+.product-shell .product-home .home-hero-feature .client-benefit-provider { font-size: .75rem; margin: 0; }
+.product-shell .product-home .home-hero-feature .catalog-card-conditions { font-size: .72rem; line-height: 1.5; margin: 8px 0 0; padding-top: 8px; }
+.product-shell .product-home .home-hero-feature .catalog-card-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: .75rem; color: #984600; text-decoration: underline; text-underline-offset: 4px; }
+.product-shell .product-home .client-featured-controls { justify-content: flex-end; gap: 14px; margin-top: 10px; }
+.product-shell .product-home .client-featured-controls p { color: var(--client-ink); font-size: .75rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.product-shell .product-home .client-featured-benefits :is(.client-featured-controls, .client-featured-list) button { color: var(--client-petrol); border-color: var(--client-border); background: transparent; font-size: .8rem; }
+.product-shell .product-home .client-featured-list { margin: 8px 0 0; gap: 4px; justify-content: flex-end; }
+.product-shell .product-home .client-featured-benefits .client-featured-list button { border-radius: 4px; border-color: transparent; }
+.product-shell .product-home .client-featured-list button[aria-pressed='true'] { color: white; background: var(--client-petrol); }
+.product-shell .product-home .home-hero :is(button, a):focus-visible { outline: 3px solid #ffb55b; outline-offset: 4px; }
+.product-shell .product-home .home-hero-feature :is(button, a):focus-visible { outline-color: var(--client-petrol); }
+.product-shell .product-home .home-hero-feature :is(.catalog-state, .client-empty-state) { color: var(--client-ink); padding: 8px; }
+.product-shell .product-home .home-hero-feature :is(.catalog-state, .client-empty-state) h2 { font-size: 1.1rem; line-height: 1.4; }
+.product-shell .product-home .home-hero-feature .catalog-state p { font-size: .8rem; line-height: 1.6; }
+.product-shell .product-home .home-hero :is(.button, .client-featured-benefits button, a span) { transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
+@keyframes home-feature-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (hover: hover) and (pointer: fine) {
+  .product-shell .product-home .home-hero .button-orange:hover { background: #ff952f; box-shadow: 0 5px 16px #081e2833; transform: translateY(-2px); }
+  .product-shell .product-home .home-hero .button-white:hover { background: #ffffff16; }
+  .product-shell .product-home .client-featured-benefits :is(.client-featured-controls, .client-featured-list) button:not(:disabled):not([aria-pressed='true']):hover { background: #e8ede6; }
+  .product-shell .product-home .home-hero a:hover > span { transform: translateX(3px); }
+}
+/* Transforming the stretched card button would shrink its hit area on press. */
+.product-shell .product-home .home-hero :is(.button, button):not(:disabled, .home-benefit-action):active { transform: translateY(1px); box-shadow: none; }
+@media (max-width: 900px) {
+  .product-shell .product-home .home-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-block: 48px 28px; }
+  .product-shell .product-home .home-hero-copy { max-width: 640px; }
+  .product-shell .product-home .home-hero-feature { justify-self: end; }
+  .product-shell .product-home .home-hero::before { background: linear-gradient(90deg, #092d32e0, #092d3266); }
+}
+@media (max-width: 480px) {
+  .product-shell .product-home .home-hero-grid { width: calc(100% - 32px); gap: 20px; padding-block: 26px 24px; }
+  .product-shell .product-home .home-hero-copy > .home-hero-location { margin-top: 8px; line-height: 1.4; }
+  .product-shell .product-home .home-hero-copy > .eyebrow { margin-bottom: 12px; }
+  .product-shell .product-home .home-hero h1 { margin-bottom: 14px; font-size: clamp(2rem, 9vw, 2.7rem); }
+  .product-shell .product-home .home-hero .product-hero-actions { gap: 4px 12px; margin-top: 16px; }
+  .product-shell .product-home .home-hero .product-hero-actions .button { padding: 12px 14px; font-size: .8rem; }
+  .product-shell .product-home .home-hero-qr-links { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .product-shell .product-home .home-hero .product-hero-actions .home-hero-qr-links .button { justify-content: flex-start; padding: 6px 0; line-height: 1.35; white-space: normal; }
+  .product-shell .product-home .home-hero-feature .catalog-card { grid-template-columns: 88px minmax(0, 1fr); gap: 12px; }
+  .product-shell .product-home .home-hero-feature .catalog-card-copy h3 { font-size: .95rem; }
+  .product-shell .product-home .home-hero-feature .catalog-card-link { font-size: .7rem; }
+}
+@media (min-width: 1120px) {
+  .product-shell .product-home .client-featured-benefits:has(> .client-featured-list) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 14px;
+  }
+  .product-shell .product-home .client-featured-benefits:has(> .client-featured-list) > [role='group'] { grid-column: 1 / -1; }
+  .product-shell .product-home .client-featured-benefits:has(> .client-featured-list) > .client-featured-controls { grid-column: 1; justify-content: flex-start; margin-top: 0; }
+  .product-shell .product-home .client-featured-benefits:has(> .client-featured-list) > .client-featured-list { grid-column: 2; justify-self: end; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-shell .product-home .home-hero :is(.button, .client-featured-benefits button, a span, .catalog-card) { animation: none; transition: none; }
+  .product-shell .product-home .home-hero :is(.button, button, a span):hover,
+  .product-shell .product-home .home-hero :is(.button, button):not(:disabled):active { transform: none; }
+}

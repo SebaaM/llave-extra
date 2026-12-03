@@ -315,7 +315,8 @@ describe('Sesión y cuenta del Cliente', () => {
     render(<ProductApp />)
     await screen.findByRole('heading', { name: 'Recibí nuevas recomendaciones.' })
     fireEvent.click(screen.getByRole('link', { name: 'Crear cuenta con este QR' }))
-    await screen.findByRole('heading', { name: 'Creá tu cuenta' })
+    const registrationHeading = await screen.findByRole('heading', { name: 'Creá tu cuenta' })
+    expect(document.activeElement).toBe(registrationHeading)
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'viajera@example.test' } })
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'Clave-segura-987!' } })
     fireEvent.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
@@ -325,6 +326,58 @@ describe('Sesión y cuenta del Cliente', () => {
     expect(JSON.parse(String(submission?.init?.body))).not.toHaveProperty('role')
     expect(new Headers(submission?.init?.headers).get('X-CSRFToken')).toBe('csrf-producto')
     expect(window.location.pathname).toBe('/ingresar')
+  })
+
+  it.each(['pasted', 'scanned'] as const)('retoma el QR de recomendaciones tras ingresar: %s', async source => {
+    const token = 'qr-recomendaciones-de-prueba'
+    const redemptions: Array<RequestInit | undefined> = []
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/auth/csrf/')) return json({ csrfToken: 'csrf-producto' })
+      if (url.endsWith('/auth/refresh/')) return json({}, 401)
+      if (url.endsWith('/auth/login/')) return json({ access: 'access-demo' })
+      if (url.endsWith('/auth/me/')) return json(tourist)
+      if (url.endsWith('/referrals/redeem/')) {
+        redemptions.push(init)
+        return json({ collaborator_id: 'folder-a', collaborator_name: 'Ana' })
+      }
+      if (url.includes('/folders/folder-a/benefits/')) return json({ count: 0, next: null, previous: null, collaborator: { id: 'folder-a', name: 'Ana' }, results: [] })
+      if (url.endsWith('/me/wallet/')) return json({ balance: 0, redemptions_frozen: false })
+      if (url.endsWith('/me/progress/')) return json({ total: 0, target: 6, completed: false })
+      if (url.endsWith('/me/consumptions/')) return json([])
+      return json({}, 404)
+    }))
+    const ProductApp = await prepareApp('/referencia')
+    render(<ProductApp />)
+    await screen.findByRole('heading', { name: 'Recibí nuevas recomendaciones.' })
+    expect(screen.queryByText(/El código se conserva/)).toBeNull()
+    const code = screen.getByLabelText('Código de recomendaciones') as HTMLInputElement
+    expect(code.placeholder).not.toMatch(/escane/i)
+    if (source === 'pasted') {
+      fireEvent.change(code, { target: { value: '  ' + token + '  ' } })
+    } else {
+      const { navigate } = await import('./navigate')
+      act(() => navigate('/referencia#token=' + token))
+      expect(code.value).toBe(token)
+      expect(window.location.hash).toBe('')
+    }
+    expect(screen.getByText(/El código se conserva/)).toBeTruthy()
+    const signIn = screen.getByRole('link', { name: 'Iniciá sesión para continuar' })
+    expect(signIn.getAttribute('href')).toBe('/ingresar')
+    fireEvent.click(signIn)
+    const signInHeading = await screen.findByRole('heading', { name: 'Qué bueno verte' })
+    expect(document.activeElement).toBe(signInHeading)
+    expect(redemptions).toHaveLength(0)
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe('/ingresar')
+    expect(JSON.stringify([sessionStorage, localStorage])).not.toContain(token)
+    await submitLogin(tourist.email)
+    await screen.findByRole('heading', { name: /Recomendaciones de Ana/ })
+    expect(window.location.pathname).toBe('/referencia')
+    expect(redemptions).toHaveLength(1)
+    expect(redemptions[0]?.method).toBe('POST')
+    expect(new Headers(redemptions[0]?.headers).get('Authorization')).toBe('Bearer access-demo')
+    expect(JSON.parse(String(redemptions[0]?.body))).toEqual({ token })
+    expect(JSON.stringify([sessionStorage, localStorage])).not.toContain(token)
   })
 
   it('explica el requisito de Web Locks al enviar login sin hacer solicitudes', async () => {
@@ -346,6 +399,51 @@ describe('Sesión y cuenta del Cliente', () => {
 })
 
 describe('Validación de visitas del Cliente', () => {
+  it('explica cómo iniciar una visita sin afirmar que recibió un QR', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo) => {
+      const url = String(input)
+      if (url.endsWith('/auth/csrf/')) return json({ csrfToken: 'csrf-producto' })
+      return json({}, 401)
+    }))
+    const ProductApp = await prepareApp('/')
+    render(<ProductApp />)
+    const entry = await screen.findByRole('link', { name: 'QR para validar una visita' })
+    entry.focus()
+    fireEvent.click(entry)
+    const visitHeading = await screen.findByRole('heading', { name: 'Escaneá el QR del negocio' })
+    expect(document.activeElement).toBe(visitHeading)
+    expect(screen.queryByText(/quedó disponible/)).toBeNull()
+    expect(screen.queryByLabelText('PIN del negocio')).toBeNull()
+  })
+
+  it.each(['contenido', 'cabecera'])('retoma el QR del negocio después de ingresar desde %s', async source => {
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo) => {
+      const url = String(input)
+      if (url.endsWith('/auth/csrf/')) return json({ csrfToken: 'csrf-producto' })
+      if (url.endsWith('/auth/refresh/')) return json({}, 401)
+      if (url.endsWith('/auth/login/')) return json({ access: 'access-demo' })
+      if (url.endsWith('/auth/me/')) return json(tourist)
+      if (url.endsWith('/me/wallet/')) return json({ balance: 0, redemptions_frozen: false })
+      if (url.endsWith('/me/progress/')) return json({ total: 0, target: 6, completed: false })
+      if (url.endsWith('/me/consumptions/')) return json([])
+      return json({}, 404)
+    }))
+    const ProductApp = await prepareApp('/consumo', '#token=qr-negocio-de-prueba')
+    render(<ProductApp />)
+    await screen.findByRole('heading', { name: 'Ingresá para validar tu visita.' })
+    expect(screen.getByText(/El QR del negocio quedó disponible/)).toBeTruthy()
+    const signIn = source === 'cabecera'
+      ? within(screen.getByRole('banner')).getByRole('link', { name: 'Ya tengo cuenta' })
+      : within(screen.getByRole('main')).getByRole('link', { name: 'Ingresar' })
+    fireEvent.click(signIn)
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe('/ingresar')
+    await submitLogin(tourist.email)
+    await screen.findByLabelText('PIN del negocio')
+    expect(window.location.pathname).toBe('/consumo')
+    expect(window.location.hash).toBe('')
+    expect((await import('./qr-intent')).consumptionToken).toBe('qr-negocio-de-prueba')
+  })
+
   it('conserva la confirmación de consumo cuando falla la lectura posterior de Mi viaje', async () => {
     let confirmed = false
     let posts = 0

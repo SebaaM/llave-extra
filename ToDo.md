@@ -1,5 +1,18 @@
 # Pendientes
 
+- [x] Conservar el login de `develop` y verificar que el inicio de sesión o el registro desde la cabecera no descarte un QR pendiente. [Verificación](docs/verification/home-editorial/README.md#login-de-develop--0312).
+
+- [x] Administrar hasta tres propuestas ordenadas del inicio y completar huecos con el catálogo público vigente. [Plan y evidencia](docs/superpowers/plans/2026-12-01-editorial-home-proposals.md).
+
+- [x] Presentar Contacto como botón del pie y añadir accesos flotantes a WhatsApp configurado y registro para QR móvil. [Plan y evidencia](docs/superpowers/plans/2026-11-28-public-contact-qr-actions.md).
+
+- [x] Abrir los negocios de la red pública en un modal y simplificar «Cómo funciona» a tres pasos visibles. [Plan y evidencia](docs/superpowers/plans/2026-11-28-public-network-journey.md).
+
+- [x] Corregir las cuatro prioridades de la crítica pública: acceso sin enlace, recorridos QR, jerarquía móvil y estados vacíos de tienda. [Plan y evidencia](docs/superpowers/plans/2026-11-27-public-ux-corrections.md).
+
+- [x] Adaptar el inicio real al prototipo editorial, conservando identidad visual y fuentes públicas vigentes. [Plan](docs/superpowers/plans/2026-11-26-home-editorial.md) · [Verificación](docs/verification/home-editorial/README.md). Integración a develop pendiente de revisión del usuario.
+- [x] Resaltar las bonificaciones explícitas y recuperar el modal en toda la superficie de las tarjetas del inicio, conservando la ficha pública completa. [Verificación](docs/verification/home-editorial/README.md#bonificaciones-y-vista-rápida--2711).
+
 - [ ] Revisar el rediseño del [inicio y catálogo compartidos](docs/verification/rediseno-vista-turista.md) con y sin sesión para todos los roles antes de integrarlo en `develop`.
 
 - [x] Preparar auditoría CI con excepción visible, acotada y con vencimiento para picomatch 4.0.7 sin parche oficial. No equivale a corregir la vulnerabilidad. [Verificación](docs/verification/19-auditoria-picomatch.md).

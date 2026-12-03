@@ -172,7 +172,7 @@ function refreshAfterUnauthorized(rejectedToken: string | null) {
   return refreshAccess()
 }
 
-type RequestOptions = { method?: string; body?: unknown; auth?: boolean; retryAuth?: boolean; idempotencyKey?: string; signal?: AbortSignal }
+type RequestOptions = { method?: string; body?: unknown; auth?: boolean; retryAuth?: boolean; idempotencyKey?: string; signal?: AbortSignal; credentials?: RequestCredentials }
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const url = endpoint(path)
   const method = options.method ?? 'GET'
@@ -198,7 +198,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     if (options.idempotencyKey) headers.set('Idempotency-Key', options.idempotencyKey)
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && url.pathname.startsWith('/api/v1/auth/')) headers.set('X-CSRFToken', await ensureCsrf())
     if ((isPrivate && version !== sessionVersion) || options.signal?.aborted || controller?.signal.aborted) throw new DOMException('Solicitud cancelada', 'AbortError')
-    const response = await fetch(url, { method, headers, body: multipart ? options.body as FormData : options.body === undefined ? undefined : JSON.stringify(options.body), credentials: 'same-origin', cache: 'no-store', signal: controller?.signal ?? options.signal })
+    const response = await fetch(url, { method, headers, body: multipart ? options.body as FormData : options.body === undefined ? undefined : JSON.stringify(options.body), credentials: options.credentials ?? 'same-origin', cache: 'no-store', signal: controller?.signal ?? options.signal })
     if (isPrivate && version !== sessionVersion) throw new DOMException('Sesión reemplazada', 'AbortError')
     if (response.status === 401 && isPrivate && options.retryAuth !== false && retry) {
       const token = await refreshAfterUnauthorized(tokenUsed)

@@ -1,0 +1,156 @@
+.product-home .home-benefit-card {
+  position: relative;
+}
+
+.product-home .home-benefit-action {
+  background: none;
+  border: 0;
+  padding-inline: 0;
+  align-self: start;
+  text-align: start;
+}
+
+/* A single semantic button expands its hit area over the entire card. */
+.product-home .home-benefit-action::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.product-home .home-benefit-card:has(.home-benefit-action:focus-visible) {
+  outline: 3px solid var(--client-petrol);
+  outline-offset: 4px;
+}
+
+.product-home .home-benefit-lead {
+  min-width: 0;
+}
+
+.product-home .home-benefit-lead.has-saving {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: .6rem .9rem;
+  margin-top: .45rem;
+}
+
+.product-home .home-benefit-lead.has-saving > div {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+
+.product-home .home-benefit-lead .home-benefit-saving {
+  display: grid;
+  justify-items: start;
+  align-self: stretch;
+  align-content: start;
+  gap: .18rem;
+  margin: 0;
+  padding-inline-end: .85rem;
+  border-inline-end: 1px solid var(--client-border);
+  color: #9c4300;
+  font-size: .68rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.product-home .home-benefit-saving strong {
+  font: 700 clamp(1.65rem, 3vw, 2.55rem) / 1 Montserrat, sans-serif;
+  letter-spacing: -.055em;
+  white-space: nowrap;
+}
+
+.product-home .home-benefit-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(34rem, calc(100% - 2rem));
+  max-width: calc(100% - 2rem);
+  max-height: calc(100dvh - 2rem);
+  border: 1px solid var(--client-border);
+  border-radius: 12px;
+  background: var(--client-sand);
+  color: var(--client-ink);
+  box-shadow: 0 24px 80px #092d3255;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.product-home .home-benefit-dialog[open] {
+  animation: home-benefit-dialog-in 180ms ease-out both;
+}
+
+.product-home .home-benefit-dialog::backdrop {
+  background: #0a272bc7;
+}
+
+.product-home .home-benefit-dialog-inner {
+  position: relative;
+}
+
+.product-home .home-benefit-dialog .home-benefit-dialog-close {
+  position: absolute;
+  inset: .7rem .7rem auto auto;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--client-border);
+  border-radius: 50%;
+  background: var(--client-sand);
+  color: var(--client-petrol);
+}
+
+.product-home .home-benefit-dialog .home-benefit-dialog-photo {
+  width: 100%;
+  height: clamp(9rem, 26vh, 15rem);
+  min-height: 0;
+  border-radius: 0;
+}
+
+.product-home .home-benefit-dialog-copy {
+  display: grid;
+  gap: .8rem;
+  padding: 1.5rem;
+}
+
+.product-home .home-benefit-dialog-inner:not(:has(.home-benefit-dialog-photo)) .home-benefit-dialog-copy {
+  padding-top: 3.5rem;
+}
+
+.product-home .home-benefit-dialog-copy :is(h2, h3, p) {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.product-home .home-benefit-dialog .home-benefit-dialog-copy h2 {
+  font-size: clamp(1.35rem, 4vw, 1.9rem);
+  line-height: 1.15;
+  color: var(--client-ink);
+}
+
+.product-home .home-benefit-dialog-copy .eyebrow { color: #9c4300; }
+.product-home .home-benefit-dialog-provider { color: var(--client-muted); }
+.product-home .home-benefit-dialog-terms { padding: .85rem; border-inline-start: 3px solid var(--client-orange); background: #f3ede1; }
+.product-home .home-benefit-dialog-terms h3 { font-size: .85rem; }
+.product-home .home-benefit-dialog-copy .button { justify-self: start; margin-top: .3rem; min-height: 44px; }
+.product-home .home-benefit-dialog :is(button, a):focus-visible { outline: 3px solid var(--client-petrol); outline-offset: 3px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .product-home .home-benefit-card:hover .home-benefit-action { text-decoration: underline; text-underline-offset: 4px; }
+  .product-home .home-benefit-dialog .home-benefit-dialog-close:hover { background: #e8ede6; }
+}
+
+@keyframes home-benefit-dialog-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-home .home-benefit-dialog[open] { animation: none; }
+}
