@@ -80,6 +80,7 @@ export const fieldLabels: Record<string, string> = Object.assign(Object.fromEntr
 export const stateLabels: Record<string, string> = { TOURIST: 'Cliente', COLLABORATOR: 'Colaborador', PROVIDER: 'Prestador', ADMIN: 'Administrador', DRAFT: 'Borrador', PUBLISHED: 'Publicado', VALID: 'Válido', ANNULLED: 'Anulado', PENDING_PAYMENT: 'Pendiente de pago', PAID: 'Pagado', READY: 'Preparado', PICKED_UP: 'Entregado', CANCELED: 'Cancelado', EXPIRED: 'Vencido', PAYMENT_REVIEW: 'Pago en revisión', REFUND_PENDING: 'Reintegro pendiente', REFUNDED: 'Reintegrado', OPEN: 'Abierta', APPROVED: 'Aprobada', REJECTED: 'Rechazada', CREDITS: 'Créditos', MONEY: 'Dinero', BLOCKED: 'Bloqueada', PENDING: 'Pendiente', RUNNING: 'En proceso', DONE: 'Completada', SENT: 'Enviada', FAILED: 'Fallida', REVERSAL: 'Reversión', FUNDED: 'Cubierto', FORGIVEN: 'Condonado', EARN: 'Acreditación', REDEEM: 'Canje', ADJUSTMENT: 'Ajuste', CREATE: 'Creación', REFUND: 'Reintegro', RECONCILE: 'Consulta' }
 Object.assign(stateLabels, { disabled: 'Deshabilitado', fake: 'Simulado (desarrollo)', mercadopago: 'Mercado Pago', global: 'General', provider: 'Por prestador', RADIAL: 'Radial', ORBIT: 'Órbita', SAND: 'Arena', OCEAN: 'Océano', HARBOR: 'Puerto', BEAGLE: 'Canal Beagle', ARS: 'Pesos argentinos' })
 const auditActions: Record<string, string> = {
+  'home-proposals.update': 'Propuestas del inicio actualizadas',
   'settings.update': 'Configuración actualizada', 'users.invite': 'Invitación solicitada',
   'providers.assign-user': 'Usuario asignado al prestador', 'providers.unassign-user': 'Usuario desvinculado del prestador',
   'providers.set-pin': 'PIN actualizado', 'providers.rotate-qr': 'QR del prestador renovado',
@@ -95,6 +96,7 @@ const auditActions: Record<string, string> = {
   CANCELLATION_REJECTED: 'Cancelación rechazada', REFUND_REQUESTED: 'Reintegro solicitado', PAYMENT_RETRY: 'Pago reprogramado',
 }
 const auditResources: Record<string, string> = {
+  'home-proposals': 'Propuestas del inicio',
   'settings.general': 'Configuración general', 'settings.catalog': 'Catálogo y red', 'settings.credits': 'Créditos', 'settings.shop': 'Tienda y retiro',
   users: 'Usuarios', providers: 'Prestadores', benefits: 'Beneficios', collaborators: 'Colaboradores', consumptions: 'Consumos',
   wallets: 'Billeteras', adjustments: 'Ajustes de créditos', products: 'Productos', orders: 'Pedidos', cancellations: 'Cancelaciones',

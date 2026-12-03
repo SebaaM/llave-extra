@@ -27,6 +27,12 @@ Entrá en **Beneficios destacados** para buscar por beneficio o prestador y ver 
 
 Un beneficio seleccionado ocupa un cupo aunque todavía no aparezca en el inicio. El carrusel muestra solo los beneficios publicados y vigentes de prestadores publicados cuando el catálogo público está habilitado.
 
+## Propuestas del inicio
+
+En **Propuestas del inicio** (`/gestion/propuestas-inicio`), buscá por beneficio o comercio, agregá hasta tres, ordenalos con **Subir** o **Bajar** y seleccioná **Guardar selección**. Quitar todas las propuestas deja la sección en modo automático. No se modifica el carrusel.
+
+Un beneficio guardado que todavía no está publicado o ya no está vigente no aparece en Inicio. Los espacios libres se completan con ofertas públicas vigentes, dando prioridad a comercios distintos y evitando repetir las del carrusel cuando hay alternativas. Si el catálogo está deshabilitado, la selección no se muestra.
+
 ## Configuración del sitio
 
 Cada pestaña se guarda de manera independiente:

@@ -8,6 +8,7 @@ import { auditActionLabel, auditResourceLabel, fieldLabels, resourceByKey } from
 import { FeaturedBenefitsPage } from './FeaturedBenefitsPage'
 import { FinanceAnalyticsPage } from './FinanceAnalyticsPage'
 import { useAdminLoad } from './hooks'
+import { HomeProposalsPage } from './HomeProposalsPage'
 import { RecordDetail, NewRecord } from './RecordDetail'
 import { ResourceList } from './ResourceList'
 import { keyForRoute } from './routes'
@@ -18,7 +19,7 @@ import { LoadState } from './UI'
 import { formatValue } from './formatValue'
 import './admin.css'
 
-const mainLinks = [['', 'Inicio', '⌂'], ['usuarios', 'Usuarios', '◉'], ['prestadores', 'Prestadores', '▣'], ['beneficios', 'Beneficios', '✳'], ['beneficios-destacados', 'Beneficios destacados', '★'], ['colaboradores', 'Colaboradores', '♡'], ['consumos', 'Consumos', '◫'], ['comisiones', 'Comisiones', '◎'], ['reglas-comisiones', 'Reglas de comisión', '▤'], ['billeteras', 'Billeteras', '▤'], ['ajustes', 'Ajustes de créditos', '↗'], ['productos', 'Productos', '◈'], ['categorias-tienda', 'Categorías de tienda', '▣'], ['pedidos', 'Pedidos', '▦'], ['cancelaciones', 'Cancelaciones', '⊘'], ['reglas-creditos', 'Reglas de créditos', '✦'], ['movimientos-stock', 'Movimientos de stock', '⇅'], ['operaciones-pago', 'Operaciones de pago', '◎'], ['actividad', 'Actividad', '◷'], ['configuracion', 'Configuración', '⚙'], ['cuenta', 'Mi cuenta', '○']] as const
+const mainLinks = [['', 'Inicio', '⌂'], ['usuarios', 'Usuarios', '◉'], ['prestadores', 'Prestadores', '▣'], ['beneficios', 'Beneficios', '✳'], ['beneficios-destacados', 'Beneficios destacados', '★'], ['propuestas-inicio', 'Propuestas del inicio', '✳'], ['colaboradores', 'Colaboradores', '♡'], ['consumos', 'Consumos', '◫'], ['comisiones', 'Comisiones', '◎'], ['reglas-comisiones', 'Reglas de comisión', '▤'], ['billeteras', 'Billeteras', '▤'], ['ajustes', 'Ajustes de créditos', '↗'], ['productos', 'Productos', '◈'], ['categorias-tienda', 'Categorías de tienda', '▣'], ['pedidos', 'Pedidos', '▦'], ['cancelaciones', 'Cancelaciones', '⊘'], ['reglas-creditos', 'Reglas de créditos', '✦'], ['movimientos-stock', 'Movimientos de stock', '⇅'], ['operaciones-pago', 'Operaciones de pago', '◎'], ['actividad', 'Actividad', '◷'], ['configuracion', 'Configuración', '⚙'], ['cuenta', 'Mi cuenta', '○']] as const
 const analyticsLink = ['analitica/visitas', 'Analítica de visitas', '◷'] as const
 const financeLink = ['analitica/actividad', 'Actividad financiera', '↗'] as const
 export function AdminWorkspace({ user, path, search }: { user: User; path: string; search: string }) {
@@ -43,6 +44,7 @@ export function AdminWorkspace({ user, path, search }: { user: User; path: strin
   else if (section === 'actividad') content = <Activity search={search} />
   else if (section === 'comisiones' || section === 'reglas-comisiones') content = <Commissions section={section === 'comisiones' ? 'commissions' : 'commission-rules'} />
   else if (section === 'beneficios-destacados') content = <FeaturedBenefitsPage search={search} />
+  else if (routePath === 'propuestas-inicio') content = <HomeProposalsPage />
   else if (isAnalyticsRoute) content = <VisitAnalyticsPage key={analyticsKey} search={search} />
   else if (isFinanceRoute) content = <FinanceAnalyticsPage search={search} />
   else if (resource) content = parts[1] === 'nuevo' && resource.fields ? <NewRecord key={`${resource.key}:nuevo`} resource={resource} search={search} /> : parts[1] ? <RecordDetail key={`${resource.key}:${parts[1]}`} resource={resource} id={parts[1]} search={search} /> : <ResourceList key={resource.key} resource={resource} search={search} />
