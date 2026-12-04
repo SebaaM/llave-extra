@@ -9,6 +9,9 @@ const provider = { id: 'p1', slug: 'local', name: 'Local seguro', category: 'Pas
 const item = { provider, benefit_id: 'b1', benefit_title: 'Paseo vigente' }
 const presentation = { title: 'Red elegida', layout: 'ORBIT', theme: 'OCEAN', background: 'HARBOR', page_size: 8, interval_seconds: 10, city: 'Ushuaia' }
 const page = (results = [item], extra = {}) => ({ count: 16, next: 'next', previous: null, results, presentation, ...extra })
+const dialogPrototype = HTMLDialogElement.prototype
+const dialogMethods = ['showModal', 'close'].map(name => [name, Object.getOwnPropertyDescriptor(dialogPrototype, name)] as const)
+
 function viewport(mobile = false) {
   const listeners = new Set<() => void>()
   const media = { matches: mobile, addEventListener: vi.fn((_event: string, listener: () => void) => listeners.add(listener)), removeEventListener: vi.fn((_event: string, listener: () => void) => listeners.delete(listener)) }
@@ -17,14 +20,24 @@ function viewport(mobile = false) {
 }
 
 beforeEach(() => {
+  Object.defineProperties(dialogPrototype, {
+    showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true } },
+    close: { configurable: true, value(this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event('close')) } },
+  })
   setAccessToken('sesion-a')
   vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { locks: { request: (_name: string, _options: unknown, callback: () => Promise<unknown>) => callback() } }))
   vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })))
 })
-afterEach(() => { cleanup(); invalidatePrivateState(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+afterEach(() => {
+  cleanup(); invalidatePrivateState(); vi.unstubAllGlobals(); vi.restoreAllMocks()
+  for (const [name, descriptor] of dialogMethods) {
+    if (descriptor) Object.defineProperty(dialogPrototype, name, descriptor)
+    else Reflect.deleteProperty(dialogPrototype, name)
+  }
+})
 
 describe('vista previa de la red', () => {
-  it('selecciona por teclado, abre explícitamente y devuelve foco al cerrar', async () => {
+  it('abre el negocio público por teclado, enlaza la ficha y devuelve foco al cerrar', async () => {
     const user = userEvent.setup()
     const fetcher = vi.fn(async () => json(page()))
     vi.stubGlobal('fetch', fetcher)
@@ -32,13 +45,98 @@ describe('vista previa de la red', () => {
     const node = await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' })
     node.focus()
     await user.keyboard('{Enter}')
-    const preview = screen.getByRole('region', { name: 'Vista previa de Local seguro' })
+    const preview = screen.getByRole('dialog', { name: 'Local seguro' })
+    expect(node.getAttribute('aria-haspopup')).toBe('dialog')
     expect(within(preview).getByRole('heading', { name: 'Local seguro' })).toBe(document.activeElement)
+    expect(within(preview).getByText(/Paseos/)).toBeTruthy()
+    expect(within(preview).getByText('Paseo vigente')).toBeTruthy()
     expect(within(preview).getByRole('link', { name: 'Ver beneficio y condiciones' }).getAttribute('href')).toBe('/beneficios/b1')
     expect(fetcher).toHaveBeenCalledTimes(1)
     await user.click(within(preview).getByRole('button', { name: 'Cerrar vista previa' }))
-    expect(screen.queryByRole('region', { name: /Vista previa/ })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(node)
+  })
+
+  it('devuelve el foco al título de la red si la revalidación retira el diálogo y su botón', async () => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    const fetcher = vi.fn(async () => json(page()))
+    vi.stubGlobal('fetch', fetcher)
+    render(<NetworkCanvas />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' }))
+    expect(screen.getByRole('dialog', { name: 'Local seguro' })).toBeTruthy()
+
+    fireEvent(document, new Event('visibilitychange'))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Red elegida' }))
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2))
+    expect(await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' })).toBeTruthy()
+  })
+
+  it('abre el mismo diálogo desde la lista móvil y devuelve foco al salir con Escape', async () => {
+    viewport(true)
+    vi.stubGlobal('fetch', vi.fn(async () => json(page())))
+    render(<NetworkCanvas />)
+    const list = screen.getByRole('list', { name: 'Negocios de esta página' })
+    const node = await within(list).findByRole('button', { name: 'Local seguro: Paseo vigente' })
+    fireEvent.click(node)
+    const preview = screen.getByRole('dialog', { name: 'Local seguro' })
+    // Native Escape dispatches cancel; jsdom does not implement that default action.
+    fireEvent(preview, new Event('cancel', { cancelable: true }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(node)
+  })
+
+  it('muestra la foto pública disponible sin pedir detalles ni credenciales', async () => {
+    const mediaPath = '/api/v1/catalog/providers/p1/media/'
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:foto-publica')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    const fetcher = vi.fn(async (...[input]: Parameters<typeof fetch>) => new URL(String(input)).pathname === mediaPath
+      ? new Response('foto')
+      : json(page([{ ...item, provider: { ...provider, image_url: mediaPath } }])))
+    vi.stubGlobal('fetch', fetcher)
+    render(<NetworkCanvas />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' }))
+    const preview = screen.getByRole('dialog', { name: 'Local seguro' })
+    const photo = await within(preview).findByRole('img', { name: 'Imagen de Local seguro' })
+    expect(photo.getAttribute('src')).toBe('blob:foto-publica')
+    const paths = fetcher.mock.calls.map(([request]) => new URL(String(request)).pathname)
+    expect(new Set(paths)).toEqual(new Set(['/api/v1/catalog/network/', mediaPath]))
+    expect(fetcher.mock.calls.every(([, init]) => !new Headers(init?.headers).has('Authorization'))).toBe(true)
+  })
+
+  it('solo cierra al clicar el fondo, no dentro del diálogo ni al arrastrar hacia fuera', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(page())))
+    render(<NetworkCanvas />)
+    const node = await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' })
+    fireEvent.click(node)
+    const preview = screen.getByRole('dialog', { name: 'Local seguro' })
+    vi.spyOn(preview, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 40, 300, 300))
+    const inside = { clientX: 60, clientY: 60, button: 0 }
+    const outside = { clientX: 10, clientY: 10, button: 0 }
+    const title = within(preview).getByRole('heading', { name: 'Local seguro' })
+    const click = (target: HTMLElement, coords: MouseEventInit) => {
+      fireEvent(target, new MouseEvent('pointerdown', { ...coords, bubbles: true }))
+      fireEvent.click(target, coords)
+    }
+    click(title, inside)
+    click(preview, inside)
+    fireEvent(title, new MouseEvent('pointerdown', { ...inside, bubbles: true }))
+    fireEvent.click(preview, outside)
+    expect(screen.getByRole('dialog', { name: 'Local seguro' })).toBe(preview)
+    click(preview, outside)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(node)
+  })
+
+  it('conserva la vista previa integrada si el navegador no admite diálogos modales', async () => {
+    Reflect.deleteProperty(dialogPrototype, 'showModal')
+    vi.stubGlobal('fetch', vi.fn(async () => json(page())))
+    render(<NetworkCanvas />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' }))
+    const preview = screen.getByRole('region', { name: 'Vista previa de Local seguro' })
+    expect(within(preview).getByRole('link', { name: 'Ver beneficio y condiciones' }).getAttribute('href')).toBe('/beneficios/b1')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('adapta Red y Lista al ancho conservando página, resultados y foco sin selector manual', async () => {
@@ -85,7 +183,7 @@ describe('vista previa de la red', () => {
     const heading = screen.getByRole('heading', { name: 'Local seguro' })
     screenSize.resize(true)
     expect(document.activeElement).toBe(heading)
-    expect(screen.getByRole('region', { name: 'Vista previa de Local seguro' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Local seguro' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar vista previa' }))
     const list = screen.getByRole('list', { name: 'Negocios de esta página' })
     expect(document.activeElement).toBe(within(list).getByRole('button'))
@@ -98,13 +196,14 @@ describe('vista previa de la red', () => {
       ? new Promise<Response>(resolve => { finish = resolve }) : Promise.resolve(json(page()))))
     render(<NetworkCanvas />)
     fireEvent.click(await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' }))
+    expect(screen.getByRole('dialog', { name: 'Local seguro' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }))
-    expect(screen.queryByRole('region', { name: /Vista previa/ })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
     await act(async () => finish(json(page())))
-    expect(screen.queryByRole('region', { name: /Vista previa/ })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Página anterior' }))
     await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' })
-    expect(screen.queryByRole('region', { name: /Vista previa/ })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('abre el callback privado sin solicitar detalles ni medios públicos', async () => {
@@ -113,6 +212,8 @@ describe('vista previa de la red', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo) => { requests.push(String(input)); return json(page()) }))
     render(<NetworkCanvas folderId="carpeta-a" onOpenProvider={open} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' }))
+    expect(screen.getByRole('region', { name: 'Vista previa de Local seguro' })).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(open).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Ver beneficios de este negocio' }))
     expect(open).toHaveBeenCalledWith('p1')
@@ -215,6 +316,8 @@ describe('vista previa de la red', () => {
     fireEvent.blur(document.activeElement!, { relatedTarget: document.body })
     expect(scheduled).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar vista previa' }))
+    expect(document.activeElement).toBe(node)
+    expect(scheduled).toHaveLength(1)
     fireEvent.blur(node, { relatedTarget: document.body })
     await waitFor(() => expect(scheduled).toHaveLength(2))
   })

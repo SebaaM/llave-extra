@@ -68,12 +68,16 @@ export function ShopPage() {
   const [category, setCategory] = useState('')
   const [sort, setSort] = useState('name')
   const [page, setPage] = useState(1)
-  const [data, setData] = useState<Page | null>(null)
+  const [response, setResponse] = useState<{ url: string; retry: number; data: Page } | null>(null)
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [metadataError, setMetadataError] = useState(false)
   const [retry, setRetry] = useState(0)
+  const requestUrl = catalogUrl(page, query, category, sort)
+  const firstPageUrl = catalogUrl(1, query, category, sort)
+  const hasFilters = Boolean(query.trim() || category)
+  const data = response?.url === requestUrl && response.retry === retry ? response.data : null
 
   useEffect(() => {
     const controller = new AbortController()
@@ -84,26 +88,27 @@ export function ShopPage() {
   useEffect(() => {
     const controller = new AbortController()
     const load = async () => {
-      setLoading(true); setError(false); setData(null)
+      setLoading(true); setError(false); setResponse(null)
       try {
         let result: Page
-        try { result = await api<Page>(catalogUrl(page, query, category, sort), { auth: false, signal: controller.signal }) }
+        try { result = await api<Page>(requestUrl, { auth: false, signal: controller.signal }) }
         catch (cause) {
           if (!(cause instanceof ApiError) || cause.status !== 404 || page === 1) throw cause
-          const first = await api<Page>(catalogUrl(1, query, category, sort), { auth: false, signal: controller.signal })
+          const first = await api<Page>(firstPageUrl, { auth: false, signal: controller.signal })
+          if (controller.signal.aborted) return
           const last = Math.max(1, Math.ceil(first.count / pageSize))
           if (last !== page) { setPage(last); return }
           result = first
         }
-        if (!controller.signal.aborted) setData(result)
+        if (!controller.signal.aborted) setResponse({ url: requestUrl, retry, data: result })
       } catch { if (!controller.signal.aborted) setError(true) }
       finally { if (!controller.signal.aborted) setLoading(false) }
     }
     void load()
     return () => controller.abort()
-  }, [page, query, category, sort, retry])
+  }, [page, requestUrl, firstPageUrl, retry])
 
-  const reset = () => { setQuery(''); setCategory(''); setSort('name'); setPage(1) }
+  const clearFilters = () => { setQuery(''); setCategory(''); setPage(1) }
   const pageCount = Math.max(1, Math.ceil((data?.count ?? 0) / pageSize))
   return <main ref={main} id="contenido" className="shop-page">
     <section className="shop-hero"><div className="content-width shop-hero-grid"><div><p className="eyebrow">LA TIENDA DE LLAVE EXTRA</p><h1>Un pedacito del fin del mundo, con vos.</h1><p>Recuerdos que cuentan tu viaje. Descubrí nuestra propuesta de objetos en 3D inspirados en Ushuaia y empezá a elegir tu favorito.</p><a className="button button-orange" href="#catalogo-tienda">Explorar el catálogo <span aria-hidden="true">↘</span></a><div className="shop-hero-tags"><span>Inspiración fueguina</span><span>Diseños en 3D</span></div></div><div className="shop-hero-art" aria-hidden="true"><div className="shop-orbit" /><ProductArt product={shopExamples[0]} /><span className="shop-hero-stamp">UN RECUERDO<br /><strong>MIL HISTORIAS</strong><span>54° S · USHUAIA</span></span><span className="shop-hero-caption">Ilustración decorativa</span></div></div></section>
@@ -115,7 +120,18 @@ export function ShopPage() {
         {metadataError && <p role="alert">No pudimos cargar las categorías y el retiro. <button onClick={() => setRetry(value => value + 1)}>Reintentar</button></p>}
         {loading && <p role="status">Cargando productos…</p>}
         {error && <div className="shop-empty" role="alert"><h3>No pudimos cargar los productos.</h3><p>Revisá tu conexión y volvé a intentar.</p><button className="button button-dark" onClick={() => setRetry(value => value + 1)}>Reintentar</button></div>}
-        {data && (data.results.length ? <><div className="shop-grid">{data.results.map(product => <ProductCard key={product.id} product={product} />)}</div><nav className="shop-pagination" aria-label="Páginas de productos"><button disabled={!data.previous} onClick={() => setPage(value => value - 1)}>← Anterior</button><span aria-live="polite">Página {page} de {pageCount}</span><button disabled={!data.next} onClick={() => setPage(value => value + 1)}>Siguiente →</button></nav></> : <div className="shop-empty"><h3>No encontramos productos.</h3><p>Probá con otra búsqueda o explorá el catálogo completo.</p><button className="button button-dark" onClick={reset}>Ver todos los productos</button></div>)}
+        {data && (data.results.length ? <>
+          <div className="shop-grid">{data.results.map(product => <ProductCard key={product.id} product={product} />)}</div>
+          <nav className="shop-pagination" aria-label="Páginas de productos"><button disabled={!data.previous} onClick={() => setPage(value => value - 1)}>← Anterior</button><span aria-live="polite">Página {page} de {pageCount}</span><button disabled={!data.next} onClick={() => setPage(value => value + 1)}>Siguiente →</button></nav>
+        </> : !hasFilters && data.count === 0 ? <div className="shop-empty">
+          <h3>Aún no hay productos publicados.</h3>
+          <p>Mientras tanto, podés explorar los beneficios de la red.</p>
+          <ProductLink className="button button-dark" href="/beneficios">Ir a Beneficios</ProductLink>
+        </div> : <div className="shop-empty">
+          <h3>No hay productos que coincidan con tus filtros.</h3>
+          <p>Probá otra búsqueda o volvé a ver el catálogo completo.</p>
+          <button type="button" className="button button-dark" onClick={clearFilters}>Limpiar filtros</button>
+        </div>)}
         {catalog?.pickup && <section className="shop-pickup"><h3>Retiro</h3><p>{catalog.pickup.name} · {catalog.pickup.address}</p><p>{catalog.pickup.hours}</p></section>}
       </section>
       <section className="shop-story"><span className="shop-story-mark" aria-hidden="true">✳</span><div><p className="eyebrow">TU VIAJE SIGUE SUMANDO</p><h2>Viví Ushuaia. Guardá el recuerdo.</h2><p>Los consumos válidos en los prestadores de la red suman créditos a tu viaje. Más adelante vas a poder usarlos para canjear productos de la tienda.</p><ProductLink href="/beneficios">Explorar los beneficios de la red <span aria-hidden="true">→</span></ProductLink></div></section>

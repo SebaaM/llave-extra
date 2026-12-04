@@ -4,7 +4,7 @@ import { publicNetwork } from './catalog'
 import type { NetworkItem, NetworkPage, Presentation } from './catalog'
 import { PublicPhoto } from './CatalogPages'
 import { PrivatePhoto } from './PrivatePhoto'
-import { NetworkPreview } from './NetworkPreview'
+import { NetworkPreview, PublicNetworkPreview } from './NetworkPreview'
 import { messageOf } from './shared'
 
 function NetworkPhoto({ item, folderId, onDenied, onMissing }: { item: NetworkItem; folderId?: string; onDenied: () => void; onMissing: (path: string) => void }) {
@@ -37,7 +37,10 @@ export function NetworkCanvas({ folderId, onOpenProvider, onAccessRevoked, onAva
   // Descartar la selección también si se vuelve luego a la página o carpeta anterior.
   if (selection && selection.key !== key) setSelection(null)
   const previewId = useId()
+  const usePublicDialog = !folderId && typeof window.HTMLDialogElement?.prototype.showModal === 'function'
   const selectedButton = useRef<HTMLButtonElement | null>(null)
+  const networkHeading = useRef<HTMLHeadingElement>(null)
+  const wasPublicDialogOpen = useRef(false)
   const requestRef = useRef<AbortController | null>(null)
   const loading = response.key !== key
   const data = loading ? null : response.data
@@ -101,6 +104,16 @@ export function NetworkCanvas({ folderId, onOpenProvider, onAccessRevoked, onAva
   const nodes = (data?.results ?? []).map(item => missingImages.context === context && missingImages.paths.includes(item.provider.image_url ?? '')
     ? { ...item, provider: { ...item.provider, image_url: null } } : item)
   const selected = selection?.key === key ? nodes.find(item => item.provider.id === selection.id) : undefined
+  const publicDialogOpen = usePublicDialog && Boolean(selected)
+  useLayoutEffect(() => {
+    const wasOpen = wasPublicDialogOpen.current
+    wasPublicDialogOpen.current = publicDialogOpen
+    if (!usePublicDialog || !wasOpen || publicDialogOpen) return
+    // Public revalidation can remove both the dialog and its original button.
+    const trigger = selectedButton.current
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true })
+    else networkHeading.current?.focus()
+  }, [publicDialogOpen, usePublicDialog])
 
   useEffect(() => {
     const visibility = () => { setHidden(document.visibilityState === 'hidden'); if (document.visibilityState === 'visible') setRevision(value => value + 1) }
@@ -129,17 +142,30 @@ export function NetworkCanvas({ folderId, onOpenProvider, onAccessRevoked, onAva
     selectedButton.current = button
     setSelection({ key, id: item.provider.id })
   }
-  const nodeButton = (item: NetworkItem) => <button data-network-id={item.provider.id} ref={button => { if (button && selected?.provider.id === item.provider.id) selectedButton.current = button }} onClick={event => selectItem(item, event.currentTarget)} aria-label={`${item.provider.name}: ${item.benefit_title}`} aria-pressed={selected?.provider.id === item.provider.id} aria-controls={previewId}>
-    <NetworkPhoto key={`${key}:${item.provider.id}`} item={item} folderId={folderId} onDenied={denyMedia} onMissing={missingMedia} /><span>{item.provider.name}</span>{view === 'list' && <span>{item.benefit_title}</span>}
-  </button>
+  const closePreview = () => {
+    wasPublicDialogOpen.current = false
+    setSelection(null)
+    // Restore focus in this event so the rotation stays paused until focus leaves.
+    const trigger = selectedButton.current
+    if (trigger?.isConnected) trigger.focus(usePublicDialog ? { preventScroll: true } : undefined)
+    else if (usePublicDialog) networkHeading.current?.focus()
+  }
+  const nodeButton = (item: NetworkItem) => {
+    const isSelected = selected?.provider.id === item.provider.id
+    return <button data-network-id={item.provider.id} ref={button => { if (button && isSelected) selectedButton.current = button }} onClick={event => selectItem(item, event.currentTarget)} aria-label={`${item.provider.name}: ${item.benefit_title}`} aria-pressed={usePublicDialog ? undefined : isSelected} aria-haspopup={usePublicDialog ? 'dialog' : undefined} aria-controls={!usePublicDialog || isSelected ? previewId : undefined}>
+      <NetworkPhoto key={`${key}:${item.provider.id}`} item={item} folderId={folderId} onDenied={denyMedia} onMissing={missingMedia} /><span>{item.provider.name}</span>{view === 'list' && <span>{item.benefit_title}</span>}
+    </button>
+  }
   return <section ref={section} className={`network-section network-${presentation.theme.toLowerCase()}`} aria-label={presentation.title} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocusWithin(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(false) }}>
-    <div className="content-width network-heading"><div><p className="eyebrow">{folderId ? 'RECOMENDACIONES RECIBIDAS' : 'RED ACTIVA EN USHUAIA'}</p><h2>{presentation.title}</h2><p>Negocios con beneficios vigentes.{view === 'network' && ' Cada punto representa un lugar de la red; su posición es visual y no indica una ubicación real.'}</p></div><span className="network-city">{presentation.city} · Tierra del Fuego</span></div>
+    <div className="content-width network-heading"><div><p className="eyebrow">{folderId ? 'RECOMENDACIONES RECIBIDAS' : 'RED ACTIVA EN USHUAIA'}</p><h2 ref={networkHeading} tabIndex={usePublicDialog ? -1 : undefined}>{presentation.title}</h2><p>Negocios con beneficios vigentes.{view === 'network' && ' Cada punto representa un lugar de la red; su posición es visual y no indica una ubicación real.'}</p></div><span className="network-city">{presentation.city} · Tierra del Fuego</span></div>
     <div className="network-scene" hidden={view !== 'network'} style={{ backgroundImage: `linear-gradient(90deg,rgba(12,50,53,.78),rgba(12,50,53,.3)),url(${backgroundImage[presentation.background]})` }}><div className="network-board"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="network-lines">{slots.map((slot, index) => <line key={index} x1="50" y1="50" x2={slot.x} y2={slot.y} />)}</svg><div className="network-center"><img src="/logo-llave-extra.png" alt="" /><strong>La red que conecta tu viaje</strong></div>{slots.map((slot, index) => {
       const item: NetworkItem | undefined = nodes[index]
       return <div key={index} className={`network-slot ${item ? 'network-slot-filled' : ''}`} style={{ left: `${slot.x}%`, top: `${slot.y}%` }}>{view === 'network' && item && nodeButton(item)}</div>
     })}</div></div>
     {view === 'list' && <ul className="content-width client-network-list" aria-label="Negocios de esta página">{nodes.map(item => <li key={item.provider.id}>{nodeButton(item)}</li>)}</ul>}
     <div className="content-width network-controls"><div>{loading ? <span role="status">Cargando red…</span> : error ? <span role="alert">{error} <button onClick={() => setRevision(value => value + 1)}>Reintentar</button></span> : data?.count === 0 ? <span>Pronto habrá negocios con beneficios para mostrar.</span> : <span>Página {page} de {totalPages} · {data?.count ?? 0} negocios</span>}</div><div><button disabled={loading || page <= 1} onClick={() => setPage(value => value - 1)} aria-label="Página anterior">←</button><button onClick={() => setPaused(value => !value)} aria-pressed={paused}>{paused ? 'Reanudar' : 'Pausar'}</button><button disabled={loading || !data?.next} onClick={() => setPage(value => value + 1)} aria-label="Página siguiente">→</button></div></div>
-    <div className="content-width" id={previewId}>{selected && <NetworkPreview key={`${key}:${selected.provider.id}`} item={selected} folderId={folderId} onOpenProvider={onOpenProvider ? id => { setSelection(null); onOpenProvider(id) } : undefined} onClose={() => { setSelection(null); if (selectedButton.current?.isConnected) selectedButton.current.focus() }} onDenied={denyMedia} onMissing={missingMedia} />}</div>
+    {usePublicDialog
+      ? selected && <PublicNetworkPreview key={`${key}:${selected.provider.id}`} id={previewId} item={selected} onClose={closePreview} />
+      : <div className="content-width" id={previewId}>{selected && <NetworkPreview key={`${key}:${selected.provider.id}`} item={selected} folderId={folderId} onOpenProvider={onOpenProvider ? id => { setSelection(null); onOpenProvider(id) } : undefined} onClose={closePreview} onDenied={denyMedia} onMissing={missingMedia} />}</div>}
   </section>
 }

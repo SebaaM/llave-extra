@@ -43,6 +43,53 @@ describe('catálogo real de tienda', () => {
     await waitFor(() => expect(mockApi.mock.calls.some(([path]) => path.includes('page=1') && path.includes('search=faro') && path.includes('category=cat-1') && path.includes('ordering=-price_credits'))).toBe(true))
   })
 
+  it('ofrece ir a Beneficios cuando el catálogo sin filtros no tiene productos publicados', async () => {
+    mockApi.mockImplementation((path: string) => Promise.resolve(path === '/api/v1/shop/catalog/' ? catalog : page([], 0)))
+    render(<ShopPage />)
+
+    expect(await screen.findByRole('heading', { name: 'Aún no hay productos publicados.' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Ir a Beneficios' }).getAttribute('href')).toBe('/beneficios')
+    expect(screen.queryByRole('button', { name: 'Limpiar filtros' })).toBeNull()
+    expect(screen.getByText(/La compra y el canje con créditos todavía no están habilitados/)).toBeTruthy()
+  })
+
+  it('permite limpiar la búsqueda y la categoría para recuperar los productos sin cambiar el orden', async () => {
+    mockApi.mockImplementation((path: string) => {
+      if (path === '/api/v1/shop/catalog/') return Promise.resolve(catalog)
+      const params = new URL(path, 'http://localhost').searchParams
+      return Promise.resolve(params.has('search') || params.has('category') ? page([], 0) : page())
+    })
+    render(<ShopPage />)
+    await screen.findByRole('article')
+
+    const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Buscar un producto' })
+    const sort = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Ordenar por' })
+    fireEvent.change(sort, { target: { value: '-name' } })
+    fireEvent.change(search, { target: { value: 'invierno' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Otra categoría' }))
+    expect(await screen.findByRole('heading', { name: 'No hay productos que coincidan con tus filtros.' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Ir a Beneficios' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+
+    expect(await screen.findByRole('heading', { name: 'Faro austral' })).toBeTruthy()
+    expect(search.value).toBe('')
+    expect(screen.getByRole('button', { name: 'Todos' }).getAttribute('aria-pressed')).toBe('true')
+    expect(sort.value).toBe('-name')
+  })
+
+  it('no afirma que el catálogo esté vacío si solo terminó una búsqueda filtrada', async () => {
+    mockApi.mockImplementation((path: string) => {
+      if (path === '/api/v1/shop/catalog/') return Promise.resolve(catalog)
+      return path.includes('search=') ? Promise.resolve(page([], 0)) : new Promise(() => {})
+    })
+    render(<ShopPage />)
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar un producto' }), { target: { value: 'faro' } })
+
+    expect(await screen.findByRole('heading', { name: 'No hay productos que coincidan con tus filtros.' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Aún no hay productos publicados.' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeTruthy()
+  })
+
   it('recupera una página que dejó de existir y permite reintentar errores', async () => {
     let removed = false
     mockApi.mockImplementation((path: string) => {

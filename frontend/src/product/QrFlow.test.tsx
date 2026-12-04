@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -423,7 +423,8 @@ describe('selección contextual del QR', () => {
     })
     await screen.findByRole('link', { name: 'Crear cuenta con este QR' })
     expect(fetcher.mock.calls.some(([url]) => String(url).includes('/referrals/redeem/'))).toBe(false)
-    await act(async () => { window.history.pushState({}, '', '/ingresar'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Ya tengo cuenta' }))
+    expect(window.location.pathname).toBe('/ingresar')
     fireEvent.change(await screen.findByLabelText('Email'), { target: { value: tourist.email } })
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'Clave-segura-987!' } })
     fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }))
@@ -433,14 +434,19 @@ describe('selección contextual del QR', () => {
     expect(JSON.parse(String(redemptions[0][1]?.body))).toEqual({ token: 'pending-guide-qr' })
   })
 
-  it('muestra la selección al completar QR → registro → login sin descubrir accesos históricos', async () => {
+  it.each(['contenido', 'cabecera'])('muestra la selección al completar QR → registro → login desde %s sin descubrir accesos históricos', async source => {
     let authenticated = false
     const { fetcher } = await mount('/referencia', 'registration-guide-qr', url => {
       if (url.endsWith('/auth/refresh/') && !authenticated) return json({}, 401)
       if (url.endsWith('/auth/register/')) return json({ ...tourist, email_verified: false }, 201)
       if (url.endsWith('/auth/login/')) { authenticated = true; return json({ access: 'registered-session' }) }
     })
-    fireEvent.click(await screen.findByRole('link', { name: 'Crear cuenta con este QR' }))
+    const localSignUp = await screen.findByRole('link', { name: 'Crear cuenta con este QR' })
+    const signUp = source === 'cabecera'
+      ? within(screen.getByRole('banner')).getByRole('link', { name: 'Crear mi cuenta' })
+      : localSignUp
+    fireEvent.click(signUp)
+    expect(window.location.pathname).toBe('/registro')
     await screen.findByRole('heading', { name: 'Creá tu cuenta' })
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: tourist.email } })
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'Clave-segura-987!' } })

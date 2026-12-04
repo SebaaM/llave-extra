@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HomePage } from './HomePage'
 import { defaultSiteSettings } from './useSiteSettings'
@@ -7,13 +7,21 @@ const catalog = vi.hoisted(() => ({ enabled: true as boolean | null, data: { res
 vi.mock('./useFeaturedCatalog', () => ({ useFeaturedCatalog: () => ({ ...catalog, benefit: catalog.data.results[0], count: catalog.data.results.length, index: 0, select: vi.fn() }) }))
 vi.mock('./useCatalogCategories', () => ({ useCatalogCategories: () => ({ categories: [' Café ', 'Paseos'], error: '', loading: false, retry: vi.fn() }) }))
 vi.mock('./NetworkCanvas', () => ({ NetworkCanvas: () => <section aria-label="Red">Red de negocios</section> }))
+vi.mock('./HomeBenefitPreview', () => ({ HomeBenefitPreview: () => <section aria-label="Propuestas del catálogo"><a href="/beneficios">Ver todos los beneficios</a></section> }))
 const firstBenefit = catalog.data.results[0]
 afterEach(() => { cleanup(); catalog.enabled = true; catalog.loading = false; catalog.data.results = [firstBenefit] })
 
 describe('Inicio', () => {
-  it('mantiene el orden Hero, Red, Recorrido, Próxima parada, Mapa y Pasaporte sin secciones extra', () => {
+  it('lleva del hero y las categorías al catálogo, el recorrido y el pasaporte antes de la red y el mapa', () => {
     render(<HomePage />)
-    expect(Array.from(screen.getByRole('main').children).map(section => section.getAttribute('aria-label'))).toEqual(['Inicio', 'Red', 'En tu recorrido', 'Próxima parada', 'Mapa', 'Pasaporte'])
+    expect(screen.getAllByRole('region').map(section => section.getAttribute('aria-label')).filter(label => label !== 'Beneficios destacados')).toEqual(['Inicio', 'Próxima parada', 'Propuestas del catálogo', 'En tu recorrido', 'Pasaporte', 'Red', 'Mapa'])
+    expect(screen.getByRole('link', { name: /Explorar beneficios/ }).getAttribute('href')).toBe('/beneficios')
+    expect(screen.getByRole('link', { name: 'QR de recomendaciones' }).getAttribute('href')).toBe('/referencia')
+    const hero = screen.getByRole('region', { name: 'Inicio' })
+    const note = within(hero).getByText('Para validar tu visita, escaneá el QR del negocio y usá el PIN que te dan en el local.')
+    expect(note.closest('a, button')).toBeNull()
+    expect(hero.querySelector('a[href="/consumo"]')).toBeNull()
+    expect(screen.getByRole('region', { name: 'En tu recorrido' }).id).toBe('como-funciona')
   })
   it('limpia las tarjetas mientras recarga o se desactiva el catálogo', () => {
     const { rerender } = render(<HomePage />)
@@ -40,6 +48,8 @@ describe('Inicio', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Café' }))
     const event = navigate.mock.calls[0][0] as CustomEvent<string>
     expect(new URL(event.detail, window.location.origin).searchParams.get('category')).toBe(' Café ')
+    fireEvent.click(screen.getByRole('button', { name: 'Todas las categorías' }))
+    expect((navigate.mock.calls[1][0] as CustomEvent<string>).detail).toBe('/beneficios')
     window.removeEventListener('llave:navigate', navigate)
   })
   it('presenta la postal demo, condiciones y datos configurables', () => {
@@ -54,6 +64,7 @@ describe('Inicio', () => {
     catalog.enabled = enabled
     render(<HomePage />)
     expect(screen.queryByRole('group', { name: 'Categorías de beneficios' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Propuestas del catálogo' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Una pausa local' })).toBeNull()
     if (enabled === false) expect(screen.getByRole('link', { name: 'Ingresar con QR' })).toBeTruthy()
   })

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, AuthCoordinationError, api, currentSessionVersion, hasPendingLogout, invalidatePrivateState, restoreSession, signOut, verifyEmailToken } from './api'
 import type { Consumption, Progress, User, Wallet } from './api'
 import { messageOf } from './shared'
@@ -26,6 +26,14 @@ import { isPublicHome, isPublicShowcase } from './public-showcase'
 
 const clientPath = (path: string) => path.replace(/\/+$/, '') === '/recomendaciones' ? '/beneficios' : path
 
+const publicJourneyDestinations: Record<string, readonly string[]> = {
+  '/': ['/referencia', '/consumo'],
+  '/index.html': ['/referencia', '/consumo'],
+  '/referencia': ['/ingresar', '/registro'],
+  '/consumo': ['/ingresar'],
+  '/restablecer-clave': ['/recuperar', '/ingresar'],
+}
+
 const logoutNotice = 'La sesión se quitó de este dispositivo, pero no pudimos confirmar su cierre completo. Iniciá sesión de nuevo solo si querés continuar.'
 
 export default function ProductApp() {
@@ -41,6 +49,7 @@ export default function ProductApp() {
   const [verifiedLink, setVerifiedLink] = useState(false)
   const identityRef = useRef<number | null>(null)
   const locationRef = useRef(`${window.location.pathname}${window.location.search}`)
+  const pendingPublicFocus = useRef<string | null>(null)
   const site = useSiteSettings()
   const renderedSessionVersion = currentSessionVersion()
   const qr = useQrContext(user, path)
@@ -115,11 +124,14 @@ export default function ProductApp() {
         window.history.pushState({}, '', locationRef.current)
         return
       }
+      pendingPublicFocus.current = null
       applyLocation()
     }
     const route = (event: Event) => {
       const target = (event as CustomEvent<string>).detail
       if (locationRef.current.startsWith('/gestion') && target !== locationRef.current && !checkAdminNavigation()) return
+      const from = locationRef.current.split('?', 1)[0]
+      pendingPublicFocus.current = publicJourneyDestinations[from]?.includes(target) ? target : null
       window.history.pushState({}, '', target)
       applyLocation()
     }
@@ -131,6 +143,17 @@ export default function ProductApp() {
       window.removeEventListener('llave:navigate', route)
     }
   }, [])
+
+  useLayoutEffect(() => {
+    if (!authReady || pendingPublicFocus.current !== path) return
+    pendingPublicFocus.current = null
+    if (user) return
+    const heading = document.querySelector<HTMLHeadingElement>('#contenido h1')
+    if (!heading) return
+    heading.tabIndex = -1
+    heading.focus({ preventScroll: true })
+    document.scrollingElement?.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [authReady, path, user])
 
   useEffect(() => {
     const heading = document.querySelector<HTMLElement>('#contenido h1')
@@ -318,7 +341,17 @@ export default function ProductApp() {
     }
     if (path === '/referencia') return <QrPage signedIn={!!user} canRedeem={!user || user.role === 'TOURIST'} coordinator={qr} />
     if (!user && path === '/consumo') {
-      return <main id="contenido" className="product-gate content-width"><h1>Ingresá para validar tu visita.</h1><p>El QR del negocio quedó disponible mientras iniciás sesión.</p><ProductLink className="button button-orange" href="/ingresar">Ingresar</ProductLink></main>
+      return <main id="contenido" className="product-gate content-width">
+        {consumptionToken ? <>
+          <h1>Ingresá para validar tu visita.</h1>
+          <p>El QR del negocio quedó disponible mientras iniciás sesión en esta pestaña.</p>
+          <ProductLink className="button button-orange" href="/ingresar">Ingresar</ProductLink>
+        </> : <>
+          <h1>Escaneá el QR del negocio</h1>
+          <p>Para validar tu visita, escaneá con la cámara del teléfono el QR que te muestra el negocio en el local.</p>
+          <ProductLink className="button button-orange" href="/beneficios">Explorar beneficios</ProductLink>
+        </>}
+      </main>
     }
     if (!user) {
       return <main id="contenido" className="product-gate content-width"><h1>Ingresá para continuar</h1><p>Así podés consultar tu viaje y validar tus visitas.</p><div className="product-hero-actions"><ButtonLink href="/ingresar">Ingresar</ButtonLink><ButtonLink href="/registro" tone="dark">Crear mi cuenta</ButtonLink></div></main>

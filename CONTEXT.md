@@ -1,5 +1,45 @@
 # Contexto y decisiones
 
+## Auditoría del PR de portada — 04/12/2026
+
+El CI del [PR #38](https://github.com/SebaaM/llave-extra/pull/38) aprobó el backend, las 512 pruebas de interfaz y el build, pero bloqueó por alertas nuevas en `cross-spawn` y `minimatch`, ya presentes en el lockfile base. El arreglo actualiza únicamente sus resoluciones transitivas: `cross-spawn` 7.1.2 dentro del rango de ESLint y el override existente de `minimatch` a 11.0.8. La auditoría, su umbral y la excepción vencida se mantienen sin cambios. [Evidencia](docs/verification/14-ci-develop.md#auditoría-del-pr-38--0412).
+
+## Login de develop y continuidad QR — 03/12/2026
+
+La integración conserva la presentación de `/ingresar` de `develop` (foto del puerto y panel completo en móvil). El modo compacto queda para registro y recuperación. Los accesos de la cabecera navegan dentro de la aplicación para que los QR pendientes sigan solo en memoria y se retomen al ingresar. La portada editorial conserva el pasaporte ilustrado y enlaza a Mi viaje sin cargar ni mostrar datos privados, de acuerdo con el catálogo público de `develop`.
+
+## Propuestas editoriales de portada — 01/12/2026
+
+«Propuestas para descubrir» se administra de forma independiente en `/gestion/propuestas-inicio`. Se guardan hasta tres referencias ordenadas a beneficios existentes; el catálogo público mantiene la autoridad sobre publicación y vigencia. La portada conserva el orden manual válido y completa los huecos con ofertas vigentes, priorizando negocios distintos y luego ofertas no destacadas. No se cambia el carrusel ni se publican las ofertas seleccionadas. [Plan y evidencia](docs/superpowers/plans/2026-12-01-editorial-home-proposals.md).
+
+## Contacto y acceso QR desde móvil — 28/11/2026
+
+El pie muestra un botón «Contacto» separado del resto de enlaces. El flotante de WhatsApp usa el enlace configurado y sigue visible en Contacto; no se fabrica un destino si la configuración está vacía. En móvil, el flotante QR ofrece registro e ingreso al visitante sin activar cámara. Se omite en registro y para cuentas con sesión; el escáner habitual del Cliente mantiene su comportamiento. [Plan y evidencia](docs/superpowers/plans/2026-11-28-public-contact-qr-actions.md).
+
+**Ajuste del 04/12:** el pie usa fondo petróleo, texto marfil y una acción naranja para «Contacto». Conserva los textos y canales configurados; si un canal falta, no se muestra. Al activar «Contacto» se abre la página y se enfoca su título desde arriba sin recarga; si ya está abierta solo se vuelve al inicio de la página.
+
+## Modal de negocios y recorrido corto — 28/11/2026
+
+La red pública abre un modal al elegir un negocio, tanto en el tablero como en la lista móvil. Usa la foto, categoría y beneficio publicados y enlaza a la ficha con sus condiciones. Al cerrar devuelve el foco al negocio; si una revalidación retiró ese control, lleva el foco al título de la red. La red privada conserva su vista previa integrada y las validaciones actuales.
+
+«Cómo funciona» presenta tres pasos sin pestañas en Inicio y Beneficios. Distingue el acceso opcional mediante QR de recomendaciones de la validación con QR y PIN del negocio, explica el límite por negocio y conserva el aviso de canje no habilitado. No cambia la API ni las reglas de acceso. [Plan y evidencia](docs/superpowers/plans/2026-11-28-public-network-journey.md).
+
+## Correcciones de experiencia pública — 28/11/2026
+
+El inicio distingue el QR de recomendaciones del QR para validar visitas. Los enlaces internos del recorrido conservan el código solo en la memoria de la pestaña y mueven el foco al título de destino. Restablecer la contraseña sin un enlace ofrece solicitar uno nuevo; al completarlo, la acción disponible es ingresar. La tienda distingue ausencia de productos publicados de una búsqueda sin coincidencias. La cabecera anónima y las pantallas de cuenta ocupan menos altura en móvil; se conservan la identidad visual y el modal del beneficio.
+
+Sin cambios en API, permisos, almacenamiento, compra ni canje. [Plan y evidencia](docs/superpowers/plans/2026-11-27-public-ux-corrections.md).
+
+## Portada editorial del Cliente — 26/11/2026
+
+La rama local `feature/home-editorial`, basada en la referencia registrada de `origin/develop` (`143e159`), adapta el prototipo del 07/11 al inicio real. Conserva logo, paleta, tipografía, texto administrado y navegación del producto. El carrusel manual mantiene la selección del Administrador; la muestra de hasta tres ofertas y las categorías provienen del catálogo público, por separado. El recorrido, pasaporte, red y mapa conservan sus funciones. El movimiento breve responde al cambio de destacado o a la interacción y respeta la preferencia de movimiento reducido.
+
+Sin cambios en API, permisos, QR, créditos, compras o canje. [Plan y criterios](docs/superpowers/plans/2026-11-26-home-editorial.md) · [Verificación](docs/verification/home-editorial/README.md). Implementación local sin publicación ni merge.
+
+**Ajuste del 27/11:** las tarjetas del carrusel y de la muestra pública abren un modal desde toda su superficie. El modal utiliza los datos públicos de la tarjeta y conserva el enlace a su ficha. Los porcentajes explícitos de descuento o bonificación se destacan con su calificador publicado; los importes ambiguos no reciben un resaltado numérico. El catálogo general conserva sus propios enlaces.
+
+**Ajuste del 04/12:** se fija texto marfil sobre el fondo fotográfico del hero para que la edición turística no aplique su tinta oscura. Se reemplaza solamente el botón de validación de visitas por una explicación de QR del negocio y PIN debajo de los accesos. La ruta de validación sigue disponible para los QR y el escáner.
+
 ## Auditoría de picomatch — excepción temporal propuesta en PR · 17/11/2026
 
 El PR #17 ya había corregido minimatch; no corrige la alerta nueva GHSA-fc5q-39xc-vjpf de picomatch 4.0.7. npm sigue sin publicar 4.0.8. Tras el pedido de corregir o actualizar la auditoría, este corte prepara una aceptación temporal y visible del riesgo de tooling, no una corrección de la biblioteca. La auditoría moderate conserva el informe real; su evaluador permite únicamente paquete/versión/rangos/rutas previstos y caduca el 25/11/2026 a las 00:00 UTC. Nuevas alertas, rutas de aplicación, errores o informes incoherentes bloquean. El cambio permanece sujeto a revisión en el PR #30, sin merge; [evidencia y retirada](docs/verification/19-auditoria-picomatch.md).

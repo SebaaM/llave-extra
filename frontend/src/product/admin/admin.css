@@ -225,3 +225,11 @@
   .admin-visit-table-scroll .admin-table td { display:table-cell; padding:14px 15px; text-align:left; border-bottom:1px solid #e7ebe3; }
   .admin-visit-table-scroll .admin-table td::before { content:none; }
 }
+
+.admin-home-proposals > p:first-of-type { max-width: 68ch; }
+.admin-home-proposals-list { list-style-type: decimal; margin: 0; padding-inline-start: 1.5rem; }
+.admin-home-proposals-list li { padding-block: 12px; border-block-start: 1px solid #e7ebe3; overflow-wrap: anywhere; }
+.admin-home-proposals-list li:last-child { border-block-end: 1px solid #e7ebe3; }
+.admin-home-proposals-list p { margin: 2px 0; }
+.admin-home-proposals-list small { color: #4a6258; }
+.admin-home-proposals-list .admin-actions { margin-top: 8px; }

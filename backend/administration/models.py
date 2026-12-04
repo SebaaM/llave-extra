@@ -21,6 +21,41 @@ class SiteSettings(models.Model):
         constraints = [models.CheckConstraint(condition=Q(singleton=1), name="site_settings_singleton")]
 
 
+class HomeProposalConfig(models.Model):
+    SLOTS = ("benefit_1", "benefit_2", "benefit_3")
+
+    singleton = models.PositiveSmallIntegerField("Identificador", primary_key=True, default=1, editable=False)
+    revision = models.PositiveBigIntegerField("Revisión", default=0, editable=False)
+    benefit_1 = models.ForeignKey(
+        "providers.Benefit", verbose_name="Primera propuesta", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="+",
+    )
+    benefit_2 = models.ForeignKey(
+        "providers.Benefit", verbose_name="Segunda propuesta", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="+",
+    )
+    benefit_3 = models.ForeignKey(
+        "providers.Benefit", verbose_name="Tercera propuesta", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "Selección de propuestas del inicio"
+        verbose_name_plural = "Selecciones de propuestas del inicio"
+        constraints = [
+            models.CheckConstraint(condition=Q(singleton=1), name="home_proposal_config_singleton"),
+            *[
+                models.CheckConstraint(
+                    condition=Q(**{f"benefit_{a}__isnull": True})
+                    | Q(**{f"benefit_{b}__isnull": True})
+                    | ~Q(**{f"benefit_{a}": models.F(f"benefit_{b}")}),
+                    name=f"home_proposal_slots_{a}_{b}_distinct",
+                )
+                for a, b in ((1, 2), (1, 3), (2, 3))
+            ],
+        ]
+
+
 class AdminAudit(models.Model):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="Administrador", on_delete=models.PROTECT)
     action = models.CharField("Acción", max_length=100, db_index=True)

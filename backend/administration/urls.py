@@ -2,6 +2,7 @@ from django.urls import path
 
 from .analytics import AdminFinanceAnalyticsView, AttributedVisitsView
 from .dashboard import DashboardView
+from .home_proposals import AdminHomeProposalsView
 from .invitations import InviteView
 from .media import AdminImageView, AdminQRPNGView, AdminQRView
 from .operations import ACTION_INPUT, action_endpoint
@@ -39,6 +40,7 @@ urlpatterns = [
     path("admin/settings/catalog/", CatalogSettingsView.as_view(), name="admin-settings-catalog"),
     path("admin/settings/credits/", CreditSettingsView.as_view(), name="admin-settings-credits"),
     path("admin/settings/shop/", ShopSettingsView.as_view(), name="admin-settings-shop"),
+    path("admin/home-proposals/", AdminHomeProposalsView.as_view(), name="admin-home-proposals"),
     path("admin/activity/", ActivityView.as_view(), name="admin-activity"),
     path("admin/dashboard/", DashboardView.as_view(), name="admin-dashboard"),
     path("admin/analytics/visits/", AttributedVisitsView.as_view(), name="admin-analytics-visits"),

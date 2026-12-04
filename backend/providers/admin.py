@@ -1,6 +1,6 @@
 from django import forms
 from django.contrib import admin
-from django.db import transaction
+from django.db import router, transaction
 
 from accounts.admin import AdminRoleOnlyMixin
 from referrals.models import CollaboratorProfile
@@ -125,3 +125,24 @@ class BenefitAdmin(AdminRoleOnlyMixin, admin.ModelAdmin):
             obj.save(update_fields=form.changed_data)
         else:
             super().save_model(request, obj, form, change)
+
+    def delete_model(self, request, obj):
+        using = router.db_for_write(self.model, instance=obj)
+        with transaction.atomic(using=using):
+            # Django clears editorial slots before deleting the offer. Match the
+            # editor's benefit -> config lock order before calling the collector.
+            locked = self.model.objects.using(using).select_for_update().filter(pk=obj.pk)
+            if locked.exists():
+                super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        using = queryset.db
+        benefits = self.model.objects.using(using)
+        with transaction.atomic(using=using):
+            # Freeze the original targets once; a second evaluation of the
+            # admin filter could include rows that were never locked.
+            locked_ids = list(
+                benefits.filter(pk__in=queryset.order_by().values("pk"))
+                .select_for_update(of=("self",)).order_by("pk").values_list("pk", flat=True),
+            )
+            super().delete_queryset(request, benefits.filter(pk__in=locked_ids))

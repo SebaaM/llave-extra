@@ -1,16 +1,31 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { ApiError } from './api'
 import { Auth } from './PublicPages'
 import userEvent from '@testing-library/user-event'
 import { setResetToken } from './qr-intent'
 
 const mocks = vi.hoisted(() => ({ api: vi.fn(), authenticate: vi.fn(), register: vi.fn() }))
 vi.mock('./api', async importOriginal => ({ ...await importOriginal<typeof import('./api')>(), ...mocks }))
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); setResetToken(null); vi.clearAllMocks() })
 const props = { onLogin: vi.fn(), onRegistered: vi.fn() }
 
 describe('acceso del Cliente', () => {
+  it('mantiene la presentación de develop solamente para el inicio de sesión', () => {
+    const { rerender } = render(<Auth mode="login" {...props} />)
+    expect(screen.getByRole('main').classList.contains('client-auth-page--login')).toBe(true)
+    expect(screen.getByRole('heading', { name: 'Qué bueno verte' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Olvidé mi contraseña' }).getAttribute('href')).toBe('/recuperar')
+    expect(screen.getByRole('link', { name: 'Crear mi cuenta' }).getAttribute('href')).toBe('/registro')
+
+    for (const mode of ['register', 'forgot', 'reset'] as const) {
+      rerender(<Auth mode={mode} {...props} />)
+      expect(screen.getByRole('main').classList.contains('client-auth-page--login')).toBe(false)
+    }
+  })
+
   it.each(['login', 'register', 'reset'] as const)('asocia contraseña vacía y limpia el error al editar en %s', mode => {
+    if (mode === 'reset') setResetToken('token-sintetico')
     render(<Auth mode={mode} {...props} />)
     if (mode !== 'reset') fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'cliente@example.test' } })
     const password = screen.getByLabelText('Contraseña')
@@ -47,6 +62,15 @@ describe('acceso del Cliente', () => {
     expect(mocks.authenticate).not.toHaveBeenCalled()
   })
 
+  it('ofrece solicitar un nuevo enlace cuando falta el token de recuperación', () => {
+    render(<Auth mode="reset" {...props} />)
+    const recovery = screen.getByRole('link', { name: 'Solicitar un nuevo enlace' })
+    expect(recovery.getAttribute('href')).toBe('/recuperar')
+    expect(screen.queryByLabelText('Contraseña')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Actualizar contraseña' })).toBeNull()
+    expect(mocks.api).not.toHaveBeenCalled()
+  })
+
   it('conserva el token de recuperación en memoria hasta confirmar la nueva contraseña', async () => {
     setResetToken('token-sintetico')
     mocks.api.mockResolvedValueOnce({})
@@ -59,6 +83,27 @@ describe('acceso del Cliente', () => {
     await act(async () => {})
     expect(mocks.api).toHaveBeenCalledWith('/api/v1/auth/reset-password/', { method: 'POST', auth: false, body: { token: 'token-sintetico', password: 'clave nueva sintética' } })
     expect(screen.getByRole('status').textContent).toMatch(/La contraseña se actualizó/)
+    expect(screen.queryByLabelText('Contraseña')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Actualizar contraseña' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe('/ingresar')
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Ya podés ingresar' }))
+  })
+
+  it('conserva el formulario y permite reintentar tras un error del servidor', async () => {
+    setResetToken('token-sintetico')
+    mocks.api.mockRejectedValueOnce(new ApiError(503, 'No pudimos actualizar tu contraseña.')).mockResolvedValueOnce({})
+    render(<Auth mode="reset" {...props} />)
+    const password = screen.getByLabelText('Contraseña')
+    fireEvent.change(password, { target: { value: 'clave nueva sintética' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar contraseña' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('No pudimos actualizar tu contraseña.')
+    expect(screen.getByLabelText('Contraseña')).toBe(password)
+    expect(screen.queryByRole('link', { name: 'Ingresar' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar contraseña' }))
+    expect((await screen.findByRole('status')).textContent).toMatch(/La contraseña se actualizó/)
+    expect(mocks.api).toHaveBeenCalledTimes(2)
+    expect(mocks.api.mock.calls[1]).toEqual(mocks.api.mock.calls[0])
   })
 
   it('asocia el email inválido al campo sin llamar al servidor', () => {

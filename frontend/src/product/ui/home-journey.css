@@ -1,0 +1,165 @@
+.product-home .home-journey {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(17rem, .8fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 4.5rem);
+  width: min(100% - 4rem, 1200px);
+  margin-inline: auto;
+  padding-block: clamp(3rem, 6vw, 5.5rem);
+  color: var(--client-ink, #17383a);
+}
+
+.product-home .home-journey > .client-how-it-works {
+  min-width: 0;
+  padding: 0;
+}
+
+.product-home .home-journey > .client-how-it-works > .content-width {
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
+
+.product-home .home-journey .client-how-it-works h2,
+.product-home .home-journey-passport-copy h2 {
+  max-width: 16ch;
+  font-family: Montserrat, sans-serif;
+  font-size: clamp(2rem, 3.2vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -.04em;
+}
+
+.product-home .home-journey :is(button, a):focus-visible {
+  outline: 3px solid var(--client-orange, #e9780c);
+  outline-offset: 3px;
+}
+
+.product-home .home-journey-passport-copy > p:not(.eyebrow) {
+  color: var(--client-muted, #52615b);
+  line-height: 1.7;
+}
+
+.product-home .home-journey-passport {
+  display: grid;
+  justify-items: center;
+  gap: 2.5rem;
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: #f4eddd;
+  border: 1px solid #ddd2bd;
+  box-shadow: 0 12px 30px rgb(39 45 39 / 8%);
+}
+
+.product-home .home-journey-passport-art {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: min(100%, 17rem);
+  min-height: 19rem;
+  padding: 1.5rem;
+  overflow: hidden;
+  color: #f8f0df;
+  background: #153f42;
+  border: 1px solid #0f3538;
+  box-shadow: 8px 9px 0 #d0c4ad, 10px 11px 0 #ede4d2;
+  transform: rotate(-2deg);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.product-home .home-journey-passport-label,
+.product-home .home-journey-passport-place {
+  position: relative;
+  z-index: 1;
+  font: 700 .68rem/1.4 Montserrat, sans-serif;
+  letter-spacing: .14em;
+  text-align: center;
+}
+
+.product-home .home-journey-passport-mark {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 5.25rem;
+  aspect-ratio: 1;
+  border: 3px double currentColor;
+  border-radius: 50%;
+  font: 700 1.5rem Montserrat, sans-serif;
+}
+
+.product-home .home-journey-passport-engraving {
+  position: absolute;
+  inset: 5rem 1.5rem 4.25rem;
+  opacity: .55;
+  background: repeating-linear-gradient(155deg, transparent 0 12px, rgb(248 240 223 / 30%) 12px 13px, transparent 13px 19px);
+  border-block: 1px solid rgb(248 240 223 / 45%);
+}
+
+.product-home .home-journey-passport-stamp {
+  position: absolute;
+  right: .75rem;
+  bottom: 3.8rem;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  aspect-ratio: 1;
+  border: 2px solid #e9780c;
+  border-radius: 50%;
+  color: #e9780c;
+  font: 700 .9rem Montserrat, sans-serif;
+  transform: rotate(11deg);
+}
+
+.product-home .home-journey-passport-copy {
+  width: 100%;
+  min-width: 0;
+}
+
+.product-home .home-journey-passport-copy h2 { margin-block: .5rem 1rem; }
+.product-home .home-journey-passport-copy > p:not(.eyebrow) { margin-bottom: 0; }
+
+.product-home .home-journey:focus-within .home-journey-passport-art {
+  transform: rotate(0deg) translateY(-2px);
+  box-shadow: 8px 11px 0 #d0c4ad, 10px 13px 0 #ede4d2;
+}
+
+@media (max-width: 900px) {
+  .product-home .home-journey {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100% - 2.25rem, 720px);
+  }
+
+  .product-home .home-journey-passport {
+    grid-template-columns: minmax(12rem, .8fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(1.25rem, 4vw, 2.5rem);
+  }
+}
+
+@media (max-width: 560px) {
+  .product-home .home-journey {
+    width: min(100% - 1.75rem, 34rem);
+    padding-block: 2.75rem;
+  }
+
+  .product-home .home-journey-passport {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1rem;
+  }
+
+  .product-home .home-journey-passport-art {
+    width: min(100%, 15rem);
+    min-height: 16rem;
+  }
+
+  .product-home .home-journey-passport-stamp { bottom: 3.3rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-home .home-journey .home-journey-passport-art {
+    transition: none;
+  }
+}

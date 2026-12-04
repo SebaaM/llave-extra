@@ -1,0 +1,84 @@
+.product-shell .network-preview-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  border: 0;
+  border-radius: 12px;
+  background: var(--client-sand);
+  color: var(--client-ink);
+  box-shadow: 0 24px 80px #092d3255;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.product-shell .network-preview-dialog::backdrop {
+  background: #0a272bc7;
+}
+
+.product-shell .network-preview-dialog-inner {
+  position: relative;
+}
+
+.product-shell .network-preview-dialog-close {
+  position: absolute;
+  inset: .7rem .7rem auto auto;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--client-border);
+  border-radius: 50%;
+  background: var(--client-sand);
+  color: var(--client-petrol);
+}
+
+.product-shell .network-preview-dialog-close:hover {
+  background: white;
+}
+
+.product-shell .network-preview-dialog .network-preview-dialog-photo {
+  width: 100%;
+  height: clamp(8rem, 26dvh, 15rem);
+  min-height: 0;
+  border-radius: 0;
+}
+
+.product-shell .network-preview-dialog-copy {
+  display: grid;
+  gap: .6rem;
+  padding: clamp(1rem, 5vw, 1.5rem);
+  overflow-wrap: anywhere;
+}
+
+.product-shell .network-preview-dialog-inner:not(:has(.network-preview-dialog-photo)) .network-preview-dialog-copy {
+  padding-top: 3.75rem;
+}
+
+.product-shell .network-preview-dialog-copy :is(h3, p) {
+  margin: 0;
+}
+
+.product-shell .network-preview-dialog-copy h3 {
+  color: var(--client-ink);
+  font-size: clamp(1.35rem, 4vw, 1.9rem);
+  line-height: 1.15;
+}
+
+.product-shell .network-preview-dialog-category {
+  color: var(--client-muted);
+  font-size: .875rem;
+}
+
+.product-shell .network-preview-dialog-copy .button {
+  justify-self: start;
+  max-width: 100%;
+  min-height: 44px;
+  margin-top: .5rem;
+  text-align: center;
+  white-space: normal;
+}

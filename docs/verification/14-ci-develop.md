@@ -38,3 +38,13 @@ Entorno nativo aislado: Node 24.19.0, pnpm 11.22.0; instalación propia dentro d
 Backend, OpenAPI y migraciones sin cambios; la aprobación backend citada arriba pertenece al CI del merge y no se presenta como una nueva ejecución local. No se ejecutan integraciones de pagos ni se modifica la base local.
 
 Entrega mediante PR hacia develop, sin merge automático. El resultado remoto de la corrección se consulta en sus comprobaciones.
+
+## Auditoría del PR #38 — 04/12
+
+El [CI original del PR #38](https://github.com/SebaaM/llave-extra/actions/runs/47226492274) aprobó PostgreSQL/Redis, lint, tipos, 512 pruebas de interfaz y build. Solo falló la auditoría; el lockfile y el workflow eran idénticos a los de la base `b0cb7c7`.
+
+- `cross-spawn` **7.0.6 → 7.1.2**, dentro del rango existente de ESLint (`^7.0.6`), sin override nuevo. [Aviso crítico](https://github.com/advisories/GHSA-ghv9-86vm-4v8m).
+- `minimatch` **11.0.1 → 11.0.8**, actualizando el override existente. También se actualiza su dependencia de glob de 1.0.3 a 1.1.0. [Aviso alto](https://github.com/advisories/GHSA-cf2h-pxjq-68xw) · [Aviso moderado](https://github.com/advisories/GHSA-c859-jr93-m5j4).
+- `pnpm update cross-spawn --depth 8 --lockfile-only --ignore-scripts` actualizó el árbol. `pnpm install --frozen-lockfile` (Node 24.19.0 y pnpm 11.22.0) pasó. La auditoría real `pnpm audit --audit-level moderate --json` y el evaluador de CI pasaron con **cero alertas y cero excepciones**.
+- Lint, tipos, prueba del proxy (1/1), pruebas de la política (24/24) y build pasaron en Windows.
+- No cambia el workflow, la política de auditoría, ninguna dependencia directa, la aplicación ni OpenAPI. La advertencia de picomatch fue [retirada por GitHub](https://github.com/advisories/GHSA-fc5q-39xc-vjpf); su excepción histórica queda vencida y no se usó.

@@ -48,29 +48,125 @@
 .contact-feedback { margin: .85rem 0 0; font-weight: 600; }
 .contact-feedback:empty { margin: 0; }
 .contact-feedback[role="alert"] { color: #8b2826; }
-.contact-page :focus-visible, .contact-whatsapp-fab:focus-visible { outline: 2px solid #16464a; outline-offset: 3px; }
-.product-shell .contact-whatsapp-fab {
+.contact-page :focus-visible, .product-quick-action:focus-visible { outline: 2px solid #16464a; outline-offset: 3px; }
+
+.product-shell .product-quick-actions {
   position: fixed;
   z-index: 31;
   inset-inline-end: max(1rem, env(safe-area-inset-right, 0px));
   inset-block-end: calc(1rem + env(safe-area-inset-bottom, 0px));
   display: grid;
+  gap: .65rem;
+}
+
+.product-shell .product-quick-action {
+  display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  color: white;
-  background: #157349;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
   box-shadow: 0 5px 18px #12392f36;
+  color: white;
+  cursor: pointer;
 }
+
+.product-shell .contact-whatsapp-fab { background: #157349; }
 .product-shell .contact-whatsapp-fab:hover { background: #105a38; }
-.product-shell:has(dialog.qr-scanner[open]) .contact-whatsapp-fab { display: none; }
+.product-shell .guest-qr-fab { display: none; }
+.product-shell:has(dialog.qr-scanner[open]) .product-quick-actions { visibility: hidden; }
+
+.product-shell .guest-qr-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  width: min(25rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(1rem, 6vw, 1.7rem);
+  border: 0;
+  border-radius: 16px;
+  background: var(--client-sand);
+  color: var(--client-ink);
+  box-shadow: 0 18px 52px #092d3266;
+}
+
+.product-shell .guest-qr-dialog:not([open]) { display: none; }
+.product-shell .guest-qr-dialog::backdrop { background: #0a272bbd; }
+.product-shell .guest-qr-dialog-close {
+  position: absolute;
+  inset: .65rem .65rem auto auto;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--client-border);
+  border-radius: 50%;
+  background: white;
+  color: var(--client-petrol);
+  cursor: pointer;
+}
+
+.product-shell .guest-qr-dialog-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--client-petrol);
+  color: white;
+}
+
+.product-shell .guest-qr-dialog h2 {
+  margin: .85rem 0 .5rem;
+  font: 750 clamp(1.42rem, 6vw, 1.9rem)/1.15 Montserrat, sans-serif;
+  letter-spacing: -.025em;
+}
+
+.product-shell .guest-qr-dialog p {
+  margin: 0;
+  color: var(--client-muted);
+  line-height: 1.55;
+}
+
+.product-shell .guest-qr-dialog-actions {
+  display: grid;
+  gap: .6rem;
+  margin-top: 1.15rem;
+}
+
+.product-shell .guest-qr-dialog-actions .button {
+  min-height: 46px;
+  border-radius: 8px;
+  font-size: .875rem;
+  text-align: center;
+}
+
 @media (min-width: 740px) {
   .contact-page-grid { grid-template-columns: minmax(13rem, 1fr) minmax(0, 2fr); }
   .contact-form-panel button { justify-self: start; }
 }
 @media (max-width: 680px) {
-  .product-shell:has(.client-navigation) .contact-whatsapp-fab { inset-block-end: calc(5.1rem + env(safe-area-inset-bottom, 0px)); }
-  .product-shell:has(.contact-page) .contact-whatsapp-fab { display: none; }
-  .product-shell:has(.contact-whatsapp-fab):not(:has(.client-navigation, .contact-page)) { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+  .product-shell .guest-qr-fab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    background: var(--client-petrol);
+    font: 800 .68rem/1 Montserrat, sans-serif;
+  }
+
+  .product-shell .guest-qr-fab:hover { background: #0c3437; }
+  .product-shell:has(.product-quick-actions) { --footer-quick-space: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+  .product-shell:has(.guest-qr-fab):has(.contact-whatsapp-fab) { --footer-quick-space: calc(8.4rem + env(safe-area-inset-bottom, 0px)); }
+  .product-shell:has(.client-navigation):has(.contact-whatsapp-fab) { --footer-quick-space: calc(9.6rem + env(safe-area-inset-bottom, 0px)); }
+  .product-shell:has(.client-navigation) .product-quick-actions { inset-block-end: calc(5.1rem + env(safe-area-inset-bottom, 0px)); }
+  /* El login ya ofrece registro y Contacto en el pie. No cubrir el formulario. */
+  .product-shell:has(.client-auth-page--login) .product-quick-actions { display: none; }
+  .product-shell:has(.client-auth-page--login):has(.product-quick-actions) { --footer-quick-space: env(safe-area-inset-bottom, 0px); }
 }

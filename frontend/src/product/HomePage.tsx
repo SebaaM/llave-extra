@@ -1,16 +1,20 @@
 import { ButtonLink } from './Layout'
+import { ProductLink } from './navigation'
 import { CatalogState } from './CatalogPages'
 import { FeaturedBenefits } from './FeaturedBenefits'
 import { useFeaturedCatalog } from './useFeaturedCatalog'
 import { NetworkCanvas } from './NetworkCanvas'
 import type { SiteSettings } from './admin/types'
 import { defaultSiteSettings } from './useSiteSettings'
-import { HowItWorks } from './HowItWorks'
+import { HomeBenefitPreview } from './HomeBenefitPreview'
+import { HomeJourney } from './HomeJourney'
 import { useCatalogCategories } from './useCatalogCategories'
 import { CategoryChips } from './ui/CategoryChips'
 import { EmptyState } from './ui/EmptyState'
 import { catalogHref } from './catalog-query'
 import { navigate } from './navigate'
+import './ui/home.css'
+import './ui/home-discover.css'
 
 export function HomePage({ settings = defaultSiteSettings }: { settings?: SiteSettings }) {
   const { enabled, benefit, count, index, select, loading, error, retry } = useFeaturedCatalog()
@@ -21,34 +25,36 @@ export function HomePage({ settings = defaultSiteSettings }: { settings?: SiteSe
         <div className="home-hero-copy">
           <p className="eyebrow">{settings.site_name.toUpperCase()} · DESCUBRÍ USHUAIA</p>
           <h1>{settings.home_title}</h1><p>{settings.home_description}</p>
-          <div className="product-hero-actions"><ButtonLink href="/beneficios">Explorar beneficios ↗</ButtonLink><ButtonLink href="/referencia" tone="white">Tengo un QR</ButtonLink></div>
+          <div className="product-hero-actions">
+            <ButtonLink href="/beneficios">Explorar beneficios <span aria-hidden="true">→</span></ButtonLink>
+            <ProductLink href="/referencia" className="button button-white home-hero-recommendations">QR de recomendaciones</ProductLink>
+          </div>
+          <p className="home-hero-visit-note">Para validar tu visita, escaneá el QR del negocio y usá el PIN que te dan en el local.</p>
+          <p className="home-hero-location">Ushuaia · Argentina</p>
         </div>
         <div className="home-hero-feature client-home-postcard">
-          <span>BENEFICIOS PARA TU PRÓXIMA VISITA</span>
+          <span>BENEFICIO DESTACADO</span>
           <FeaturedBenefits benefit={enabled && !loading && !error ? benefit : undefined} count={count} index={index} onSelect={select}>
             <CatalogState enabled={enabled} loading={loading} error={error} retry={retry} />
-            {enabled && !loading && !error && count === 0 && <EmptyState title="Pronto habrá nuevas ideas para tu visita." description="Mientras tanto, explorá las propuestas disponibles en el catálogo."><ButtonLink href="/beneficios">Ver todos los beneficios</ButtonLink></EmptyState>}
+            {enabled && !loading && !error && count === 0 && <EmptyState title="Pronto habrá nuevas ideas para tu visita." description="Mientras tanto, explorá las propuestas disponibles en el catálogo."><ButtonLink href="/beneficios">Explorar el catálogo</ButtonLink></EmptyState>}
           </FeaturedBenefits>
         </div>
       </div>
     </section>
-    {enabled && <NetworkCanvas />}
-    <HowItWorks />
-    <section className="content-width client-home-categories" aria-label="Próxima parada">
-      <p className="eyebrow">PRÓXIMA PARADA</p><h2>¿Qué te gustaría descubrir?</h2>
+    <section className="content-width home-category-bar" aria-label="Próxima parada">
+      <h2>¿Qué te gustaría descubrir?</h2>
       {enabled ? <>
         <CategoryChips categories={categories.categories} value="" onChange={category => navigate(catalogHref({ category, search: '', page: 1 }))} />
         {categories.loading && <p role="status">Consultando categorías…</p>}
         {categories.error && <div role="status"><p>No pudimos cargar las categorías.</p><button type="button" onClick={categories.retry}>Reintentar categorías</button></div>}
       </> : <p>Las categorías estarán disponibles cuando puedas explorar el catálogo.</p>}
     </section>
+    {enabled === true && <HomeBenefitPreview />}
+    <HomeJourney />
+    {enabled && <NetworkCanvas />}
     <section className="home-explore content-width" aria-label="Mapa">
       <div><p className="eyebrow">LA CIUDAD EN TU VIAJE</p><h2>Ushuaia, una parada a la vez.</h2><p>Explorá la ciudad y encontrá ideas para tu próxima visita. Podés usar beneficios sin recibir recomendaciones.</p><ButtonLink href="/beneficios">Ver catálogo completo ↗</ButtonLink></div>
       <div className="home-map"><iframe title="Mapa de Ushuaia" src="https://www.openstreetmap.org/export/embed.html?bbox=-68.36%2C-54.84%2C-68.25%2C-54.77&layer=mapnik" loading="lazy" referrerPolicy="no-referrer" /><p>Mapa general de Ushuaia © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>. No indica la ubicación de los negocios.</p></div>
-    </section>
-    <section className="trip-intro" aria-label="Pasaporte">
-      <div className="trip-passport client-passport-preview" aria-hidden="true"><span>MI VIAJE</span><strong>LE</strong><small>USHUAIA · ARGENTINA</small></div>
-      <div><p className="eyebrow">TU PASAPORTE, A TU RITMO</p><h2>Un viaje que deja huella.</h2><p>En Mi viaje encontrás tus visitas verificadas, tu meta actual y los créditos disponibles. Usar créditos no borra tus visitas.</p><a href="#como-funciona" className="inline-link">Cómo sumar visitas →</a></div>
     </section>
   </main>
 }

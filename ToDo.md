@@ -1,9 +1,28 @@
 # Pendientes
 
+- [x] Pulir el pie de página con una paleta oscura de marca y llevar la vista al encabezado al activar «Contacto».
+
+- [x] Mejorar el contraste del título del hero y explicar cómo validar una visita debajo de los accesos, sin un botón adicional.
+
+- [x] Corregir las alertas de `cross-spawn` y `minimatch` que bloqueaban el CI del PR de portada sin desactivar la auditoría. [Verificación](docs/verification/14-ci-develop.md#auditoría-del-pr-38--0412).
+
+- [x] Conservar el login de `develop` y verificar que el inicio de sesión o el registro desde la cabecera no descarte un QR pendiente. [Verificación](docs/verification/home-editorial/README.md#login-de-develop--0312).
+
+- [x] Administrar hasta tres propuestas ordenadas del inicio y completar huecos con el catálogo público vigente. [Plan y evidencia](docs/superpowers/plans/2026-12-01-editorial-home-proposals.md).
+
+- [x] Presentar Contacto como botón del pie y añadir accesos flotantes a WhatsApp configurado y registro para QR móvil. [Plan y evidencia](docs/superpowers/plans/2026-11-28-public-contact-qr-actions.md).
+
+- [x] Abrir los negocios de la red pública en un modal y simplificar «Cómo funciona» a tres pasos visibles. [Plan y evidencia](docs/superpowers/plans/2026-11-28-public-network-journey.md).
+
+- [x] Corregir las cuatro prioridades de la crítica pública: acceso sin enlace, recorridos QR, jerarquía móvil y estados vacíos de tienda. [Plan y evidencia](docs/superpowers/plans/2026-11-27-public-ux-corrections.md).
+
+- [x] Adaptar el inicio real al prototipo editorial, conservando identidad visual y fuentes públicas vigentes. [Plan](docs/superpowers/plans/2026-11-26-home-editorial.md) · [Verificación](docs/verification/home-editorial/README.md). Integración a develop pendiente de revisión del usuario.
+- [x] Resaltar las bonificaciones explícitas y recuperar el modal en toda la superficie de las tarjetas del inicio, conservando la ficha pública completa. [Verificación](docs/verification/home-editorial/README.md#bonificaciones-y-vista-rápida--2711).
+
 - [ ] Revisar el rediseño del [inicio y catálogo compartidos](docs/verification/rediseno-vista-turista.md) con y sin sesión para todos los roles antes de integrarlo en `develop`.
 
 - [x] Preparar auditoría CI con excepción visible, acotada y con vencimiento para picomatch 4.0.7 sin parche oficial. No equivale a corregir la vulnerabilidad. [Verificación](docs/verification/19-auditoria-picomatch.md).
-- [ ] Sustituir la excepción de GHSA-fc5q-39xc-vjpf por una actualización corregida y verificada antes del 25/11/2026 a las 00:00 UTC; no prorrogar automáticamente.
+- [x] Cerrar el seguimiento de GHSA-fc5q-39xc-vjpf: [GitHub retiró la alerta](https://github.com/advisories/GHSA-fc5q-39xc-vjpf), no se aplicó un parche de picomatch y no se prorrogó la excepción vencida.
 
 - [x] Permitir quitar un destacado desde su fila y retirar un beneficio de la carpeta desde la misma tarjeta del catálogo privado. [Verificación](docs/verification/18-selecciones-reversibles.md).
 

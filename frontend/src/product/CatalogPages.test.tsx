@@ -21,7 +21,6 @@ afterEach(() => { cleanup(); setAccessToken(null); vi.unstubAllGlobals(); vi.res
 
 describe('catálogo público', () => {
   it.each(['resultados', 'vacío', 'error', 'apagado'])('incluye el recorrido después de los resultados en estado %s, con salto nativo y tienda', async state => {
-    const keyboard = userEvent.setup()
     vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo) => {
       const url = String(input)
       if (url.endsWith('/config/')) return json({ enabled: state !== 'apagado' })
@@ -39,13 +38,14 @@ describe('catálogo público', () => {
     const jump = screen.getByRole('link', { name: 'Cómo funciona ↓' })
     expect(jump.getAttribute('href')).toBe(`#${journey.id}`)
     expect(within(journey).getByRole('heading', { name: 'Cómo funciona' })).toBeTruthy()
-    expect(within(journey).getByText(/Las visitas confirmadas suman créditos para canjear/)).toBeTruthy()
+    expect(within(journey).getByText(/Cada negocio suma una visita y acredita créditos una sola vez/)).toBeTruthy()
     expect(within(journey).getByText(/el canje aún no está habilitado/)).toBeTruthy()
     expect(within(journey).getByRole('link', { name: 'Conocer la tienda' }).getAttribute('href')).toBe('/tienda')
-    const steps = within(journey).getByRole('group', { name: 'Pasos de tu recorrido' })
-    const first = within(steps).getAllByRole('button')[0]
-    first.focus(); await keyboard.tab(); await keyboard.keyboard('{Enter}')
-    expect(within(steps).getByRole('button', { name: /Visitá un negocio/ }).getAttribute('aria-pressed')).toBe('true')
+    const steps = within(journey).getByRole('list', { name: 'Pasos de tu recorrido' })
+    expect(steps.tagName).toBe('OL')
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(steps).getByRole('heading', { name: 'Visitá y validá' })).toBeTruthy()
+    expect(within(steps).queryByRole('button')).toBeNull()
   })
   it('muestra la condición real en la portada y no envía JWT en las consultas públicas', async () => {
     const requests: Array<{ url: string; headers: Headers }> = []

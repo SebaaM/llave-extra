@@ -146,9 +146,9 @@
 .product-shell .client-featured-benefits .client-benefit-card { transform: none; }
 .product-shell .client-featured-controls { display: flex; align-items: center; justify-content: space-between; gap: var(--client-space-3); margin-top: var(--client-space-4); }
 .product-shell .client-featured-controls p { margin: 0; color: white; font-weight: 700; font-size: .85rem; }
-.product-shell .client-featured-benefits button { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid #ffffff73; border-radius: 50%; padding: var(--client-space-2); color: white; background: transparent; font: inherit; font-weight: 700; cursor: pointer; }
-.product-shell .client-featured-benefits button:disabled { opacity: .45; cursor: default; }
-.product-shell .client-featured-benefits button:focus-visible { outline-color: white; }
+.product-shell .client-featured-benefits :is(.client-featured-controls, .client-featured-list) button { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid #ffffff73; border-radius: 50%; padding: var(--client-space-2); color: white; background: transparent; font: inherit; font-weight: 700; cursor: pointer; }
+.product-shell .client-featured-benefits :is(.client-featured-controls, .client-featured-list) button:disabled { opacity: .45; cursor: default; }
+.product-shell .client-featured-benefits :is(.client-featured-controls, .client-featured-list) button:focus-visible { outline-color: white; }
 .product-shell .client-featured-list { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--client-space-2); padding: 0; margin: var(--client-space-3) 0 0; list-style: none; }
 .product-shell .client-featured-list button[aria-pressed="true"] { color: var(--client-petrol); background: white; text-decoration: underline; text-underline-offset: 3px; }
 .product-shell .product-home .home-hero-grid > *, .product-shell .product-home .trip-intro > * { min-width: 0; }
@@ -159,52 +159,6 @@
 .product-shell .client-home-categories {
   padding-block: var(--client-space-12);
 }
-
-.product-shell .client-journey-steps {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--client-space-3);
-  margin-block: var(--client-space-6);
-}
-
-.product-shell .client-journey-steps button {
-  display: flex;
-  align-items: center;
-  gap: var(--client-space-3);
-  min-height: 64px;
-  padding: var(--client-space-4);
-  border: 1px solid var(--client-border);
-  border-radius: 12px;
-  background: white;
-  color: var(--client-ink);
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-  transition: background-color 180ms ease;
-}
-
-.product-shell .client-journey-steps button[aria-pressed="true"] {
-  background: var(--client-petrol);
-  color: white;
-  border-color: var(--client-petrol);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.product-shell .client-step-explanation {
-  padding: var(--client-space-6);
-  border: 1px solid var(--client-border);
-  border-left: 4px solid var(--client-orange);
-  border-radius: 12px;
-  background: white;
-  color: var(--client-ink);
-}
-
-.product-shell .client-step-explanation h3 { margin-top: 0; }
-.product-shell .client-step-explanation p { margin-bottom: 0; }
-.product-shell .client-journey-credits { display: flex; align-items: center; flex-wrap: wrap; gap: var(--client-space-4); margin-block: var(--client-space-4); }
-.product-shell .client-journey-credits p { flex: 1 1 20rem; margin: 0; }
-.product-shell .client-how-it-works { scroll-margin-top: 6rem; }
 
 .product-shell .client-trip-summary {
   margin-top: var(--client-space-6);
@@ -242,17 +196,8 @@
 .product-shell .client-private-postcard button { min-height: 44px; }
 .product-shell .client-recommendations .search-row :is(input, select) { min-height: 44px; min-width: 0; max-width: 100%; }
 
-@media (max-width: 768px) {
-  .product-shell .client-journey-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
 @media (max-width: 390px) {
-  .product-shell .client-journey-steps { grid-template-columns: minmax(0, 1fr); }
   .product-shell :is(.client-trip-summary, .client-private-heading) { padding: var(--client-space-4); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .product-shell .client-journey-steps button { transition: none; }
 }
 
 .product-shell :is(a, button, summary):focus-visible {
@@ -535,6 +480,44 @@
 .product-shell .client-auth-page input { min-width: 0; width: 100%; min-height: 48px; }
 .product-shell .client-auth-page input:focus-visible { outline: 3px solid var(--client-petrol); outline-offset: 3px; }
 .product-shell .client-auth-page input[aria-invalid="true"] { border: 2px solid #9c3027; }
+
+@media (max-width: 680px) {
+  .product-shell .product-header--public .product-header-inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 10px;
+    min-height: auto;
+    padding-block: 6px;
+  }
+  .product-shell .product-header--public .product-brand img { width: clamp(78px, 25vw, 112px); height: auto; }
+  .product-shell .product-header--public > .product-header-inner > nav {
+    grid-area: 1 / 2;
+    position: static;
+    justify-content: stretch;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 2px;
+    padding: 0;
+  }
+  .product-shell .product-header--public nav a { min-width: 44px; padding-inline: 2px; overflow-wrap: anywhere; }
+  .product-shell .product-header--public .product-header-actions { grid-area: 2 / 1 / auto / -1; }
+
+  .product-shell .client-auth-page:not(.client-auth-page--login) .auth-art {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    min-height: 0;
+    padding: 10px 16px;
+  }
+  .product-shell .client-auth-page:not(.client-auth-page--login) .auth-art > :is(div, p) { display: none; }
+  .product-shell .client-auth-page:not(.client-auth-page--login) .auth-panel { padding: 20px 16px 28px; }
+  .product-shell .client-auth-page:not(.client-auth-page--login) .auth-panel .eyebrow { margin-top: 16px; }
+  .product-shell .client-auth-page:not(.client-auth-page--login) .auth-panel h1 { font-size: clamp(1.95rem, 7vw, 2.5rem); letter-spacing: -.03em; }
+  .product-shell .client-auth-page:not(.client-auth-page--login) .auth-panel form { margin-top: 8px; }
+  .product-shell .client-auth-page:not(.client-auth-page--login) input { font-size: 1rem; }
+}
 .product-shell .client-password-control { display: flex; flex-wrap: wrap; gap: 8px; }
 .product-shell .client-password-control input { flex: 1 1 220px; }
 .product-shell .client-password-control button { min-height: 44px; min-width: 44px; padding: 10px 12px; border: 1px solid var(--client-border); border-radius: 8px; background: white; color: var(--client-petrol); font: inherit; font-size: .8rem; cursor: pointer; }

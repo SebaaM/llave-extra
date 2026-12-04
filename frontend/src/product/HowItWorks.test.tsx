@@ -1,33 +1,36 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HowItWorks } from './HowItWorks'
 import { TripSummary } from './journey/TripSummary'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 describe('recorrido del Cliente', () => {
-  it('permite recorrer los cuatro pasos con teclado y sin avance automático', async () => {
-    const keyboard = userEvent.setup()
-    const timer = vi.spyOn(window, 'setTimeout')
-    render(<HowItWorks />)
-    const steps = within(screen.getByRole('group', { name: 'Pasos de tu recorrido' })).getAllByRole('button')
-    expect(steps).toHaveLength(4)
-    expect(steps[0].getAttribute('aria-pressed')).toBe('true')
-    expect(timer).not.toHaveBeenCalled()
-    expect(screen.getByText(/Las visitas confirmadas suman créditos para canjear en la tienda de la web/)).toBeTruthy()
-    expect(screen.getByText(/el canje aún no está habilitado/)).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Conocer la tienda' }).getAttribute('href')).toBe('/tienda')
-    steps[0].focus()
-    for (let index = 1; index < 4; index += 1) {
-      await keyboard.tab()
-      await keyboard.keyboard(index === 2 ? ' ' : '{Enter}')
-      expect(steps[index].getAttribute('aria-pressed')).toBe('true')
-      expect(steps.filter(step => step.getAttribute('aria-pressed') === 'true')).toHaveLength(1)
-      if (index === 2) expect(screen.getByText(/acreditar créditos una sola vez/)).toBeTruthy()
-    }
-    expect(screen.getByRole('heading', { name: 'QR de recomendaciones' })).toBeTruthy()
-    expect(screen.getByText('Es opcional: abre la selección de quien te recomendó después de ingresar a tu cuenta. No registra una visita.')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'QR y PIN del negocio' })).toBeTruthy()
+  it.each([
+    ['home', 'En tu recorrido'],
+    ['catalog', 'Cómo funciona'],
+  ] as const)('muestra los tres pasos completos desde el inicio en %s', (variant, regionName) => {
+    render(<HowItWorks variant={variant} />)
+
+    const journey = screen.getByRole('region', { name: regionName })
+    expect(journey.id).toBe('como-funciona')
+    const list = within(journey).getByRole('list', { name: 'Pasos de tu recorrido' })
+    expect(list.tagName).toBe('OL')
+    const steps = within(list).getAllByRole('listitem')
+    expect(steps.map(step => within(step).getByRole('heading').textContent)).toEqual([
+      'Explorá beneficios',
+      'Visitá y validá',
+      'Sumá créditos',
+    ])
+    expect(within(steps[0]).getByText(/sin crear una cuenta/)).toBeTruthy()
+    expect(within(steps[0]).getByText(/QR de recomendaciones es opcional.*después de iniciar sesión.*no valida una visita/i)).toBeTruthy()
+    expect(within(steps[1]).getByText(/QR y el PIN del negocio.*cuenta con email verificado/)).toBeTruthy()
+    expect(within(steps[1]).getByText(/no necesitás una recomendación/i)).toBeTruthy()
+    expect(within(steps[2]).getByText(/Cada negocio suma una visita y acredita créditos una sola vez/)).toBeTruthy()
+    expect(within(steps[2]).getByText(/el canje aún no está habilitado/)).toBeTruthy()
+    const shopLink = within(journey).getByRole('link', { name: 'Conocer la tienda' })
+    expect(shopLink.getAttribute('href')).toBe('/tienda')
+    expect(within(journey).getAllByRole('link')).toEqual([shopLink])
+    expect(within(journey).queryByRole('button')).toBeNull()
   })
 })
 

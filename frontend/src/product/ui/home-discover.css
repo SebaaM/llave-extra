@@ -1,0 +1,61 @@
+/* Layout and interaction feedback for the home category strip. */
+.product-shell .product-home .home-category-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--client-space-8);
+  margin-block: 0;
+  padding-block: var(--client-space-6);
+  border-bottom: 1px solid var(--client-border);
+}
+.product-shell .product-home .home-category-bar h2 {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--client-ink);
+  font-size: clamp(1.1rem, 2vw, 1.4rem);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+}
+.product-shell .product-home .home-category-bar .client-category-chips {
+  margin: 0;
+}
+.product-shell .product-home .home-category-bar .client-category-chips button {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.product-shell .product-home .home-category-bar [role='status'] {
+  color: var(--client-muted);
+  margin: 0;
+}
+.product-shell .product-home .home-category-bar [role='status'] button {
+  min-height: 44px;
+  text-decoration: underline;
+}
+.product-shell .product-home .home-category-bar button:focus-visible {
+  outline: 2px solid var(--client-petrol);
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .product-shell .product-home .home-category-bar .client-category-chips button:hover {
+    border-color: var(--client-petrol);
+    background: #eef2eb;
+    color: var(--client-petrol);
+    text-decoration: none;
+  }
+  .product-shell .product-home .home-category-bar .client-category-chips button[aria-pressed='true']:hover {
+    background: var(--client-ink);
+    color: white;
+  }
+}
+@media (max-width: 900px) {
+  .product-shell .product-home .home-category-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--client-space-4);
+  }
+}
+@media (max-width: 480px) {
+  .product-shell .product-home .home-category-bar .client-category-chips button {
+    padding-inline: var(--client-space-3);
+  }
+}

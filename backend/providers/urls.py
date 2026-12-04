@@ -11,6 +11,7 @@ from .catalog_views import (
     CatalogProviderMediaView,
 )
 from .folder_selection import FolderSelectionView
+from .home_proposals import CatalogHomeProposalsView
 from .network import FolderNetworkView, NetworkView
 from .recommendations import (
     CollaboratorCatalogView,
@@ -44,6 +45,7 @@ urlpatterns = [
     path("collaborator/recommendations/<uuid:benefit_id>/media/", CollaboratorRecommendationMediaView.as_view(), name="collaborator-recommendation-media"),
     path("catalog/config/", CatalogConfigView.as_view(), name="catalog-config"),
     path("catalog/categories/", CatalogCategoriesView.as_view(), name="catalog-categories"),
+    path("catalog/home-proposals/", CatalogHomeProposalsView.as_view(), name="catalog-home-proposals"),
     path("catalog/network/", NetworkView.as_view(), name="catalog-network"),
     path("catalog/benefits/", CatalogBenefitsView.as_view(), name="catalog-benefits"),
     path("catalog/benefits/<uuid:benefit_id>/", CatalogBenefitView.as_view(), name="catalog-benefit"),
