@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ProductShell } from './Layout'
 import { defaultSiteSettings } from './useSiteSettings'
@@ -54,6 +54,27 @@ describe('acciones de contacto y QR en la interfaz pública', () => {
     expect(contact.getAttribute('href')).toBe('/contacto')
     expect(contact.classList.contains('button')).toBe(true)
     expect(within(footer).getByRole('link', { name: 'Créditos de imágenes y mapa' })).toBeTruthy()
+  })
+
+  it('abre Contacto arriba y enfoca su título, incluso si ya estás en esa página', () => {
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const app = (path: string, title: string) => <ProductShell user={null} path={path}><main id="contenido"><h1>{title}</h1></main></ProductShell>
+    const { rerender } = render(app('/', 'Inicio'))
+    const navigate = vi.fn()
+    window.addEventListener('llave:navigate', navigate, { once: true })
+    fireEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Contacto' }))
+    expect(navigate.mock.calls[0]?.[0].detail).toBe('/contacto')
+    expect(scroll).not.toHaveBeenCalled()
+
+    rerender(app('/contacto', 'Ponete en contacto'))
+    expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' })
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Ponete en contacto' }))
+
+    const samePage = createEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Contacto' }))
+    fireEvent(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Contacto' }), samePage)
+    expect(samePage.defaultPrevented).toBe(true)
+    expect(scroll).toHaveBeenCalledTimes(2)
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Ponete en contacto' }))
   })
 
   it('reúne los dos flotantes cuando hay WhatsApp, sin inventar un enlace si falta', () => {

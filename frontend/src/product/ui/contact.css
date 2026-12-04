@@ -50,28 +50,6 @@
 .contact-feedback[role="alert"] { color: #8b2826; }
 .contact-page :focus-visible, .product-quick-action:focus-visible { outline: 2px solid #16464a; outline-offset: 3px; }
 
-.product-shell .product-footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .65rem 1.1rem;
-  min-width: 0;
-}
-
-.product-shell .product-footer-contact {
-  min-height: 44px;
-  padding-inline: 1rem;
-  border-radius: 8px;
-}
-
-.product-shell .product-footer-links a:not(.button) {
-  color: var(--client-petrol);
-  font-size: .82rem;
-  overflow-wrap: anywhere;
-  text-decoration: underline;
-  text-underline-offset: .18em;
-}
-
 .product-shell .product-quick-actions {
   position: fixed;
   z-index: 31;
@@ -184,11 +162,11 @@
   }
 
   .product-shell .guest-qr-fab:hover { background: #0c3437; }
-  .product-shell:has(.product-quick-actions) { padding-block-end: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
-  .product-shell:has(.guest-qr-fab):has(.contact-whatsapp-fab) { padding-block-end: calc(8.4rem + env(safe-area-inset-bottom, 0px)); }
-  .product-shell:has(.client-navigation):has(.contact-whatsapp-fab) { padding-block-end: calc(9.6rem + env(safe-area-inset-bottom, 0px)); }
+  .product-shell:has(.product-quick-actions) { --footer-quick-space: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+  .product-shell:has(.guest-qr-fab):has(.contact-whatsapp-fab) { --footer-quick-space: calc(8.4rem + env(safe-area-inset-bottom, 0px)); }
+  .product-shell:has(.client-navigation):has(.contact-whatsapp-fab) { --footer-quick-space: calc(9.6rem + env(safe-area-inset-bottom, 0px)); }
   .product-shell:has(.client-navigation) .product-quick-actions { inset-block-end: calc(5.1rem + env(safe-area-inset-bottom, 0px)); }
   /* El login ya ofrece registro y Contacto en el pie. No cubrir el formulario. */
   .product-shell:has(.client-auth-page--login) .product-quick-actions { display: none; }
-  .product-shell:has(.client-auth-page--login):has(.product-quick-actions) { padding-block-end: env(safe-area-inset-bottom, 0px); }
+  .product-shell:has(.client-auth-page--login):has(.product-quick-actions) { --footer-quick-space: env(safe-area-inset-bottom, 0px); }
 }

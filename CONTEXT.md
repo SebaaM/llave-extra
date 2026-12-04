@@ -16,6 +16,8 @@ La integración conserva la presentación de `/ingresar` de `develop` (foto del 
 
 El pie muestra un botón «Contacto» separado del resto de enlaces. El flotante de WhatsApp usa el enlace configurado y sigue visible en Contacto; no se fabrica un destino si la configuración está vacía. En móvil, el flotante QR ofrece registro e ingreso al visitante sin activar cámara. Se omite en registro y para cuentas con sesión; el escáner habitual del Cliente mantiene su comportamiento. [Plan y evidencia](docs/superpowers/plans/2026-11-28-public-contact-qr-actions.md).
 
+**Ajuste del 04/12:** el pie usa fondo petróleo, texto marfil y una acción naranja para «Contacto». Conserva los textos y canales configurados; si un canal falta, no se muestra. Al activar «Contacto» se abre la página y se enfoca su título desde arriba sin recarga; si ya está abierta solo se vuelve al inicio de la página.
+
 ## Modal de negocios y recorrido corto — 28/11/2026
 
 La red pública abre un modal al elegir un negocio, tanto en el tablero como en la lista móvil. Usa la foto, categoría y beneficio publicados y enlaza a la ficha con sus condiciones. Al cerrar devuelve el foco al negocio; si una revalidación retiró ese control, lleva el foco al título de la red. La red privada conserva su vista previa integrada y las validaciones actuales.
@@ -35,6 +37,8 @@ La rama local `feature/home-editorial`, basada en la referencia registrada de `o
 Sin cambios en API, permisos, QR, créditos, compras o canje. [Plan y criterios](docs/superpowers/plans/2026-11-26-home-editorial.md) · [Verificación](docs/verification/home-editorial/README.md). Implementación local sin publicación ni merge.
 
 **Ajuste del 27/11:** las tarjetas del carrusel y de la muestra pública abren un modal desde toda su superficie. El modal utiliza los datos públicos de la tarjeta y conserva el enlace a su ficha. Los porcentajes explícitos de descuento o bonificación se destacan con su calificador publicado; los importes ambiguos no reciben un resaltado numérico. El catálogo general conserva sus propios enlaces.
+
+**Ajuste del 04/12:** se fija texto marfil sobre el fondo fotográfico del hero para que la edición turística no aplique su tinta oscura. Se reemplaza solamente el botón de validación de visitas por una explicación de QR del negocio y PIN debajo de los accesos. La ruta de validación sigue disponible para los QR y el escáner.
 
 ## Auditoría de picomatch — excepción temporal propuesta en PR · 17/11/2026
 

@@ -1,5 +1,9 @@
 # Pendientes
 
+- [x] Pulir el pie de página con una paleta oscura de marca y llevar la vista al encabezado al activar «Contacto».
+
+- [x] Mejorar el contraste del título del hero y explicar cómo validar una visita debajo de los accesos, sin un botón adicional.
+
 - [x] Corregir las alertas de `cross-spawn` y `minimatch` que bloqueaban el CI del PR de portada sin desactivar la auditoría. [Verificación](docs/verification/14-ci-develop.md#auditoría-del-pr-38--0412).
 
 - [x] Conservar el login de `develop` y verificar que el inicio de sesión o el registro desde la cabecera no descarte un QR pendiente. [Verificación](docs/verification/home-editorial/README.md#login-de-develop--0312).

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HomePage } from './HomePage'
 import { defaultSiteSettings } from './useSiteSettings'
@@ -17,7 +17,10 @@ describe('Inicio', () => {
     expect(screen.getAllByRole('region').map(section => section.getAttribute('aria-label')).filter(label => label !== 'Beneficios destacados')).toEqual(['Inicio', 'Próxima parada', 'Propuestas del catálogo', 'En tu recorrido', 'Pasaporte', 'Red', 'Mapa'])
     expect(screen.getByRole('link', { name: /Explorar beneficios/ }).getAttribute('href')).toBe('/beneficios')
     expect(screen.getByRole('link', { name: 'QR de recomendaciones' }).getAttribute('href')).toBe('/referencia')
-    expect(screen.getByRole('link', { name: 'QR para validar una visita' }).getAttribute('href')).toBe('/consumo')
+    const hero = screen.getByRole('region', { name: 'Inicio' })
+    const note = within(hero).getByText('Para validar tu visita, escaneá el QR del negocio y usá el PIN que te dan en el local.')
+    expect(note.closest('a, button')).toBeNull()
+    expect(hero.querySelector('a[href="/consumo"]')).toBeNull()
     expect(screen.getByRole('region', { name: 'En tu recorrido' }).id).toBe('como-funciona')
   })
   it('limpia las tarjetas mientras recarga o se desactiva el catálogo', () => {

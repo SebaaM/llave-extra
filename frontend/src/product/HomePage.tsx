@@ -27,11 +27,9 @@ export function HomePage({ settings = defaultSiteSettings }: { settings?: SiteSe
           <h1>{settings.home_title}</h1><p>{settings.home_description}</p>
           <div className="product-hero-actions">
             <ButtonLink href="/beneficios">Explorar beneficios <span aria-hidden="true">→</span></ButtonLink>
-            <div className="home-hero-qr-links" role="group" aria-label="Opciones de QR">
-              <ProductLink href="/referencia" className="button button-white">QR de recomendaciones</ProductLink>
-              <ProductLink href="/consumo" className="button button-white">QR para validar una visita</ProductLink>
-            </div>
+            <ProductLink href="/referencia" className="button button-white home-hero-recommendations">QR de recomendaciones</ProductLink>
           </div>
+          <p className="home-hero-visit-note">Para validar tu visita, escaneá el QR del negocio y usá el PIN que te dan en el local.</p>
           <p className="home-hero-location">Ushuaia · Argentina</p>
         </div>
         <div className="home-hero-feature client-home-postcard">
