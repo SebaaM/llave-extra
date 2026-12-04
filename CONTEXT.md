@@ -1,5 +1,9 @@
 # Contexto y decisiones
 
+## Auditoría del PR de portada — 04/12/2026
+
+El CI del [PR #38](https://github.com/SebaaM/llave-extra/pull/38) aprobó el backend, las 512 pruebas de interfaz y el build, pero bloqueó por alertas nuevas en `cross-spawn` y `minimatch`, ya presentes en el lockfile base. El arreglo actualiza únicamente sus resoluciones transitivas: `cross-spawn` 7.1.2 dentro del rango de ESLint y el override existente de `minimatch` a 11.0.8. La auditoría, su umbral y la excepción vencida se mantienen sin cambios. [Evidencia](docs/verification/14-ci-develop.md#auditoría-del-pr-38--0412).
+
 ## Login de develop y continuidad QR — 03/12/2026
 
 La integración conserva la presentación de `/ingresar` de `develop` (foto del puerto y panel completo en móvil). El modo compacto queda para registro y recuperación. Los accesos de la cabecera navegan dentro de la aplicación para que los QR pendientes sigan solo en memoria y se retomen al ingresar. La portada editorial conserva el pasaporte ilustrado y enlaza a Mi viaje sin cargar ni mostrar datos privados, de acuerdo con el catálogo público de `develop`.

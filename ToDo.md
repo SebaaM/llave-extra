@@ -1,5 +1,7 @@
 # Pendientes
 
+- [x] Corregir las alertas de `cross-spawn` y `minimatch` que bloqueaban el CI del PR de portada sin desactivar la auditoría. [Verificación](docs/verification/14-ci-develop.md#auditoría-del-pr-38--0412).
+
 - [x] Conservar el login de `develop` y verificar que el inicio de sesión o el registro desde la cabecera no descarte un QR pendiente. [Verificación](docs/verification/home-editorial/README.md#login-de-develop--0312).
 
 - [x] Administrar hasta tres propuestas ordenadas del inicio y completar huecos con el catálogo público vigente. [Plan y evidencia](docs/superpowers/plans/2026-12-01-editorial-home-proposals.md).
@@ -16,7 +18,7 @@
 - [ ] Revisar el rediseño del [inicio y catálogo compartidos](docs/verification/rediseno-vista-turista.md) con y sin sesión para todos los roles antes de integrarlo en `develop`.
 
 - [x] Preparar auditoría CI con excepción visible, acotada y con vencimiento para picomatch 4.0.7 sin parche oficial. No equivale a corregir la vulnerabilidad. [Verificación](docs/verification/19-auditoria-picomatch.md).
-- [ ] Sustituir la excepción de GHSA-fc5q-39xc-vjpf por una actualización corregida y verificada antes del 25/11/2026 a las 00:00 UTC; no prorrogar automáticamente.
+- [x] Cerrar el seguimiento de GHSA-fc5q-39xc-vjpf: [GitHub retiró la alerta](https://github.com/advisories/GHSA-fc5q-39xc-vjpf), no se aplicó un parche de picomatch y no se prorrogó la excepción vencida.
 
 - [x] Permitir quitar un destacado desde su fila y retirar un beneficio de la carpeta desde la misma tarjeta del catálogo privado. [Verificación](docs/verification/18-selecciones-reversibles.md).
 
