@@ -50,3 +50,4 @@ El carrusel se alimenta exclusivamente de destacados vigentes seleccionados por 
 - Al hacer clic desde el pie se abre `/contacto`, la vista queda en la parte superior y recibe foco el título. Desde la misma página, Enter sobre «Contacto» vuelve arriba sin duplicar el historial.
 - Pasaron 47 pruebas de Layout, ContactPage, PublicPages y ProductApp; lint, tipos, build e Impeccable focal. Se conservaron los datos configurados y no se enviaron mensajes.
 - Preparación del PR: Vitest en HomePage, HomeFeatured, Layout, ContactPage, ProductApp, QrFlow y PublicPages con `--configLoader runner --testTimeout 15000`: 100/100. Lint y build con tipos: salida 0.
+- El primer CI del ajuste detectó tres consultas ambiguas del menú después de sumar el encabezado «Hablemos». Las pruebas ahora identifican el encabezado principal dentro de `main`, sin cambiar la navegación. Vitest en ClientNavigation y Layout: 49/49; lint y tipos aprobados.
