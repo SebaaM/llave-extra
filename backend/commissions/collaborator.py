@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from accounts.models import User
 from credits.models import Consumption
 
+from .communication_queries import unread_commission_messages
 from .models import CommissionState
 
 
@@ -36,6 +37,8 @@ class CollaboratorCommissionItemSerializer(serializers.Serializer):
     rate = serializers.DecimalField(max_digits=5, decimal_places=2, allow_null=True)
     approved_amount = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
     payment_reported = serializers.BooleanField()
+    unread_count = serializers.IntegerField()
+    can_message = serializers.BooleanField()
 
 
 class CollaboratorCommissionPageSerializer(serializers.Serializer):
@@ -74,6 +77,11 @@ class CollaboratorCommissionView(APIView):
                 When(commission__payment__isnull=False, then=Value(True)), default=Value(False),
                 output_field=BooleanField(),
             ),
+            can_message=Case(
+                When(commission__isnull=False, benefit_demo=False, then=Value(True)),
+                default=Value(False),
+                output_field=BooleanField(),
+            ),
         ).order_by("-created_at", "-pk")
 
         # The aggregate includes all eligible obligations, not just the current page.
@@ -83,7 +91,7 @@ class CollaboratorCommissionView(APIView):
         ).aggregate(total=Sum("commission__approval__amount"))["total"] or Decimal("0.00")
 
         paginator = CollaboratorCommissionPagination()
-        page = paginator.paginate_queryset(rows, request, view=self)
+        page = paginator.paginate_queryset(unread_commission_messages(rows, request.user), request, view=self)
         results = [{
             "id": str(row.pk),
             "created_at": row.created_at,
@@ -93,6 +101,8 @@ class CollaboratorCommissionView(APIView):
             "rate": row.applied_rate,
             "approved_amount": row.approved_amount,
             "payment_reported": row.payment_reported,
+            "unread_count": row.unread_count,
+            "can_message": row.can_message,
         } for row in page]
         payload = paginator.get_paginated_response(results).data
         payload["pending_total"] = pending_total

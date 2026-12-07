@@ -22,7 +22,7 @@ services:
       retries: 30
       start_period: 10s
     env_file: .env
-    environment:
+    environment: &local_django
       DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.local}
       POSTGRES_HOST: db
       MAILPIT_HOST: mailpit
@@ -39,6 +39,16 @@ services:
       db: {condition: service_healthy}
       redis: {condition: service_healthy}
       mailpit: {condition: service_started}
+  commission-mail:
+    build: ./backend
+    command: ["python", "manage.py", "process_commission_mail", "--watch"]
+    restart: unless-stopped
+    env_file: .env
+    environment: *local_django
+    volumes:
+      - ./backend:/app
+    depends_on:
+      backend: {condition: service_healthy}
   redis:
     image: redis:7.4.2-alpine
     command: ["redis-server", "--appendonly", "yes"]
