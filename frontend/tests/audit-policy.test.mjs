@@ -87,6 +87,31 @@ test('low advisories retain the original moderate threshold', () => {
   }
 })
 
+test('accepts counts for advisories omitted below the moderate threshold', () => {
+  const filtered = report()
+  filtered.metadata.vulnerabilities.info = 1
+  filtered.metadata.vulnerabilities.low = 2
+  assert.deepEqual(evaluateAudit(filtered, 0, beforeExpiry), { exceptions: [], blocked: [] })
+
+  const withModerate = report([advisory({ severity: 'moderate' })])
+  withModerate.metadata.vulnerabilities.low = 2
+  assert.equal(evaluateAudit(withModerate, 1, beforeExpiry).blocked.length, 1)
+  assert.throws(() => evaluateAudit(withModerate, 0, beforeExpiry))
+})
+
+test('rejects partially reported counts and omitted actionable advisories', () => {
+  const partial = report([advisory({ severity: 'low' })])
+  partial.metadata.vulnerabilities.low = 2
+  assert.throws(() => evaluateAudit(partial, 0, beforeExpiry))
+
+  for (const severity of ['moderate', 'high', 'critical']) {
+    const omitted = report()
+    omitted.metadata.vulnerabilities.info = 1
+    omitted.metadata.vulnerabilities[severity] = 1
+    assert.throws(() => evaluateAudit(omitted, 0, beforeExpiry))
+  }
+})
+
 test('malformed, incomplete, transport-error and inconsistent reports fail closed', () => {
   const inconsistent = report()
   inconsistent.metadata.vulnerabilities.high = 1

@@ -64,7 +64,7 @@ class LlaveUserAdmin(AdminRoleOnlyMixin, UserAdmin):
             if changing_access and self.has_operational_relationship(current):
                 obj.role = current.role
                 obj.is_superuser = current.is_superuser
-            elif "role" not in form.changed_data:
+            elif form is None or "role" not in form.changed_data:
                 obj.role = current.role
             role_changed = current.role != obj.role
             # Password changes have a separate view. A profile edit keeps the current hash.

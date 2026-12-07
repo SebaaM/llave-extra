@@ -37,3 +37,9 @@ El archivo focal corregido aprobó 15 pruebas y la revisión independiente acept
 ## Retirada
 
 Cuando exista un parche publicado, verificar su origen, actualizar la resolución transitiva y ejecutar instalación congelada, lint, tipos, pruebas, build y auditoría. Retirar la excepción —o el evaluador si ya no aporta otra política— y sus instrucciones correspondientes. Si no existe una solución al vencer, mantener CI bloqueada y pedir una nueva decisión explícita; no ampliar el plazo automáticamente. El estado remoto vigente se consulta en el PR.
+
+## Informe filtrado de pnpm
+
+En el [CI del PR #39](https://github.com/SebaaM/llave-extra/actions/runs/47732582852), pnpm conservó un hallazgo `low` en los metadatos, omitió su detalle al filtrar por `moderate` y terminó con código 0. El verificador acepta esta forma solo para `info` y `low`. Sigue exigiendo que los recuentos de `moderate`, `high` y `critical` coincidan con los detalles y que sus códigos de salida sean coherentes. El umbral, la fecha de vencimiento y los archivos de dependencias se conservan.
+
+`node --test tests/audit-policy.test.mjs` aprobó 26 pruebas. `pnpm audit --audit-level moderate --json` devolvió un hallazgo `low` con código 0 y `node scripts/check-audit-report.mjs <informe> 0` aceptó el informe sin aplicar excepciones temporales.
