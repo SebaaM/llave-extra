@@ -15,6 +15,18 @@ export function useDirtyGuard(dirty: boolean) {
     return () => { dirtyForms -= 1; window.removeEventListener('beforeunload', unload) }
   }, [dirty])
 }
+
+export function useListReturnFocus(ready: boolean, search: string, alternatePrefix?: string) {
+  useEffect(() => {
+    if (!ready || !window.location.hash.startsWith('#registro-')) return
+    const id = window.location.hash.slice(1)
+    const alternate = alternatePrefix ? document.getElementById(`${alternatePrefix}${id.slice('registro-'.length)}`) : null
+    const target = document.getElementById(id) ?? alternate ?? document.getElementById('admin-list-title')
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView?.({ block: 'nearest' })
+  }, [ready, search, alternatePrefix])
+}
+
 export function useAdminLoad<T>(loader: (signal: AbortSignal) => Promise<T>) {
   const [revision, setRevision] = useState(0)
   const [state, setState] = useState<{ data: T | null; loading: boolean; error: string }>({ data: null, loading: true, error: '' })

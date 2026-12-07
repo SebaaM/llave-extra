@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { invalidatePrivateState, setAccessToken } from '../api'
 import type { User } from '../api'
 import { AdminWorkspace } from './AdminWorkspace'
+import { recentVisitDates } from './visit-report'
 
 type VisitReport = {
   period: { from: string; to: string; timezone: string }
@@ -119,6 +120,35 @@ describe('informe administrativo de visitas', () => {
 
     expect(screen.queryByRole('button', { name: 'Colaboradores anteriores' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Siguientes colaboradores' })).toBeNull()
+  })
+
+  it('aplica un período rápido al colaborador elegido, reinicia la página y conserva el foco', async () => {
+    const period = recentVisitDates(7)
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), window.location.origin)
+      if (url.pathname.endsWith('/admin/analytics/visits/')) {
+        const from = url.searchParams.get('from')
+        const to = url.searchParams.get('to')
+        return json(visitReport(from && to ? { period: { from, to, timezone: 'America/Argentina/Ushuaia' } } : {}))
+      }
+      return json(collaboratorPage([{ id: 'collaborator-1', user_email: 'marina@example.test' }]))
+    }))
+    window.history.replaceState({}, '', '/gestion/analitica/visitas?page=3')
+    render(<WorkspaceHarness />)
+    await screen.findByRole('option', { name: 'marina@example.test' })
+    fireEvent.change(screen.getByLabelText('Colaborador'), { target: { value: 'collaborator-1' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Últimos 7 días' }))
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Visitas atribuidas' }))
+    const params = new URLSearchParams(window.location.search)
+    expect(params.get('page')).toBe('1')
+    expect(params.get('collaborator_id')).toBe('collaborator-1')
+    expect(params.get('from')).toBe(period.from)
+    expect(params.get('to')).toBe(period.to)
+    const financeLink = await screen.findByRole('link', { name: 'Ver actividad financiera de estas fechas' })
+    expect(financeLink.getAttribute('href')).toBe(`/gestion/analitica/actividad?${new URLSearchParams(period)}`)
+    expect(screen.getByRole('button', { name: 'Últimos 7 días' }).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('solo admite la subruta exacta de visitas', async () => {

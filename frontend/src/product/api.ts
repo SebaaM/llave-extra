@@ -62,6 +62,7 @@ export function invalidatePrivateState() {
   if (refreshBinding !== 'replaced') refreshBinding = null
   refreshing = null
   explicitlyAuthenticated = false
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('llave:private-state-invalidated'))
 }
 export function setAccessToken(value: string | null) {
   accessToken = value

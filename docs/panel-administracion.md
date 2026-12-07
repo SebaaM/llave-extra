@@ -4,11 +4,13 @@ El espacio habitual del Administrador está en `/gestion`. Ingresar con una cuen
 
 ## Inicio y gestión
 
-Inicio muestra el estado actual de la red, las bandejas de trabajo, la configuración vigente y la actividad reciente. Cada tarjeta abre los registros con su filtro correspondiente. **Actualizar** consulta otra vez al servidor. Esta información es operativa y no reemplaza el informe de visitas atribuidas.
+**Pendiente ahora** propone las próximas acciones según las bandejas con trabajo. Cada acción abre el listado filtrado. **Ver las 9 bandejas** despliega todos los accesos y **Actualizar** vuelve a consultar el estado operativo. Debajo figuran los indicadores de Red activa, los accesos a Configuración y los últimos cambios.
+
+**Visitas atribuidas** muestra la evolución diaria y hasta cinco comercios ordenados por visitas válidas atribuidas en el período de 7 o 30 días. Cuando el período tiene cero visitas, la línea se mantiene visible en cero y el ranking indica que no hay registros. El día actual se identifica como parcial. El control del gráfico permite recorrer las fechas con las flechas del teclado y **Ver datos en tabla** muestra las cantidades exactas. **Ver informe completo** abre Analítica de visitas con el mismo período.
 
 **Inicio, Pedidos, Productos y Beneficios** tienen acceso directo. El resto del menú se organiza en cuatro grupos desplegables:
 
-- **Red y usuarios** reúne usuarios, prestadores y colaboradores.
+- **Red y usuarios** reúne usuarios, prestadores, colaboradores e incorporación de clientes.
 - **Tienda** reúne categorías de tienda, movimientos de stock, cancelaciones y operaciones de pago.
 - **Créditos y visitas** reúne consumos, billeteras, ajustes, reglas de créditos, **Analítica de visitas** y **Actividad financiera**.
 - **Administración** reúne actividad y configuración.
@@ -19,23 +21,68 @@ Los selectores de relaciones permiten buscar por nombre o email. Seleccionar un 
 
 Los QR se consultan y descargan desde la ficha correspondiente. Renovarlos invalida las referencias anteriores. El PIN se ingresa en su formulario protegido; nunca se muestra su valor guardado. No compartir capturas de QR, PIN ni datos de cuentas reales.
 
-## Beneficios destacados
+## Pedidos, cancelaciones y operaciones de pago
 
-Cada fila permite alternar **Destacar** y **Quitar destacado**. Quitar sigue disponible aunque los cinco cupos estén ocupados. También se conserva **Quitar** en el resumen de seleccionados.
+En **Pedidos**, usá el email del cliente y las vistas **Por preparar**, **Por entregar**, **Pagos en revisión** o **Reintegros pendientes**. Cambiar de vista conserva la búsqueda y los filtros aplicados, y vuelve a la primera página. **Más filtros** reúne el medio, el identificador del cliente y las fechas. En **Cancelaciones** se puede buscar por email y filtrar por estado. **Operaciones de pago** usa estado, tipo y fecha.
+
+Desde el listado, el enlace de cada registro abre su ficha y la acción de la fila lleva directamente a la sección donde se ejecuta. La ficha muestra el estado, los datos clave y las relaciones con el pedido. Los artículos y el historial se consultan por separado. Las decisiones de cancelación tienen su propio bloque y los reintegros se abren aparte. Las operaciones que requieren motivo y confirmación conservan esos pasos.
+
+**Volver al listado** restaura los filtros, la búsqueda y la página. El foco vuelve al registro si sigue visible. Si el nuevo estado lo dejó fuera del filtro, el foco pasa al título del listado.
+
+## Productos, categorías e inventario
+
+En **Productos**, buscá por nombre o descripción y consultá las vistas **Stock bajo**, **Agotados** y **Con stock**. Cambiar de vista conserva la búsqueda y los otros filtros aplicados. **Más filtros y orden** reúne categoría, modalidad de precio y orden. Cada fila muestra la publicación, las unidades disponibles y los precios. En móvil, esos datos y **Ajustar stock** aparecen en la misma ficha de fila.
+
+**Ajustar stock** lleva al formulario de inventario del producto. Ingresá una entrada o salida con su cantidad y motivo, y revisá las existencias resultantes antes de confirmar. **Ver historial de movimientos** abre el historial filtrado para ese producto. Desde cada movimiento se pueden consultar la variación, las unidades resultantes, el motivo y la cuenta que lo registró. Al volver al listado se recuperan la búsqueda, los filtros, la página y el foco.
+
+En **Categorías de tienda**, las vistas **Activas** e **Inactivas** ayudan a identificar cuáles están visibles. **Ver productos** abre el listado filtrado por esa categoría. Al editar, **Visibilidad en la tienda** agrupa el cambio de estado y, antes de desactivar, la confirmación indica cuántos productos publicados quedarán ocultos.
+
+## Red y usuarios
+
+En **Usuarios**, buscá por nombre, apellido o email, y elegí una vista por rol. **Más filtros** reúne el estado de la cuenta y la verificación de email. Cada fila muestra estos datos y ofrece iniciar la incorporación para un Cliente activo. La ficha separa la edición de los datos personales del control de acceso a la cuenta.
+
+En **Prestadores**, filtrá por publicación y usá **Gestionar acceso** para consultar los usuarios asignados y vincular a otro. En **Colaboradores**, **Ver carpeta** consulta la selección de beneficios y abre las acciones de gestión. La ficha mantiene accesos al QR vigente y al informe de visitas del colaborador. Quitar acceso, actualizar el PIN, quitar un beneficio y renovar un QR se presentan aparte de las acciones habituales.
+
+**Volver al listado** recupera los filtros, la búsqueda, la página y el foco. Si un cambio deja el registro fuera del resultado, el foco pasa al encabezado del listado.
+
+## Incorporar cliente a la red
+
+Entrá desde **Red y usuarios → Incorporar cliente a la red** o desde la ficha del Cliente activo. Elegí la persona por nombre, apellido o email. Para **Prestador**, elegí un único negocio. Para **Colaborador**, se habilita una carpeta vacía para que la persona elija beneficios de su catálogo privado. El formulario permite revisar la asignación antes de confirmarla.
+
+El nuevo rol reemplaza el de Cliente en la misma cuenta y la persona vuelve a iniciar sesión. Las visitas, los pedidos y el saldo previo se conservan. Administración puede seguir gestionando los pedidos existentes. **Volver a usuarios** recupera el contexto de búsqueda, incluso cuando se intercaló el alta de un negocio. Si aparece un conflicto, consultá la ficha actual. Si la respuesta quedó pendiente de confirmación, usá **Reintentar incorporación** para recuperar el resultado del mismo intento.
+
+En la administración técnica de Django, el rol y el permiso de superusuario de una cuenta vinculada se muestran como datos de solo lectura. Las demás ediciones de la ficha siguen disponibles.
+
+## Beneficios y portada
+
+En **Beneficios**, buscá por beneficio o prestador y usá las vistas **Vigentes del catálogo**, **Borradores** y **Elegidos para el carrusel**. La ficha muestra por separado publicación, fechas de vigencia y selección para el carrusel. **Editar beneficio** abre el formulario desde la fila. Al volver, se recuperan los filtros, la página y el foco del listado de origen.
+
+### Beneficios destacados
+
+Cada fila permite **Destacar** o **Quitar**. Quitar sigue disponible aunque los cinco cupos estén ocupados. El resumen reúne la selección y los cupos. Al abrir una ficha desde los destacados, **Volver a destacados** conserva la búsqueda y la página.
 
 Entrá en **Beneficios destacados** para buscar por beneficio o prestador y ver todos los registros, incluidos borradores e inactivos. La selección actual y el contador aparecen encima del listado. Usá **Destacar** para sumar un beneficio y **Quitar** para liberar uno de los cinco cupos. Cada acción se guarda en el momento.
 
 Un beneficio seleccionado ocupa un cupo aunque todavía no aparezca en el inicio. El carrusel muestra solo los beneficios publicados y vigentes de prestadores publicados cuando el catálogo público está habilitado.
 
-## Propuestas del inicio
+### Propuestas del inicio
 
-En **Propuestas del inicio** (`/gestion/propuestas-inicio`), buscá por beneficio o comercio, agregá hasta tres, ordenalos con **Subir** o **Bajar** y seleccioná **Guardar selección**. Quitar todas las propuestas deja la sección en modo automático. No se modifica el carrusel.
+En **Propuestas del inicio** (`/gestion/propuestas-inicio`), buscá por beneficio o comercio, agregá hasta tres, ordenalos con **Subir** o **Bajar** y seleccioná **Guardar selección**. El contador indica cuándo hay cambios sin guardar. Quitar todas las propuestas deja la sección en modo automático. El carrusel conserva su propia selección.
 
 Un beneficio guardado que todavía no está publicado o ya no está vigente no aparece en Inicio. Los espacios libres se completan con ofertas públicas vigentes, dando prioridad a comercios distintos y evitando repetir las del carrusel cuando hay alternativas. Si el catálogo está deshabilitado, la selección no se muestra.
 
+## Consumos, billeteras y ajustes de créditos
+
+- En **Consumos** buscá por Cliente o comercio y filtrá por estado. La ficha muestra la procedencia, los créditos otorgados y el acceso a la billetera. La anulación tiene su propia sección.
+- En **Billeteras** revisá el saldo y la disponibilidad de canjes. Los movimientos enlazan a su registro de origen cuando se puede identificar.
+- En **Ajustes de créditos** abrí **Pendientes** y revisá el consumo de origen o el saldo antes de resolver. Al volver se recupera el contexto del listado.
+- En **Reglas de créditos** buscá un prestador, consultá el valor aplicable y elegí **Editar regla**. La ficha enlaza a la recompensa general y separa la eliminación de la regla por prestador.
+
 ## Configuración del sitio
 
-Cada pestaña se guarda de manera independiente:
+Los botones **Ayuda sobre…** explican el efecto de los campos de configuración y carga. Se pueden abrir con teclado, puntero o toque. Los requisitos y errores se muestran junto a sus campos.
+
+Cada pestaña agrupa los campos por tarea y se guarda de manera independiente. Al lado de **Guardar este grupo** podés ver si hay cambios pendientes, si se están guardando o si ya se guardaron.
 
 - **General:** nombre, título y descripción de portada, texto del pie y contactos públicos. El logo gráfico conserva la identidad actual.
 - **Catálogo y red:** visibilidad del catálogo público y presentación de la red, con vista previa local. Cerrar el catálogo no revoca las carpetas privadas ni los consumos elegibles.
@@ -44,7 +91,9 @@ Cada pestaña se guarda de manera independiente:
 
 ## Comisiones por consumos referidos
 
-En **Comisiones** (`/gestion/comisiones`) el estado, la fecha de verificación por QR y PIN y el paso pendiente aparecen con el acordeón cerrado. Los filtros por estado, Prestador y Colaborador se aplican antes de paginar. Abrí una fila para ver la declaración, el monto aproximado, la base aprobada, el porcentaje y la fecha y el responsable de cada paso.
+En **Comisiones** (`/gestion/comisiones`) podés abrir **Por atender**, **En espera del Prestador**, **Seguimiento** o **Todas**. Buscá por folio, comercio o beneficio y filtrá por estado, Prestador o Colaborador. La ficha propia lleva a la acción disponible y muestra la declaración, la base aprobada, el porcentaje y quién intervino en cada paso. El enlace de regreso conserva los filtros y la página de la bandeja.
+
+El gráfico compara montos aprobados **sin transferencia informada** y **con transferencia informada por verificar**. Las cifras incluyen todas las páginas para el Prestador y Colaborador seleccionados. Cada barra abre su bandeja. Las incidencias abiertas se presentan aparte y la ficha muestra ambos importes si el informado difiere del aprobado.
 
 1. El Cliente confirma el beneficio con el QR y el PIN del negocio. El referido queda **Falta verificación del Prestador**.
 2. En **Consumos referidos**, el Prestador declara el resultado y el monto. Cuando declara un importe positivo, la ficha pasa a **A pagar comisión**.
@@ -53,21 +102,31 @@ En **Comisiones** (`/gestion/comisiones`) el estado, la fecha de verificación p
 
 En **Reglas de comisión**, el Administrador configura el porcentaje global. El Prestador elige en **Mis beneficios** si cada beneficio usa esa tasa o una opción de 3 %, 7 % o 10 %. El respaldo global es 5 %. La tasa se guarda al validar el consumo con QR y PIN. Las excepciones por Prestador permanecen disponibles para los casos anteriores sin tasa registrada. Los datos bancarios se consultan por una acción explícita y auditada cuando el estado lo permite. Los referidos históricos sin beneficio siguen visibles como «Beneficio no registrado».
 
+**Mensajes** reúne la conversación del Prestador, el Colaborador y Administración con fecha y hora de Ushuaia. Prestador y Colaborador la abren desde **Consumos referidos** o **Mis comisiones**. **Seguimiento interno** guarda notas privadas y una próxima revisión opcional para la bandeja de Administración.
+
+En **Comisiones → Avisos por email**, el Administrador controla el envío global. Prestador y Colaborador eligen si desean recibirlos desde **Mi cuenta**. El indicador de mensajes sin leer funciona en el panel con cualquiera de las preferencias. Si se reactiva el correo, solo se generan avisos para mensajes nuevos.
+
 ## Analítica de visitas
 
 En **Analítica de visitas** (`/gestion/analitica/visitas`), el Administrador consulta Clientes vinculados, visitas válidas atribuidas y el detalle paginado de comercios para un período. Las fechas y el Colaborador elegido se aplican desde la URL; al cambiar filtros, el informe vuelve a la primera página. La búsqueda de colaboradores usa el listado administrativo y permite recorrer sus páginas. El informe no identifica Clientes. Si la procedencia de un indicador no puede confirmarse, muestra «No disponible para este período» en lugar de presentarlo como cero; un período sin registros sí muestra cero y un estado vacío.
 
-Los filtros presentan primero Desde, Hasta y Colaborador; la búsqueda de colaboradores y las acciones se agrupan debajo. La navegación de comercios aparece al pie de su tabla cuando existe más de una página. El selector de colaboradores tiene su propia navegación, visible solo si sus opciones ocupan varias páginas.
+Usá **Últimos 7 días**, **Últimos 30 días** o un período personalizado. Cada barra muestra la proporción de un comercio sobre las visitas de todo el período y cada fila conserva su total exacto. El enlace a Actividad financiera lleva las fechas seleccionadas. El filtro de Colaborador y el listado de comercios tienen sus propias páginas.
 
 ## Actividad financiera
 
-En **Créditos y visitas → Actividad financiera** (`/gestion/analitica/actividad`), seleccionar Desde y Hasta para consultar visitas válidas, movimientos de créditos y actividad de la tienda. El informe no reemplaza **Comisiones**, **Pedidos** ni la auditoría de **Administración → Actividad**.
+En **Créditos y visitas → Actividad financiera** (`/gestion/analitica/actividad`), elegí un atajo de fechas o indicá Desde y Hasta para consultar visitas válidas, movimientos de créditos y actividad de la tienda. El enlace a Analítica de visitas conserva las fechas. Para operar sobre un registro, abrí **Comisiones**, **Pedidos** o la sección correspondiente.
 
 - **Visitas:** se cuentan consumos que siguen válidos por su fecha; directas y referidas se muestran por separado.
 - **Créditos:** el importe conserva su signo y sigue la fecha del movimiento en la billetera. Canjear créditos y contar cuántos pedidos los usaron son indicadores distintos.
 - **Tienda:** los canjes se fechan por creación del pedido; los cobros y reintegros en ARS, por el primer evento verificable de cada tipo. Las confirmaciones sin fecha se cuentan aparte para todo el historial.
 
 «No disponible» indica falta de procedencia verificable, no ausencia de actividad. No se incluyen datos DEMO, simulaciones ni reservas en las cifras de ventas. Este informe no confirma ni corrige pagos.
+
+## Actividad de auditoría y cuenta
+
+En **Administración → Actividad**, buscá por email, acción o motivo. Acción y Recurso ofrecen códigos frecuentes para acotar la búsqueda. En cada fila se lee qué cambió, quién lo hizo y cuándo. **Ver detalle** despliega el motivo, los campos registrados y el identificador del registro en esa misma fila.
+
+En **Mi cuenta**, consultá el email de la sesión y su verificación o usá **Cerrar sesión**. El acceso técnico a Django aparece en un bloque separado.
 
 ## Guardados, acciones y conflictos
 

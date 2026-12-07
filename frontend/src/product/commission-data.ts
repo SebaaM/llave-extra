@@ -15,6 +15,7 @@ export const stateLabels = {
 }
 
 export type CommissionScope = 'admin' | 'provider'
+export type CommissionAccessScope = CommissionScope | 'collaborator'
 export type CommissionEvent = {
   id?: string | null
   basis_id?: string | null
@@ -56,13 +57,15 @@ export type Commission = {
   rate_fixed_at_validation?: boolean
   bank_configured?: boolean
   bank_changed?: boolean
+  unread_count?: number
+  review_on?: string | null
 }
 export type Rule = { provider_id: string | null; provider_name: string | null; rate: string | null; version: string | null }
 export type Rules = { global: Rule; providers: Rule[] }
 export type CommissionPage = { count: number; next: string | null; previous: string | null; results: Commission[] }
 
-export function commissionApi<T>(scope: CommissionScope, path: string, options?: Parameters<typeof api>[1]) {
-  return scope === 'admin' ? adminApi<T>(path, options) : api<T>(`/api/v1/provider/${path}`, options)
+export function commissionApi<T>(scope: CommissionAccessScope, path: string, options?: Parameters<typeof api>[1]) {
+  return scope === 'admin' ? adminApi<T>(path, options) : api<T>(`/api/v1/${scope}/${path}`, options)
 }
 
 export function commissionPath(id: string) {
@@ -103,14 +106,17 @@ export function isDenied(cause: unknown) {
 }
 
 type CommandBody = Record<string, string | boolean | null>
-type Command = { path: string; body: CommandBody; key: string; method: 'POST' | 'PUT' }
+type Command = { path: string; body: CommandBody; key: string; method: 'POST' | 'PUT' | 'PATCH' }
 type InFlight = { version: number; command: Command; request?: Promise<void> }
 type CommandState = { command: Command | null; busy: boolean; uncertain: boolean; error: unknown; notice: string }
 
-const pendingByScope = new Map<CommissionScope, InFlight>()
+const pendingByScope = new Map<string, InFlight>()
+if (typeof window !== 'undefined') {
+  window.addEventListener('llave:private-state-invalidated', () => pendingByScope.clear())
+}
 const emptyCommand: CommandState = { command: null, busy: false, uncertain: false, error: null, notice: '' }
 
-function pendingFor(scope: CommissionScope) {
+function pendingFor(scope: string) {
   const version = currentSessionVersion()
   for (const [role, attempt] of pendingByScope) {
     if (attempt.version !== version) pendingByScope.delete(role)
@@ -118,10 +124,11 @@ function pendingFor(scope: CommissionScope) {
   return pendingByScope.get(scope)
 }
 
-export function useCommissionCommand(scope: CommissionScope, onSaved: () => void, onDenied: () => void) {
+export function useCommissionCommand(scope: CommissionAccessScope, onSaved: () => void, onDenied: () => void, operation?: string) {
+  const commandScope = operation ? `${scope}:${operation}` : scope
   const current = useCurrent()
   const [state, setState] = useState<CommandState>(() => {
-    const attempt = pendingFor(scope)
+    const attempt = pendingFor(commandScope)
     return attempt ? { ...emptyCommand, command: attempt.command, busy: !!attempt.request, uncertain: true } : emptyCommand
   })
   const stateRef = useRef(state)
@@ -133,49 +140,53 @@ export function useCommissionCommand(scope: CommissionScope, onSaved: () => void
     set({ ...emptyCommand, command, busy: true })
     attempt.request = commissionApi(scope, command.path, { method: command.method, body: command.body, idempotencyKey: command.key })
       .then(() => {
-        if (pendingByScope.get(scope) === attempt) pendingByScope.delete(scope)
+        if (pendingByScope.get(commandScope) === attempt) pendingByScope.delete(commandScope)
         if (!current()) return
         set({ ...emptyCommand, notice: 'Cambios guardados.' })
         onSaved()
       })
       .catch(cause => {
         const uncertain = !(cause instanceof ApiError) || cause.status >= 500 || cause.status === 408 || cause.status === 429
-        if (!uncertain && pendingByScope.get(scope) === attempt) pendingByScope.delete(scope)
+        if (!uncertain && pendingByScope.get(commandScope) === attempt) pendingByScope.delete(commandScope)
         if (!current()) return
         set({ ...emptyCommand, command, uncertain, error: cause })
         if (isDenied(cause)) onDenied()
       })
       .finally(() => { delete attempt.request })
     await attempt.request
-  }, [scope, current, set, onSaved, onDenied])
+  }, [scope, commandScope, current, set, onSaved, onDenied])
 
   useEffect(() => {
-    const attempt = pendingFor(scope)
+    const attempt = pendingFor(commandScope)
     if (!attempt?.request) return
     let active = true
     void attempt.request.then(() => {
       if (!active || !current()) return
-      const pending = pendingFor(scope)
+      const pending = pendingFor(commandScope)
       set(pending ? { ...emptyCommand, command: pending.command, uncertain: true } : emptyCommand)
       if (!pending) onSaved()
     })
     return () => { active = false }
-  }, [scope, current, onSaved, set])
+  }, [commandScope, current, onSaved, set])
 
   return {
     ...state,
     submit(path: string, body: CommandBody, method: Command['method'] = 'POST') {
-      if (!current() || pendingFor(scope) || stateRef.current.busy) return
+      if (!current() || pendingFor(commandScope) || stateRef.current.busy) return
       const attempt = { version: currentSessionVersion(), command: { path, body: { ...body }, key: crypto.randomUUID(), method } }
-      pendingByScope.set(scope, attempt)
+      pendingByScope.set(commandScope, attempt)
       void send(attempt)
     },
     retry() {
-      const attempt = pendingFor(scope)
+      const attempt = pendingFor(commandScope)
       if (attempt) void send(attempt)
     },
+    clearFeedback() {
+      if (pendingFor(commandScope)) return
+      set(emptyCommand)
+    },
     reset() {
-      if (pendingFor(scope)) return
+      if (pendingFor(commandScope)) return
       set(emptyCommand)
       onSaved()
     },

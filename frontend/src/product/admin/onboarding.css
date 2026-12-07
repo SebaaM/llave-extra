@@ -1,0 +1,26 @@
+.admin-onboard { max-width: 50rem; }
+.admin-onboard h2:focus { outline-offset: 4px; }
+.admin-onboard-steps { padding-bottom: 14px; margin-bottom: 18px; border-bottom: 1px solid var(--admin-surface-divider, #dce3d8); }
+.admin-onboard-steps ol { display: flex; flex-wrap: wrap; gap: 5px 22px; list-style: none; margin: 0; padding: 0; color: var(--ws-muted); font-size: .8rem; }
+.admin-onboard-steps [aria-current="step"] { color: var(--admin-surface-accent, #ae4308); font-weight: 700; text-decoration: underline; text-underline-offset: .35em; }
+.admin-onboard-search { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+.admin-onboard-search label { display: grid; gap: 5px; flex: 1 1 16rem; font-size: .85rem; font-weight: 700; }
+.admin-onboard-search input { width: 100%; min-width: 0; min-height: 44px; padding: 8px 11px; font: inherit; border: 1px solid #7d938a; border-radius: 7px; }
+.admin-onboard-results { list-style: none; padding: 0; margin: 12px 0 0; }
+.admin-onboard-match { display: flex; justify-content: space-between; align-items: center; gap: 8px 14px; flex-wrap: wrap; border-bottom: 1px solid #dce3d8; padding-block: 8px; }
+.admin-onboard-match > div { min-width: 0; display: grid; overflow-wrap: anywhere; }
+.admin-onboard-match span { color: var(--ws-muted); font-size: .8rem; }
+.admin-onboard-person { overflow-wrap: anywhere; }
+.admin-role-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; min-width: 0; padding: 0; border: 0; margin: 0 0 16px; }
+.admin-role-options legend { padding: 0; margin-bottom: 8px; font-size: .85rem; font-weight: 700; }
+.admin-role-options label { display: flex; align-items: start; gap: 10px; border: 1px solid #93aa9c; border-radius: 10px; padding: 12px; cursor: pointer; }
+.admin-role-options label:has(input:checked) { background: var(--admin-surface-wash, #fae8d8); border-color: var(--admin-surface-accent, #ae4308); }
+.admin-role-options label > span { display: grid; gap: 2px; font-size: .82rem; }
+.admin-workspace .admin-role-options input { flex: 0 0 auto; min-height: auto; width: 1rem; height: 1rem; margin-block: 4px; accent-color: var(--admin-green); }
+.admin-onboard-business { margin: 16px 0; }
+.admin-onboard-business > a { display: inline-flex; min-height: 44px; align-items: center; font-size: .85rem; }
+.admin-onboard-impact { background: #f8efe1; border: 1px solid #eddbc2; border-radius: 8px; margin-block: 18px; padding: 12px; }
+.admin-onboard-impact p { margin: 4px 0 0; max-width: 68ch; }
+@media (max-width: 560px) {
+  .admin-role-options { grid-template-columns: minmax(0, 1fr); }
+}

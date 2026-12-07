@@ -92,6 +92,15 @@
 .commission-state.state-completed { background: #e4eee2; color: #285a34; }
 .commission-summary-state .commission-incident { color: #822b21; font-weight: 700; }
 .commission-chevron { line-height: 1; }
+.commission-provider-message {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-inline: 1rem;
+  color: #1f5d53;
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
 
 .commission-expanded {
   display: grid;
@@ -144,4 +153,47 @@
   .commission-summary-state { grid-row: 1; }
   .commission-chevron { grid-column: 2; grid-row: 1; }
   .commission-pagination > span { flex-basis: 100%; }
+}
+
+.commission-admin {
+  color: var(--admin-surface-ink, #201c17);
+  --commission-paper: var(--admin-surface-paper, #fffdf8);
+  --commission-tint: var(--admin-surface-tint, #f8f4eb);
+  --commission-line: var(--admin-surface-line, #ddd6c9);
+  --commission-divider: var(--admin-surface-divider, #eee8dc);
+  --commission-muted: var(--admin-surface-muted, #5e584f);
+}
+.commission-admin .admin-related-links { margin: 0; }
+.commission-admin .commission-filters {
+  grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+  padding: 1rem;
+  background: var(--commission-paper);
+  border: 1px solid var(--commission-line);
+  border-radius: 14px;
+}
+.commission-filter-actions { align-self: end; display: flex; flex-wrap: wrap; gap: .5rem; }
+.commission-admin :is(.commission-more-filters summary, button.button, .commission-back) { min-height: 44px; }
+.commission-admin .commission-more-filters { border-top: 1px solid var(--commission-divider); }
+.commission-admin .commission-more-filters summary { padding-block: .7rem; }
+.commission-admin :is(.commission-result, .commission-muted, .commission-folio) { color: var(--commission-muted); font-size: .875rem; }
+.commission-admin .commission-card { background: var(--commission-paper); border-color: var(--commission-line); border-radius: 14px; }
+.commission-admin .commission-row-action { font-size: .875rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.commission-admin .commission-expanded { gap: 1.125rem; padding: clamp(.9rem, 2vw, 1.25rem); }
+.commission-admin .commission-expanded h3 { font-size: 1.06rem; }
+.commission-admin .commission-facts { row-gap: .85rem; padding-block: .75rem; border-block: 1px solid var(--commission-divider); }
+.commission-admin .commission-facts dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+.commission-admin .commission-reveal > div { min-width: 0; }
+.commission-admin :is(.commission-form, .commission-reveal) { max-width: 40rem; }
+.commission-admin .commission-admin-primary { padding: .9rem; background: var(--commission-tint); border: 1px solid var(--commission-line); border-radius: 12px; }
+.commission-admin .commission-admin-secondary { padding-inline: .9rem; background: #faf0e7; border: 1px solid #dfc5b5; border-radius: 12px; }
+.commission-admin .commission-admin-secondary summary { cursor: pointer; padding-block: .7rem; min-height: 44px; font-weight: 700; }
+.commission-admin .commission-admin-secondary .commission-actions { padding-bottom: .9rem; }
+.commission-admin .commission-admin-secondary .button-dark { background: #803d31; color: #fffdf8; }
+.commission-admin .commission-back { justify-self: start; }
+.commission-admin-rules .commission-rules { align-items: start; }
+.commission-admin-rules .commission-rate { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 620px) {
+  .commission-admin .commission-filters, .commission-admin .commission-rules { grid-template-columns: minmax(0, 1fr); }
+  .commission-admin .commission-reveal > div { flex-basis: 100%; }
 }

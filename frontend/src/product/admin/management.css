@@ -1,0 +1,50 @@
+.admin-management-intro { margin: 0 0 14px; color: var(--admin-surface-muted); font-size: .9rem; }
+.admin-operational .admin-activity-filters { grid-template-columns: minmax(0,1.5fr) repeat(2,minmax(0,1fr)); }
+.admin-activity-filters label:first-child { min-width: 0; }
+.admin-activity-table .admin-order-identity span { display: block; margin-top: 4px; color: var(--admin-surface-muted); }
+.admin-operational .admin-activity-table td { vertical-align: top; }
+.admin-activity-detail summary { min-height: 36px; padding: 8px 0; color: var(--admin-surface-accent); font-weight: 700; cursor: pointer; }
+.admin-activity-detail details { width: clamp(9rem,18vw,16rem); }
+.admin-activity-detail details[open] summary { border-bottom: 1px solid var(--admin-surface-divider); }
+.admin-activity-detail dl { display: grid; gap: 9px; margin: 10px 0 0; }
+.admin-activity-detail dt { color: var(--admin-surface-muted); font-size: .75rem; font-weight: 700; }
+.admin-activity-detail dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.admin-management .admin-pagination a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.admin-management .admin-tabs { gap: 6px; border-color: var(--admin-surface-divider); }
+.admin-management .admin-tabs a { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; }
+.admin-management .admin-tabs a[aria-current=page] { background: var(--admin-surface-wash); color: var(--admin-surface-accent); border-color: var(--admin-surface-accent); }
+.admin-settings-form { max-width: 60rem; }
+.admin-settings-form .admin-form-heading { margin-bottom: 15px; }
+.admin-settings-group { min-width: 0; margin: 14px 0 24px; border: 0; border-top: 1px solid var(--admin-surface-divider); padding: 10px 0 0; }
+.admin-settings-group legend { padding-inline: 0 12px; font-weight: 700; }
+.admin-settings-group .admin-check { min-height: 44px; }
+.admin-settings-form .admin-network-preview { margin-block: 0 20px; }
+.admin-settings-save { display: grid; gap: 8px; margin-top: 20px; padding-top: 15px; border-top: 1px solid var(--admin-surface-divider); }
+.admin-settings-state { margin: 0; color: var(--admin-surface-muted); font-size: .875rem; }
+.admin-settings-save .admin-actions { margin: 0; }
+.admin-settings-payment { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--admin-surface-tint); }
+.admin-settings-payment dt { color: var(--admin-surface-muted); }
+.admin-settings-payment dd { margin: 0; font-weight: 700; }
+
+.admin-account-sections { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr); align-items: start; gap: 14px; max-width: 64rem; }
+.admin-account-profile .admin-details { margin-top: 18px; }
+.admin-account-technical p { color: var(--admin-surface-muted); }
+.admin-account-technical a { display: inline-flex; align-items: center; min-height: 44px; margin: 0; }
+
+@media (max-width: 860px) {
+  .admin-account-sections { grid-template-columns: minmax(0,1fr); }
+}
+
+@media (max-width: 740px) {
+  .admin-operational .admin-activity-table .admin-activity-detail { display: block; border-top: 1px solid var(--admin-surface-divider); text-align: left; }
+  .admin-activity-detail details { width: 100%; }
+  .admin-activity-detail summary { min-height: 44px; }
+  .admin-operational .admin-activity-table .admin-order-identity { display: block; text-align: left; }
+}
+
+@media (max-width: 560px) {
+  .admin-operational .admin-activity-filters { grid-template-columns: minmax(0,1fr); }
+  .admin-management .admin-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .admin-settings-save .admin-actions { display: grid; }
+}

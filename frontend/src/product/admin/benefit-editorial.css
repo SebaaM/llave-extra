@@ -1,0 +1,61 @@
+.admin-editorial-layout { display: grid; gap: 20px; align-items: start; }
+.admin-editorial-layout > * { min-width: 0; }
+.admin-editorial-catalog h2 { margin-bottom: 8px; }
+.admin-editorial-catalog .admin-table { min-width: 0; }
+.admin-editorial-search { margin: 12px 0 14px; background: var(--admin-surface-paper); border-color: var(--admin-surface-line); }
+.admin-editorial-search label:first-child { min-width: min(200px,100%); }
+.admin-editorial-search input { background: var(--admin-surface-paper); border-color: #aba69a; }
+.admin-editorial-search input::placeholder { color: var(--admin-surface-muted); opacity: 1; }
+.admin-editorial-help,.admin-editorial-disclosure,.admin-benefit-identity > span,.admin-benefit-status small { color: var(--admin-surface-muted); font-size: .8125rem; }
+.admin-editorial-disclosure { border-block-end: 1px solid var(--admin-surface-divider); }
+.admin-editorial-disclosure summary { min-height: 44px; padding-block: 12px; cursor: pointer; font-weight: 700; }
+.admin-editorial-count { font-size: .8125rem; font-weight: 700; color: var(--admin-surface-muted); }
+.admin-featured-selection ul { list-style: none; padding: 0; margin: 0; }
+.admin-featured-selection li,.admin-home-proposals-list li { overflow-wrap: anywhere; border-color: var(--admin-surface-divider); }
+.admin-featured-selection li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--admin-surface-divider); padding-block: 11px; }
+.admin-featured-selection li > div,.admin-home-proposals-list li > div:first-child { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+.admin-featured-selection li > div { flex: 1 1 8rem; }
+.admin-featured-selection li > div > span:not(.admin-state-label),.admin-home-proposals-list li p { margin: 0; font-size: .8125rem; color: var(--admin-surface-muted); }
+.admin-featured-selection li a,.admin-home-proposals-list li a,.admin-benefit-identity a,.admin-benefit-row-action a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.admin-home-proposals-list .admin-actions { margin-top: 7px; }
+.admin-home-proposals-list .button { padding-inline: 11px; }
+.admin-home-proposals form { padding-top: 5px; }
+.admin-benefit-identity > span { display: block; margin-top: -3px; overflow-wrap: anywhere; }
+.admin-benefit-table th:first-child { width: 34%; }
+.admin-benefit-table thead th,.admin-benefit-status .admin-state-label { white-space: nowrap; }
+.admin-editorial-catalog .admin-benefit-table :is(th,td) { padding-inline: 10px; }
+.admin-benefit-dates,.admin-benefit-status { display: grid; justify-items: start; gap: 3px; font-variant-numeric: tabular-nums; }
+.admin-benefit-dates time { white-space: nowrap; }
+.admin-benefit-row-action .button { min-height: 44px; white-space: normal; }
+.admin-benefit-overview .admin-directory-heading h2 { margin: 6px 0; font-size: 1.5rem; overflow-wrap: anywhere; }
+.admin-benefit-copy p { white-space: pre-line; overflow-wrap: anywhere; }
+
+@media (min-width: 1220px) {
+  .admin-editorial-layout { grid-template-columns: minmax(280px, 4fr) minmax(0, 7fr); }
+}
+
+@media (min-width: 981px) {
+  .admin-benefit-filters:has(.admin-order-extra-filters:not([open])) .admin-order-extra-filters { grid-column: 1; border: 0; }
+  .admin-benefit-filters:has(.admin-order-extra-filters:not([open])) .admin-filter-actions { grid-column: 2; justify-content: flex-end; }
+}
+
+@media (max-width: 720px), (min-width: 801px) and (max-width: 980px) {
+  .admin-benefits .admin-benefit-table { border: 0; background: transparent; overflow: visible; }
+  .admin-benefits .admin-benefit-table table { display: block; min-width: 0; }
+  .admin-benefit-table thead { display: block; position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .admin-benefit-table tbody { display: grid; gap: 10px; }
+  .admin-benefit-table tbody tr { display: block; padding: 8px 12px; border: 1px solid var(--admin-surface-line); border-radius: 12px; background: var(--admin-surface-paper); }
+  .admin-benefits .admin-benefit-table td { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border: 0; text-align: right; }
+  .admin-benefit-table td::before { content: attr(data-label); color: var(--admin-surface-muted); font-weight: 700; text-align: left; }
+  .admin-benefit-table td:not([data-label])::before { content: none; }
+  .admin-benefits .admin-benefit-table .admin-benefit-identity { display: block; text-align: left; border-bottom: 1px solid var(--admin-surface-divider); padding-top: 0; margin-bottom: 4px; }
+  .admin-benefits .admin-benefit-table .admin-benefit-row-action { justify-content: flex-end; border-top: 1px solid var(--admin-surface-divider); padding-top: 6px; margin-top: 3px; }
+  .admin-benefit-table .admin-benefit-status,.admin-benefit-table .admin-benefit-dates { justify-items: end; }
+}

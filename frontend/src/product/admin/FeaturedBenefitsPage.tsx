@@ -1,14 +1,15 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { currentSessionVersion } from '../api'
+import { ProductLink } from '../navigation'
 import { messageOf } from '../shared'
 import { adminApi, collection } from './api'
-import { formatValue } from './formatValue'
-import { useAdminLoad } from './hooks'
+import { benefitPath, benefitsPath, featuredPath, proposalsPath } from './benefitRoutes'
+import { BenefitDates, BenefitPublication, BenefitTable } from './BenefitTable'
+import { useAdminLoad, useListReturnFocus } from './hooks'
 import type { Row } from './types'
 import { LoadState, Status } from './UI'
-import './featured-benefits.css'
 
-const path = '/gestion/beneficios-destacados'
 const limit = 5
 
 export function FeaturedBenefitsPage({ search }: { search: string }) {
@@ -27,9 +28,19 @@ export function FeaturedBenefitsPage({ search }: { search: string }) {
   const { data, loading, error, reload, setState } = useAdminLoad(load)
   const [pending, setPending] = useState(false)
   const [feedback, setFeedback] = useState<{ message: string; error?: boolean } | null>(null)
+  const writing = useRef(false)
+  const focusAfterChange = useRef<string | null>(null)
+  useListReturnFocus(Boolean(data), search, 'featured-selected-')
+  useEffect(() => {
+    if ((!data && !error) || !focusAfterChange.current) return
+    const button = document.getElementById(`featured-action-${focusAfterChange.current}`)
+    const target = button instanceof HTMLButtonElement && !button.disabled ? button : document.getElementById('featured-selection') ?? document.getElementById('admin-list-title')
+    focusAfterChange.current = null
+    target?.focus()
+  }, [data, error])
 
   function navigate(params: URLSearchParams) {
-    window.dispatchEvent(new CustomEvent('llave:navigate', { detail: `${path}${params.size ? `?${params}` : ''}` }))
+    window.dispatchEvent(new CustomEvent('llave:navigate', { detail: `${featuredPath}${params.size ? `?${params}` : ''}` }))
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -39,6 +50,10 @@ export function FeaturedBenefitsPage({ search }: { search: string }) {
   }
 
   async function changeSelection(row: Row, featured: boolean) {
+    if (writing.current) return
+    const session = currentSessionVersion()
+    writing.current = true
+    focusAfterChange.current = encodeURIComponent(String(row.id))
     setPending(true)
     setFeedback(null)
     try {
@@ -46,59 +61,60 @@ export function FeaturedBenefitsPage({ search }: { search: string }) {
         method: 'PATCH',
         body: { featured, version: row.version },
       })
-      setFeedback({ message: featured ? 'Beneficio agregado a los destacados.' : 'Quitaste el beneficio de los destacados.' })
+      if (session === currentSessionVersion()) setFeedback({ message: featured ? 'Beneficio agregado a los destacados.' : 'Quitaste el beneficio de los destacados.' })
     } catch (error) {
-      setFeedback({ message: messageOf(error), error: true })
+      if (session === currentSessionVersion()) setFeedback({ message: messageOf(error), error: true })
     } finally {
-      setState({ data: null, loading: true, error: '' })
-      reload()
-      setPending(false)
+      writing.current = false
+      if (session === currentSessionVersion()) {
+        setState({ data: null, loading: true, error: '' })
+        reload()
+        setPending(false)
+      }
     }
   }
 
   return <>
-    <p>Elegí hasta cinco beneficios para el carrusel del inicio. Solo se muestran los publicados y vigentes de prestadores publicados cuando el catálogo público está habilitado.</p>
+    <div className="admin-related-links"><ProductLink href={benefitsPath}>Gestionar beneficios</ProductLink><ProductLink href={proposalsPath}>Editar propuestas del inicio</ProductLink></div>
     {feedback && <Status error={feedback.error}>{feedback.message}</Status>}
     <LoadState loading={loading} error={error} retry={reload} />
+    <div className="admin-editorial-layout">
     {data && <section className="admin-panel admin-featured-selection" aria-labelledby="featured-selection">
-      <h2 id="featured-selection">{data.selected.count} de {limit} seleccionados</h2>
+      <h2 id="featured-selection" tabIndex={-1}>{data.selected.count} de {limit} seleccionados</h2>
+      <p className="admin-editorial-help">El carrusel muestra beneficios vigentes y publicados de prestadores publicados, con el catálogo público habilitado.</p>
       {data.selected.count === 0
         ? <p>Todavía no elegiste beneficios para el inicio.</p>
         : <ul>{data.selected.results.map(row => <li key={String(row.id)}>
-          <span><strong>{String(row.title)}</strong> · {String(row.provider_name)}</span>
+          <div><ProductLink id={`featured-selected-${encodeURIComponent(String(row.id))}`} href={benefitPath(row.id, search, 'destacados')}>{String(row.title)}</ProductLink><span>{String(row.provider_name)}</span><BenefitPublication status={row.status} />{Boolean(row.valid_from || row.valid_until) && <BenefitDates row={row} />}</div>
           <button className="button button-ghost" type="button" disabled={pending}
             aria-label={`Quitar ${row.title} de destacados`} onClick={() => void changeSelection(row, false)}>Quitar</button>
         </li>)}</ul>}
-      {data.selected.count >= limit && <p>Quitá un beneficio para poder destacar otro.</p>}
     </section>}
-    <form key={search} className="admin-filters" onSubmit={submit}>
-      <label>Buscar<input name="search" defaultValue={term} maxLength={160} placeholder="Beneficio o prestador" /></label>
-      <button className="button button-dark" type="submit">Buscar</button>
-    </form>
-    {data && <section aria-labelledby="featured-catalog">
-      <h2 id="featured-catalog">Todos los beneficios</h2>
-      {data.benefits.results.length === 0 ? <p>No hay beneficios que coincidan con la búsqueda.</p>
-        : <div className="admin-table-scroll"><table className="admin-table">
-          <thead><tr><th scope="col">Beneficio</th><th scope="col">Prestador</th><th scope="col">Estado</th><th scope="col">Hasta</th><th scope="col">Carrusel</th></tr></thead>
-          <tbody>{data.benefits.results.map(row => {
+    <section className="admin-editorial-catalog" aria-labelledby="featured-catalog">
+      <h2 id="featured-catalog" tabIndex={-1}>Todos los beneficios</h2>
+      {data && data.selected.count >= limit && <p className="admin-editorial-help">Quitá un beneficio de la selección para liberar un cupo.</p>}
+      <form key={search} className="admin-filters admin-editorial-search" aria-label="Buscar beneficios para el carrusel" onSubmit={submit}>
+        <label>Buscar<input name="search" type="search" defaultValue={term} maxLength={160} placeholder="Beneficio o prestador" /></label>
+        <button className="button button-dark" type="submit">Buscar</button>
+        {term && <ProductLink className="button button-ghost" href={featuredPath}>Limpiar búsqueda</ProductLink>}
+      </form>
+      {data && <>
+        <p className="admin-result-count" role="status">{data.benefits.count.toLocaleString('es-AR')} {data.benefits.count === 1 ? 'beneficio' : 'beneficios'}</p>
+        {data.benefits.results.length === 0 ? <p>{term ? 'No hay beneficios que coincidan con la búsqueda.' : 'Todavía no hay beneficios en el catálogo.'}</p>
+          : <BenefitTable label="Beneficios para el carrusel" rows={data.benefits.results} href={row => benefitPath(row.id, search, 'destacados')} action={row => {
             const selected = data.selected.results.some(benefit => benefit.id === row.id)
-            return <tr key={String(row.id)}>
-              <td data-label="Beneficio">{String(row.title)}</td>
-              <td data-label="Prestador">{String(row.provider_name)}</td>
-              <td data-label="Estado">{formatValue(row.status)}</td>
-              <td data-label="Hasta">{formatValue(row.valid_until)}</td>
-              <td data-label="Carrusel"><button className={`button ${selected ? 'button-ghost' : 'button-dark'}`} type="button"
-                disabled={pending || (!selected && data.selected.count >= limit)} aria-pressed={selected}
-                aria-label={selected ? `Quitar destacado de ${row.title}` : `Destacar ${row.title}`}
-                onClick={() => void changeSelection(row, !selected)}>{selected ? 'Quitar destacado' : 'Destacar'}</button></td>
-            </tr>
-          })}</tbody>
-        </table></div>}
-      <nav className="admin-pagination" aria-label="Páginas de beneficios">
-        <button disabled={!data.benefits.previous} onClick={() => { query.set('page', String(page - 1)); navigate(query) }}>← Anterior</button>
-        <span>Página {page}</span>
-        <button disabled={!data.benefits.next} onClick={() => { query.set('page', String(page + 1)); navigate(query) }}>Siguiente →</button>
-      </nav>
-    </section>}
+            return <button id={`featured-action-${encodeURIComponent(String(row.id))}`} className={`button ${selected ? 'button-ghost' : 'button-dark'}`} type="button"
+              disabled={pending || (!selected && data.selected.count >= limit)} aria-pressed={selected}
+              aria-label={selected ? `Quitar destacado de ${row.title}` : `Destacar ${row.title}`}
+              onClick={() => void changeSelection(row, !selected)}>{selected ? 'Quitar' : 'Destacar'}</button>
+          }} />}
+        {(data.benefits.previous || data.benefits.next) && <nav className="admin-pagination" aria-label="Páginas de beneficios">
+          <button disabled={!data.benefits.previous} onClick={() => { query.set('page', String(page - 1)); navigate(query) }}>← Anterior</button>
+          <span>Página {page}</span>
+          <button disabled={!data.benefits.next} onClick={() => { query.set('page', String(page + 1)); navigate(query) }}>Siguiente →</button>
+        </nav>}
+      </>}
+    </section>
+    </div>
   </>
 }

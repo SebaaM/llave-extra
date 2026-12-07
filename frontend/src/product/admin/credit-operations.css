@@ -1,0 +1,28 @@
+.admin-operational .admin-credit-table td,
+.admin-operational .admin-credit-movements td,
+.admin-credit-overview h2 {
+  overflow-wrap: anywhere;
+}
+
+.admin-credit-overview .admin-order-heading h2 {
+  margin: 6px 0;
+  font-size: 1.5rem;
+}
+
+.admin-credit-amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.admin-credit-amount[data-tone=positive] { color: #265339; }
+.admin-credit-resolution { display: block; }
+.admin-credit-overview .admin-related-links { margin: 5px 0 0; }
+.admin-credit-movements td a { text-underline-offset: 3px; }
+
+@media (max-width: 720px) {
+  .admin-operational .admin-credit-movements td a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

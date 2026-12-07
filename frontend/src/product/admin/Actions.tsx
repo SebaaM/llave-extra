@@ -8,19 +8,20 @@ import { authorizedDownload, makeCommand, permissionLost, sendCommand } from './
 import type { PendingCommand } from './api'
 import type { Row } from './types'
 import { Status } from './UI'
+import { FieldLabel } from './FieldHelp'
 import { emptyErrors, fieldErrorProps, formErrors } from './validation'
 import { ErrorSummary, FieldError } from './ValidationErrors'
 
-type ActionField = { name: string; label: string; type?: 'text' | 'number' | 'password' | 'select'; lookup?: 'users' | 'providers' | 'benefits'; lookupQuery?: string; options?: readonly (readonly [string, string])[]; required?: boolean }
+type ActionField = { name: string; label: string; help?: string; type?: 'text' | 'number' | 'password' | 'select'; lookup?: 'users' | 'providers' | 'benefits'; lookupQuery?: string; options?: readonly (readonly [string, string])[]; required?: boolean }
 type Action = { name: string; label: string; fields?: readonly ActionField[]; confirm: string }
 const reason: ActionField = { name: 'reason', label: 'Motivo', required: true }
 const versioned = (name: string, label: string, confirm: string, fields?: readonly ActionField[]): Action => ({ name, label, confirm, fields })
 const actions: Record<string, Action[]> = {
   users: [versioned('invite', 'Enviar invitación', 'Se enviará una invitación por email a esta persona.')],
   providers: [
-    versioned('assign-user', 'Asignar usuario', 'Este usuario podrá administrar el negocio asignado.', [{ name: 'user_id', label: 'Usuario Prestador', type: 'number', lookup: 'users', lookupQuery: 'role=PROVIDER&is_active=true', required: true }, { name: 'reassign', label: 'Reasignar si tiene otro negocio', type: 'select', options: [['false', 'No'], ['true', 'Sí']] }]),
+    versioned('assign-user', 'Asignar usuario', 'Este usuario podrá administrar el negocio asignado.', [{ name: 'user_id', label: 'Usuario Prestador', type: 'number', lookup: 'users', lookupQuery: 'role=PROVIDER&is_active=true', required: true }, { name: 'reassign', label: 'Reasignar si tiene otro negocio', help: 'Al reasignarlo, la persona deja de administrar su negocio anterior y pasa a gestionar este negocio.', type: 'select', options: [['false', 'No'], ['true', 'Sí']] }]),
     versioned('unassign-user', 'Quitar usuario', 'La persona perderá acceso a este negocio.', [{ name: 'user_id', label: 'Usuario asignado', type: 'number', lookup: 'users', required: true }]),
-    versioned('set-pin', 'Actualizar PIN', 'El PIN anterior dejará de servir para nuevos consumos.', [{ name: 'pin', label: 'PIN de 6 a 12 dígitos', type: 'password', required: true }]),
+    versioned('set-pin', 'Actualizar PIN', 'El PIN anterior dejará de servir para nuevos consumos.', [{ name: 'pin', label: 'PIN de 6 a 12 dígitos', help: 'Se usa junto con el QR del negocio al validar una visita. El PIN anterior deja de ser válido.', type: 'password', required: true }]),
     versioned('rotate-qr', 'Renovar QR', 'Los códigos anteriores dejarán de autorizar nuevos consumos.'),
   ],
   collaborators: [
@@ -29,16 +30,16 @@ const actions: Record<string, Action[]> = {
     versioned('add-benefit', 'Agregar beneficio', 'Se agregará este beneficio concreto a la carpeta.', [{ name: 'benefit_id', label: 'Beneficio publicado y vigente', lookup: 'benefits', lookupQuery: 'current=true', required: true }]),
     versioned('remove-benefit', 'Quitar beneficio', 'Este beneficio dejará de estar disponible en la carpeta.', [{ name: 'benefit_id', label: 'Beneficio seleccionado', lookup: 'benefits', required: true }]),
   ],
-  consumptions: [versioned('annul', 'Anular consumo', 'Se revertirán los créditos elegibles de este consumo.', [reason])],
-  adjustments: [versioned('resolve', 'Resolver ajuste', 'Se registrará una resolución financiera para este ajuste.', [{ name: 'resolution', label: 'Resolución', type: 'select', options: [['REVERSAL', 'Reversión'], ['FUNDED', 'Cubrir saldo'], ['FORGIVEN', 'Condonar']] }, reason])],
-  products: [versioned('adjust-stock', 'Ajustar stock', 'La variación se registrará en el historial de stock.', [{ name: 'direction', label: 'Movimiento', type: 'select', options: [['in', 'Entrada'], ['out', 'Salida']] }, { name: 'quantity', label: 'Cantidad', type: 'number', required: true }, reason])],
+  consumptions: [versioned('annul', 'Anular consumo', 'Si alcanza el saldo, se revierten los créditos. Si no alcanza, se abre un ajuste y se suspenden los canjes.', [{ ...reason, help: 'El motivo queda registrado en la ficha del consumo y en la auditoría.' }])],
+  adjustments: [versioned('resolve', 'Resolver ajuste', 'Se registrará la resolución y se volverá a comprobar el estado de los canjes.', [{ name: 'resolution', label: 'Resolución', help: 'Revertí con el saldo disponible, aportá los créditos que falten o condoná el faltante. El saldo se comprueba al confirmar.', type: 'select', options: [['REVERSAL', 'Revertir con el saldo disponible'], ['FUNDED', 'Aportar el faltante y revertir'], ['FORGIVEN', 'Condonar el faltante']] }, { ...reason, help: 'El motivo queda registrado en la resolución y en la auditoría.' }])],
+  products: [versioned('adjust-stock', 'Ajustar stock', 'La variación se registrará en el historial de stock.', [{ name: 'direction', label: 'Movimiento', type: 'select', options: [['in', 'Entrada'], ['out', 'Salida']] }, { name: 'quantity', label: 'Cantidad', help: 'Ingresá cuántas unidades entran o salen. El movimiento queda guardado en el historial.', type: 'number', required: true }, reason])],
   orders: [versioned('prepare', 'Marcar preparado', 'El pedido pasará a preparado.', [reason]), versioned('deliver', 'Registrar entrega', 'El pedido pasará a retirado.', [reason]), versioned('refund', 'Solicitar reintegro', 'Se solicitará el reintegro. Su resultado se confirmará posteriormente.', [reason])],
   cancellations: [versioned('approve', 'Aprobar cancelación', 'La cancelación afectará créditos y stock según el estado del pedido.', [reason]), versioned('reject', 'Rechazar cancelación', 'La solicitud quedará rechazada.', [reason])],
   'payment-operations': [versioned('retry', 'Reintentar operación', 'Se programará un nuevo intento de esta operación.', [reason])],
   'credit-rules': [versioned('remove', 'Eliminar regla', 'Los próximos consumos usarán la regla general; el historial conservará su valor.')],
 }
 const versions = new Set(['providers', 'collaborators', 'products', 'credit-rules'])
-export function RecordActions({ resource, data, onSuccess }: { resource: string; data: Row; onSuccess: (result?: Record<string, unknown>) => Promise<void> }) {
+export function RecordActions({ resource, data, onSuccess, separateSensitive = false }: { resource: string; data: Row; onSuccess: (result?: Record<string, unknown>) => Promise<void>; separateSensitive?: boolean }) {
   const [owner, setOwner] = useState<string | null>(null)
   const available = (actions[resource] ?? []).filter(action => {
     // Keep the recovery form mounted even when a refresh changes available actions.
@@ -48,9 +49,40 @@ export function RecordActions({ resource, data, onSuccess }: { resource: string;
     if (resource === 'orders') return action.name === 'prepare' ? data.state === 'PAID' : action.name === 'deliver' ? data.state === 'READY' : data.mode === 'MONEY' && ['PAID', 'READY', 'PICKED_UP', 'PAYMENT_REVIEW'].includes(String(data.state))
     if (resource === 'cancellations') return data.state === 'OPEN'
     if (resource === 'payment-operations') return data.state === 'BLOCKED'
+    if (separateSensitive && resource === 'users') return data.role !== 'ADMIN' && data.is_active !== false
+    if (separateSensitive && resource === 'providers' && action.name === 'unassign-user') return !Array.isArray(data.user_ids) || data.user_ids.length > 0
+    if (separateSensitive && resource === 'collaborators') {
+      if (action.name === 'enable') return data.enabled !== true
+      if (action.name === 'disable') return data.enabled !== false
+      if (action.name === 'remove-benefit') return !Array.isArray(data.benefit_ids) || data.benefit_ids.length > 0
+    }
     return true
   })
-  return available.length ? <>{available.map(action => <ActionForm key={`${data.id}:${action.name}`} resource={resource} data={data} action={action} onSuccess={onSuccess} blocked={owner !== null && owner !== action.name} claim={() => setOwner(action.name)} release={() => setOwner(null)} />)}</> : <p>No hay acciones disponibles para el estado actual.</p>
+  const render = (action: Action) => <ActionForm key={`${data.id}:${action.name}`} resource={resource} data={data} action={action} onSuccess={onSuccess} blocked={owner !== null && owner !== action.name} claim={() => setOwner(action.name)} release={() => setOwner(null)} />
+  if (!available.length) return separateSensitive && (resource === 'consumptions' || resource === 'adjustments') ? null : <p>No hay acciones disponibles para el estado actual.</p>
+  if (separateSensitive && (resource === 'consumptions' || resource === 'credit-rules')) return <details className="admin-order-sensitive" id="acciones">
+    <summary>{resource === 'credit-rules' ? 'Eliminar regla por prestador' : 'Anulación del consumo'}</summary>{available.map(render)}
+  </details>
+  if (separateSensitive && resource === 'orders') {
+    const refund = available.find(action => action.name === 'refund')
+    return <>
+      {available.filter(action => action.name !== 'refund').map(render)}
+      {refund && <details className="admin-order-sensitive"><summary>Reintegro del pedido</summary>{render(refund)}</details>}
+    </>
+  }
+  if (separateSensitive && resource === 'cancellations') return <div className="admin-order-sensitive admin-cancellation-decision"><h3>Resolver solicitud</h3><div className="admin-action-grid">{available.map(render)}</div></div>
+  if (separateSensitive && (resource === 'providers' || resource === 'collaborators')) {
+    const routine = resource === 'providers' ? ['assign-user'] : ['enable', 'add-benefit']
+    const restricted = available.filter(action => !routine.includes(action.name))
+    return <>
+      <div className="admin-action-grid">{available.filter(action => routine.includes(action.name)).map(render)}</div>
+      {restricted.length > 0 && <details className="admin-directory-sensitive">
+        <summary>{resource === 'providers' ? 'Cambios de acceso, PIN y QR' : 'Quitar acceso, beneficios o renovar el QR'}</summary>
+        <div className="admin-action-grid">{restricted.map(render)}</div>
+      </details>}
+    </>
+  }
+  return <>{available.map(render)}</>
 }
 function ActionForm({ resource, data, action, onSuccess, blocked, claim, release }: { resource: string; data: Row; action: Action; onSuccess: (result?: Record<string, unknown>) => Promise<void>; blocked: boolean; claim: () => void; release: () => void }) {
   const [values, setValues] = useState<Record<string, string>>({})
@@ -126,7 +158,7 @@ function ActionForm({ resource, data, action, onSuccess, blocked, claim, release
       }
     } finally { if (version === currentSessionVersion()) setBusy(false) }
   }
-  return <form className={resource === 'products' ? 'admin-action admin-stock-action' : 'admin-action'} onSubmit={submit}><h3>{action.label}</h3><p>{action.confirm}</p>{resource === 'products' && <p className="admin-stock-preview">Existencias actuales: {String(data.stock)}. Resultado previsto: {String(Number(data.stock) + (values.direction === 'out' ? -1 : 1) * Number(values.quantity || 0))}.</p>}<div className="admin-action-fields">{action.fields?.map(field => <div key={field.name} className="admin-field">{field.lookup ? <><span>{field.label}</span><ReferencePicker {...fieldErrorProps(errors, field.name, prefix)} label={field.label} kind={field.lookup} query={field.lookupQuery} disabled={phase !== 'idle' || blocked || busy} selectedIds={action.name === 'unassign-user' && Array.isArray(data.user_ids) ? data.user_ids as number[] : action.name === 'remove-benefit' && Array.isArray(data.benefit_ids) ? data.benefit_ids as string[] : undefined} value={values[field.name] ?? ''} onChange={value => setValues(current => ({ ...current, [field.name]: value }))} /></> : <><label htmlFor={`${prefix}-${field.name}`}>{field.label}</label>{field.type === 'select' ? <select {...fieldErrorProps(errors, field.name, prefix)} id={`${prefix}-${field.name}`} disabled={phase !== 'idle' || blocked || busy} value={values[field.name] ?? field.options?.[0]?.[0]} onChange={event => setValues(current => ({ ...current, [field.name]: event.target.value }))}>{field.options?.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select> : <input {...fieldErrorProps(errors, field.name, prefix)} id={`${prefix}-${field.name}`} disabled={phase !== 'idle' || blocked || busy} type={field.type ?? 'text'} required={field.required} min={field.name === 'quantity' ? 1 : undefined} step={field.name === 'quantity' ? 1 : undefined} minLength={field.name === 'pin' ? 6 : undefined} maxLength={field.name === 'pin' ? 12 : undefined} pattern={field.name === 'pin' ? '[0-9]{6,12}' : undefined} value={values[field.name] ?? ''} onChange={event => setValues(current => ({ ...current, [field.name]: event.target.value }))} />}</>}<FieldError errors={errors} name={field.name} prefix={prefix} /></div>)}</div><ErrorSummary errors={errors} />{error && <Status error>{error}</Status>}{result && <Status>{result}</Status>}
+  return <form className={resource === 'products' ? 'admin-action admin-stock-action' : 'admin-action'} onSubmit={submit}><h3>{action.label}</h3><p>{action.confirm}</p>{resource === 'products' && <p className="admin-stock-preview">Existencias actuales: {String(data.stock)}. Resultado previsto: {String(Number(data.stock) + (values.direction === 'out' ? -1 : 1) * Number(values.quantity || 0))}.</p>}<div className="admin-action-fields">{action.fields?.map(field => <div key={field.name} className="admin-field">{field.lookup ? <><FieldLabel id={`${prefix}-${field.name}`} label={field.label} help={field.help} lookup /><ReferencePicker {...fieldErrorProps(errors, field.name, prefix, field.help ? `${prefix}-${field.name}-help` : undefined)} label={field.label} kind={field.lookup} query={field.lookupQuery} disabled={phase !== 'idle' || blocked || busy} selectedIds={action.name === 'unassign-user' && Array.isArray(data.user_ids) ? data.user_ids as number[] : action.name === 'remove-benefit' && Array.isArray(data.benefit_ids) ? data.benefit_ids as string[] : undefined} value={values[field.name] ?? ''} onChange={value => setValues(current => ({ ...current, [field.name]: value }))} /></> : <><FieldLabel id={`${prefix}-${field.name}`} label={field.label} help={field.help} />{field.type === 'select' ? <select {...fieldErrorProps(errors, field.name, prefix, field.help ? `${prefix}-${field.name}-help` : undefined)} id={`${prefix}-${field.name}`} disabled={phase !== 'idle' || blocked || busy} value={values[field.name] ?? field.options?.[0]?.[0]} onChange={event => setValues(current => ({ ...current, [field.name]: event.target.value }))}>{field.options?.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select> : <input {...fieldErrorProps(errors, field.name, prefix, field.help ? `${prefix}-${field.name}-help` : undefined)} id={`${prefix}-${field.name}`} disabled={phase !== 'idle' || blocked || busy} type={field.type ?? 'text'} required={field.required} min={field.name === 'quantity' ? 1 : undefined} step={field.name === 'quantity' ? 1 : undefined} minLength={field.name === 'pin' ? 6 : undefined} maxLength={field.name === 'pin' ? 12 : undefined} pattern={field.name === 'pin' ? '[0-9]{6,12}' : undefined} value={values[field.name] ?? ''} onChange={event => setValues(current => ({ ...current, [field.name]: event.target.value }))} />}</>}<FieldError errors={errors} name={field.name} prefix={prefix} /></div>)}</div><ErrorSummary errors={errors} />{error && <Status error>{error}</Status>}{result && <Status>{result}</Status>}
     <div className="admin-actions">{phase === 'reload' ? <button type="button" className="button button-dark" disabled={busy || blocked} onClick={() => void recover(false)}>{busy ? 'Actualizando…' : 'Reintentar actualización de ficha'}</button> : <button className="button button-dark" disabled={busy || blocked}>{busy ? 'Procesando…' : phase === 'delivery' ? 'Consultar estado del envío' : pending ? 'Reintentar operación anterior' : action.label}</button>}{pending && <button type="button" disabled={busy || blocked} className="button button-ghost" onClick={() => void recover(true)}>Iniciar nueva operación</button>}</div>
   </form>
 }
@@ -148,5 +180,5 @@ export function PrivateQr({ resource, id }: { resource: 'providers' | 'collabora
     } catch (cause) { permissionLost(cause); if (sequence === request.current && version === currentSessionVersion()) setError(messageOf(cause)) }
     finally { if (sequence === request.current && version === currentSessionVersion()) setBusy(false) }
   }
-  return <section className="admin-panel"><h2>QR vigente</h2><p>Se consulta con autorización actual. Descargá el código solo cuando lo necesites.</p>{error && <Status error>{error}</Status>}{url && <img className="admin-qr" src={url} alt="Código QR vigente" />}<div className="admin-actions"><button className="button button-dark" onClick={() => void load()} disabled={busy}>{busy ? 'Cargando…' : 'Mostrar QR actual'}</button><button className="button button-ghost" onClick={() => void authorizedDownload(`/api/v1/admin/${resource}/${id}/qr.png`, `qr-${resource}.png`).catch(cause => setError(messageOf(cause)))}>Descargar QR actual</button></div></section>
+  return <section className="admin-panel" id="qr-vigente" tabIndex={-1} aria-labelledby="qr-vigente-title"><h2 id="qr-vigente-title">QR vigente</h2><p>Se consulta con autorización actual. Descargá el código solo cuando lo necesites.</p>{error && <Status error>{error}</Status>}{url && <img className="admin-qr" src={url} alt="Código QR vigente" />}<div className="admin-actions"><button className="button button-dark" onClick={() => void load()} disabled={busy}>{busy ? 'Cargando…' : 'Mostrar QR actual'}</button><button className="button button-ghost" onClick={() => void authorizedDownload(`/api/v1/admin/${resource}/${id}/qr.png`, `qr-${resource}.png`).catch(cause => setError(messageOf(cause)))}>Descargar QR actual</button></div></section>
 }

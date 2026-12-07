@@ -6,6 +6,7 @@ import { ApiError, invalidatePrivateState, setAccessToken } from '../api'
 import { RecordActions } from './Actions'
 import { RecordDetail } from './RecordDetail'
 import { RecordForm } from './RecordForm'
+import { ResourceList } from './ResourceList'
 import { resources } from './data'
 import type { Row } from './types'
 
@@ -148,11 +149,21 @@ describe('recuperación administrativa', () => {
 
   it('pagina movimientos desde la URL y conserva por separado el retorno al listado', async () => {
     const urls: string[] = []
-    vi.stubGlobal('fetch', vi.fn(async (url: unknown) => { urls.push(String(url)); const second = String(url).includes('page=2'); return json({ id: 2, tourist_email: 'cliente@example.test', balance: 12, movements: { count: 21, next: second ? null : '/?page=2', previous: second ? '/?page=1' : null, results: [{ id: second ? 21 : 1, kind: 'EARN', delta: 2, reference: second ? 'ref-21' : 'ref-1' }] } }) }))
+    const wallet = { id: 2, tourist: 7, tourist_email: 'cliente@example.test', balance: 12, redemptions_frozen: true }
+    vi.stubGlobal('fetch', vi.fn(async (url: unknown) => {
+      urls.push(String(url))
+      if (new URL(String(url)).pathname.endsWith('/wallets/')) return json({ count: 1, next: null, previous: '/?page=3', results: [wallet] })
+      const second = String(url).includes('page=2')
+      return json({ ...wallet, movements: { count: 21, next: second ? null : '/?page=2', previous: second ? '/?page=1' : null, results: [{ id: second ? 21 : 1, kind: 'EARN', delta: 2, reference: second ? 'ref-21' : 'ref-1' }] } })
+    }))
     const resource = resources.find(item => item.key === 'wallets')!
+    const list = render(<ResourceList resource={resource} search="?page=4&search=cliente" />)
+    expect((await screen.findByRole('link', { name: /Ver movimientos/ })).getAttribute('href')).toBe('/gestion/billeteras/2?search=cliente&list_page=4#movimientos')
+    list.unmount()
     const view = render(<RecordDetail resource={resource} id="2" search="?list_page=4&search=cliente" />)
     await screen.findByText('ref-1')
-    expect(screen.getByRole('link', { name: /Volver al listado/ }).getAttribute('href')).toContain('page=4')
+    expect(screen.getByRole('link', { name: /Volver al listado/ }).getAttribute('href')).toBe('/gestion/billeteras?search=cliente&page=4#registro-2')
+    expect(screen.getByRole('link', { name: 'Ver ajustes pendientes del cliente' }).getAttribute('href')).toBe('/gestion/ajustes?tourist=7&resolved=false')
     const navigate = vi.fn()
     window.addEventListener('llave:navigate', navigate)
     fireEvent.click(screen.getByRole('button', { name: /Siguiente/ }))
@@ -161,6 +172,7 @@ describe('recuperación administrativa', () => {
     view.rerender(<RecordDetail resource={resource} id="2" search={next.slice(next.indexOf('?'))} />)
     await screen.findByText('ref-21')
     expect(urls.at(-1)).toContain('/wallets/2/?page=2')
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Movimientos de billetera' }))
     expect(screen.queryByText('ref-1')).toBeNull()
     expect(screen.queryByText('results')).toBeNull()
     view.rerender(<RecordDetail resource={resource} id="2" search="?list_page=4&search=cliente" />)

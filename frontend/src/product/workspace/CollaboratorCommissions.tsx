@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react'
 import { api } from '../api'
 import { localDateTime, pesos } from '../commission-data'
+import { participantMessagePath } from '../commissionRoutes'
+import { ProductLink } from '../navigation'
 import { useResource } from './hooks'
 import '../commissions.css'
 import './collaborator-commissions.css'
@@ -14,6 +16,8 @@ type Item = {
   rate: string | null
   approved_amount: string | null
   payment_reported: boolean
+  unread_count?: number
+  can_message?: boolean
 }
 type Page = { count: number; next: string | null; previous: string | null; pending_total: string; results: Item[] }
 const labels: Record<string, string> = {
@@ -44,6 +48,9 @@ export function CollaboratorCommissions() {
             <div><dt>Tasa aplicada</dt><dd>{item.rate == null ? 'Sin dato histórico' : `${item.rate} %`}</dd></div>
             {item.state === 'TO_PAY' && item.payment_reported && <div><dt>Pago</dt><dd>Informado, pendiente de conciliación</dd></div>}
           </dl>
+          {item.can_message && <ProductLink className="commission-message-link" href={participantMessagePath('COLLABORATOR', item.id)}>
+            Mensajes {Boolean(item.unread_count) && <span className="commission-unread">{item.unread_count} sin leer</span>}
+          </ProductLink>}
         </article>)}
       </div>}
       <nav className="commission-pagination" aria-label="Paginación de comisiones">

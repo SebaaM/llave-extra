@@ -50,6 +50,42 @@ async function prepareApp(path: string, fragment = '') {
   return ProductApp
 }
 
+describe('Enlace de comisión desde email', () => {
+  it.each([
+    ['PROVIDER', '/prestador/consumos-referidos', '/api/v1/provider/commissions/'],
+    ['COLLABORATOR', '/colaborador/comisiones', '/api/v1/collaborator/commissions/'],
+  ])('abre los mensajes de %s tras entrar', async (role, base, apiBase) => {
+    const id = '550e8400-e29b-41d4-a716-446655440000'
+    const path = `${base}/${id}/mensajes`
+    const account = { ...tourist, role }
+    const reads: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo) => {
+      const url = String(input)
+      if (url.endsWith('/auth/csrf/')) return json({ csrfToken: 'csrf-producto' })
+      if (url.endsWith('/auth/refresh/')) return json({}, 401)
+      if (url.endsWith('/auth/login/')) return json({ access: 'access-role' })
+      if (url.endsWith('/auth/me/')) return json(account)
+      if (url.includes(`${apiBase}${id}/messages/?`)) {
+        reads.push(url)
+        return json({ count: 0, next: null, previous: null, results: [], can_write: true, unread_count: 0 })
+      }
+      return json({}, 404)
+    }))
+    const ProductApp = await prepareApp(path)
+    render(<ProductApp />)
+    const gate = await screen.findByRole('main', { name: '' })
+    const loginLink = within(gate).getByRole('link', { name: 'Ingresar' })
+    expect(reads).toHaveLength(0)
+    setUrl(loginLink.getAttribute('href')!)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    await submitLogin(tourist.email)
+    expect(await screen.findByRole('heading', { name: 'Mensajes de la comisión' })).toBeTruthy()
+    expect(await screen.findByText('Todavía no hay mensajes en esta comisión.')).toBeTruthy()
+    expect(window.location.pathname).toBe(path)
+    expect(reads).toHaveLength(1)
+  })
+})
+
 describe('Navegación del Cliente', () => {
   it('mantiene un único escáner como acción primaria de la navegación de escritorio', async () => {
     vi.stubGlobal('matchMedia', vi.fn((media: string) => ({

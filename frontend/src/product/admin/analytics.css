@@ -1,0 +1,238 @@
+.admin-report > p:first-of-type {
+  max-width: 68ch;
+  color: var(--admin-surface-muted);
+}
+
+.admin-report :is(.admin-visit-filters, .admin-finance-filters) {
+  display: grid;
+  gap: 12px 16px;
+  padding: 16px;
+  border-color: var(--admin-surface-line);
+  background: var(--admin-surface-tint);
+}
+
+.admin-report .admin-finance-filters {
+  grid-template-columns: repeat(2, minmax(0, 11rem)) minmax(0, 1fr);
+}
+
+.admin-report .admin-finance-filters .admin-filter-actions {
+  grid-column: auto;
+  justify-content: flex-end;
+  padding: 0;
+}
+
+.admin-report .admin-finance-filters .admin-field-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.admin-report .admin-filters label { min-width: 0; }
+.admin-report .admin-filters :is(input, select) {
+  border-color: #aba69a;
+  background: var(--admin-surface-paper);
+  color: var(--admin-surface-ink);
+}
+.admin-report .admin-filters .button { min-height: 44px; }
+.admin-report .admin-filters .button[aria-pressed="true"] {
+  background: var(--admin-surface-wash);
+  border-color: var(--admin-surface-accent);
+  color: var(--admin-surface-accent);
+}
+
+.admin-report-ranges {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-end: 4px;
+}
+
+.admin-report .admin-report-ranges .button {
+  padding-inline: 13px;
+  background: var(--admin-surface-paper);
+}
+
+.admin-report > .admin-panel {
+  margin: 16px 0 0;
+  padding: 12px 0;
+  border: 0;
+  background: transparent;
+}
+
+.admin-report-period {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--admin-surface-divider);
+  font-size: .8125rem;
+}
+
+.admin-report-period p { margin: 0; }
+.admin-report-period strong { display: block; }
+.admin-report-period span {
+  margin-inline-start: .65em;
+  color: var(--admin-surface-muted);
+}
+
+.admin-report a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: .8125rem;
+  font-weight: 700;
+  text-underline-offset: .18em;
+}
+
+.admin-report :is(.admin-visit-totals, .admin-report-metrics) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0 24px;
+  margin: 10px 0;
+}
+
+.admin-report :is(.admin-visit-totals, .admin-report-metrics) > div {
+  min-width: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--admin-surface-divider);
+}
+
+.admin-report :is(.admin-visit-totals, .admin-report-metrics) dt {
+  color: var(--admin-surface-muted);
+  font-weight: 650;
+  font-size: .8125rem;
+}
+
+.admin-report :is(.admin-visit-totals, .admin-report-metrics) dd {
+  margin: 4px 0 0;
+  color: var(--admin-surface-ink);
+  font-size: clamp(1.15rem, 2.5vw, 1.65rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.admin-report :is(.admin-visit-totals, .admin-report-metrics, .admin-report-ledger) dd[data-unavailable="true"] {
+  color: var(--admin-surface-muted);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.admin-report :is(.admin-report-note, .admin-visit-metric-definitions) {
+  max-width: 72ch;
+  color: var(--admin-surface-muted);
+  font-size: .8125rem;
+  line-height: 1.65;
+}
+
+.admin-report .admin-report-empty {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--admin-surface-line);
+  border-radius: 9px;
+  background: var(--admin-surface-tint);
+  font-size: .875rem;
+}
+
+.admin-report-table table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: .875rem;
+}
+
+.admin-report-table :is(th, td) {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--admin-surface-divider);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.admin-report-table thead th {
+  background: var(--admin-surface-tint);
+  color: var(--admin-surface-muted);
+  font-size: .75rem;
+}
+
+.admin-report-table :is(th, td):last-child {
+  width: 28%;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-report-meter {
+  display: block;
+  height: 5px;
+  margin-block-start: 7px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--admin-surface-wash);
+}
+
+.admin-report-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--admin-surface-accent);
+}
+
+.admin-report .admin-visit-pagination button { border-color: var(--admin-surface-line); }
+.admin-report .admin-visit-pagination button:hover:not(:disabled) { background: var(--admin-surface-tint); }
+
+.admin-finance-store, .admin-finance-breakdown { margin-block-start: 24px; }
+.admin-finance-breakdown {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.admin-finance-breakdown > section {
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--admin-surface-line);
+}
+
+.admin-report-ledger { margin: 0; }
+.admin-report-ledger > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 12px;
+  align-items: baseline;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--admin-surface-divider);
+  font-size: .8125rem;
+}
+
+.admin-report-ledger dd {
+  margin: 0;
+  text-align: end;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-report-method :is(summary, p) { max-width: 72ch; font-size: .8125rem; }
+.admin-report-method summary {
+  padding: 12px 0;
+  font-weight: 650;
+  cursor: pointer;
+}
+.admin-report-method p { color: var(--admin-surface-muted); line-height: 1.65; }
+.admin-report-source { margin-block: 20px 0; }
+
+@media (max-width: 830px) {
+  .admin-report .admin-finance-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-report .admin-finance-filters .admin-filter-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-finance-breakdown { grid-template-columns: minmax(0, 1fr); }
+  .admin-report .admin-visit-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+  .admin-report .admin-filter-actions .button { padding-inline: 10px; }
+  .admin-report .admin-filters input[type=date] { display: block; padding-inline: 7px; }
+  .admin-report-table :is(th, td):last-child { width: 32%; }
+}

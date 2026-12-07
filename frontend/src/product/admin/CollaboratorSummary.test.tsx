@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { invalidatePrivateState, setAccessToken } from '../api'
 import { resources } from './data'
@@ -29,6 +29,7 @@ it('muestra carga, error y reintento independiente del resumen', async () => {
   render(<RecordDetail resource={resource} id="one" search="" />)
   await screen.findByRole('region', { name: 'Ingresos y visitas' })
   expect(screen.getByText('Cargando resumen…')).toBeTruthy()
+  await waitFor(() => expect(finish).toBeTypeOf('function'))
   await act(async () => finish(json({ detail: 'No disponible' }, 503)))
   await screen.findByRole('button', { name: 'Reintentar resumen' })
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar resumen' }))
@@ -46,6 +47,7 @@ it('descarta el resumen tardío de otra ficha y carga solo después del detalle'
   }))
   const view = render(<RecordDetail resource={resource} id="one" search="" />)
   await screen.findByText('Cargando resumen…')
+  await waitFor(() => expect(finish).toBeTypeOf('function'))
   view.rerender(<RecordDetail resource={resource} id="two" search="" />)
   await screen.findByText('Clientes que ingresaron por QR')
   await act(async () => finish(json({ collaborator_id: 'one', linked_clients: 999, valid_attributed_consumptions: 999 })))
@@ -79,6 +81,7 @@ it('no repuebla el resumen al cambiar la cuenta con la misma ficha', async () =>
   }))
   const view = render(<RecordDetail resource={resource} id="one" search="" />)
   await screen.findByText('Cargando resumen…')
+  await waitFor(() => expect(finish).toBeTypeOf('function'))
   accountB = true; invalidatePrivateState(); setAccessToken('account-b')
   view.rerender(<RecordDetail resource={resource} id="one" search="" />)
   await screen.findByRole('alert')

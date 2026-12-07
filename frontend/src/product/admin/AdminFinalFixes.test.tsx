@@ -58,8 +58,16 @@ describe('correcciones finales del panel', () => {
     for (const label of ['Nombre', 'Precio en créditos']) {
       const input = screen.getByLabelText(label)
       expect(input.getAttribute('aria-invalid')).toBe('true')
-      expect(document.getElementById(input.getAttribute('aria-describedby')!)?.textContent).toBeTruthy()
+      const descriptions = input.getAttribute('aria-describedby')!.split(' ')
+      expect(descriptions.some(id => id.endsWith('-error') && document.getElementById(id)?.textContent)).toBe(true)
     }
+    const help = screen.getByRole('button', { name: 'Ayuda sobre Precio en créditos' })
+    fireEvent.focus(help)
+    const tooltip = screen.getByRole('tooltip')
+    expect(tooltip.textContent).toContain('Cantidad de créditos')
+    expect(screen.getByLabelText('Precio en créditos').getAttribute('aria-describedby')?.split(' ')).toContain(tooltip.id)
+    fireEvent.keyDown(help, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
     expect(screen.getByRole('alert').textContent).toContain('No se guardó el registro.')
     expect((screen.getByLabelText('Nombre') as HTMLInputElement).value).toBe('Mi nombre')
     expect(screen.queryByText('oculto')).toBeNull()
@@ -135,11 +143,54 @@ describe('correcciones finales del panel', () => {
     const calls: string[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: unknown, init: RequestInit) => { calls.push(`${init.method ?? 'GET'} ${String(url)}`); return json(init.method === 'POST' ? { id: 5, removed: true } : { id: 5, version: 'v1', provider_name: 'Negocio', reward: 100 }) }))
     render(<RecordDetail resource={resource('credit-rules')} id="5" search="?provider=p1&page=2" />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar regla' }))
+    fireEvent.click(await screen.findByText('Eliminar regla por prestador'))
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar regla' }))
     await screen.findByText('El registro fue eliminado.')
     expect(calls).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Reintentar actualización de ficha' })).toBeNull()
-    expect(screen.getByRole('link', { name: /Volver al listado/ }).getAttribute('href')).toBe('/gestion/reglas-creditos?provider=p1&page=2')
+    expect(screen.getByRole('link', { name: /Volver al listado/ }).getAttribute('href')).toBe('/gestion/reglas-creditos?provider=p1&page=2#registro-5')
+  })
+
+  it('abre la resolución de un ajuste y conserva la bandeja de pendientes al volver', async () => {
+    const before = window.location.href
+    const search = '?resolved=false&search=cliente&page=2'
+    const row = { id: 42, tourist_email: 'cliente@example.test', shortfall: 500, consumption: 'consumo-uno', created_at: '2026-10-08T12:00:00Z', resolved_at: null }
+    const commands: RequestInit[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: unknown, init: RequestInit) => {
+      if (init.method === 'POST') {
+        commands.push(init)
+        return json({ id: row.id, resolution: 'FORGIVEN', resolved_at: '2026-10-09T12:00:00Z' })
+      }
+      if (new URL(String(url)).pathname.endsWith('/42/')) return json(commands.length ? { ...row, resolved_at: '2026-10-09T12:00:00Z', resolution: 'FORGIVEN', forgiven_amount: 500 } : row)
+      return json(page(commands.length ? [] : [row]))
+    }))
+    const user = userEvent.setup()
+    try {
+      const list = render(<ResourceList resource={resource('adjustments')} search={search} />)
+      const resolve = await screen.findByRole('link', { name: /Resolver ajuste/ })
+      expect(screen.getByRole('link', { name: 'Pendiente' }).getAttribute('aria-current')).toBe('page')
+      expect(screen.getByRole('searchbox', { name: 'Buscar' })).toHaveProperty('value', 'cliente')
+      expect(resolve.getAttribute('href')).toBe(`/gestion/ajustes/42${search}#acciones`)
+      list.unmount()
+      window.history.replaceState({}, '', resolve.getAttribute('href')!)
+      const detail = render(<RecordDetail resource={resource('adjustments')} id="42" search={search} />)
+      const section = await screen.findByRole('region', { name: 'Resolución del ajuste' })
+      await waitFor(() => expect(document.activeElement).toBe(section))
+      await user.selectOptions(screen.getByLabelText('Resolución'), 'FORGIVEN')
+      await user.type(screen.getByLabelText('Motivo'), 'Conciliación de prueba')
+      await user.click(screen.getByRole('button', { name: 'Resolver ajuste' }))
+      await screen.findByText('Resuelto')
+      expect(JSON.parse(String(commands[0].body))).toEqual({ resolution: 'FORGIVEN', reason: 'Conciliación de prueba' })
+      const back = screen.getByRole('link', { name: /Volver al listado/ }).getAttribute('href')!
+      expect(back).toBe(`/gestion/ajustes${search}#registro-42`)
+      detail.unmount()
+      window.history.replaceState({}, '', back)
+      render(<><h1 tabIndex={-1} id="admin-list-title">Ajustes de créditos</h1><ResourceList resource={resource('adjustments')} search={search} /></>)
+      await screen.findByText('Sin resultados')
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Ajustes de créditos' })))
+    } finally {
+      window.history.replaceState({}, '', before)
+    }
   })
 
   it('cancelar edición confirma el descarte y cierra solo al aceptar', async () => {

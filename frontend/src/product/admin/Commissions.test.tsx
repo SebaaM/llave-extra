@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useEffect, useState } from 'react'
 import { ApiError, api, invalidatePrivateState } from '../api'
 import type { Commission } from '../commission-data'
 import { ReferredConsumptions } from '../workspace/ReferredConsumptions'
@@ -24,8 +25,30 @@ const row: Commission = {
 const adminList = '/api/v1/admin/commissions/'
 const providerList = '/api/v1/provider/commissions/'
 const page = { count: 2, next: '?page=2', previous: null, results: [row] }
+const urls = '/gestion/comisiones'
+const summary = { unreported: { count: 3, amount: '140.25' }, reported: { count: 1, amount: '500.00' }, incidents: 1 }
+
+function CommissionRouter() {
+  const [url, setUrl] = useState(() => new URL(window.location.href))
+  useEffect(() => {
+    function navigate(event: Event) {
+      window.history.pushState({}, '', (event as CustomEvent<string>).detail)
+      setUrl(new URL(window.location.href))
+    }
+    window.addEventListener('llave:navigate', navigate)
+    return () => window.removeEventListener('llave:navigate', navigate)
+  }, [])
+  const [, , id, tab] = url.pathname.split('/').filter(Boolean)
+  return <><h1 id="admin-list-title" tabIndex={-1}>Comisiones</h1><Commissions section="commissions" search={url.search} id={id} tab={tab} /></>
+}
+
+function renderCommissions(path = urls) {
+  window.history.replaceState({}, '', path)
+  return render(<CommissionRouter />)
+}
 
 function lookups(path: string) {
+  if (path.startsWith(`${adminList}summary/`)) return summary
   if (path.startsWith('/api/v1/admin/providers/?')) return { results: [{ id: 'negocio', name: 'Comercio Sur' }] }
   if (path === '/api/v1/admin/providers/negocio/') return { id: 'negocio', name: 'Comercio Sur' }
   if (path.startsWith('/api/v1/admin/collaborators/?')) return { results: [{ id: 'colaborador', user_email: 'luz@example.test' }] }
@@ -37,10 +60,11 @@ afterEach(() => {
   cleanup()
   invalidatePrivateState()
   mockApi.mockReset()
+  window.history.replaceState({}, '', '/')
 })
 
 describe('Comisiones', () => {
-  it('muestra el estado cerrado, expande con teclado y consulta páginas con los filtros vigentes', async () => {
+  it('abre Historial con teclado y conserva los filtros al volver y paginar', async () => {
     mockApi.mockImplementation(async path => {
       if (path.startsWith(`${adminList}?`)) return page
       if (path === `${adminList}${row.id}/`) return {
@@ -54,17 +78,31 @@ describe('Comisiones', () => {
       return lookups(path)
     })
     const user = userEvent.setup()
-    render(<Commissions section="commissions" />)
+    renderCommissions()
 
-    const toggle = await screen.findByRole('button', { name: /Café con descuento/ })
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(within(toggle).getByText('Falta verificación del Prestador')).toBeTruthy()
-    expect(within(toggle).getByText('Esperar declaración del Prestador')).toBeTruthy()
+    const firstRow = (await screen.findByRole('link', { name: 'Café con descuento' })).closest('li') as HTMLLIElement
+    expect(screen.getByRole('link', { name: 'Por atender' }).getAttribute('aria-current')).toBe('page')
+    expect(within(firstRow).getByText('Falta verificación del Prestador')).toBeTruthy()
+    expect(within(firstRow).getByText('Esperar declaración del Prestador')).toBeTruthy()
     expect(screen.queryByText('Validación por QR y PIN')).toBeNull()
 
-    toggle.focus()
+    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'Comercio Sur' } })
+    await user.selectOptions(screen.getByLabelText('Estado'), 'TO_PAY')
+    await user.click(screen.getByText('Filtrar por Prestador o Colaborador'))
+    await user.selectOptions(screen.getByLabelText('Prestador', { selector: 'select' }), await screen.findByRole('option', { name: /Comercio Sur/ }))
+    await user.selectOptions(screen.getByLabelText('Colaborador', { selector: 'select' }), await screen.findByRole('option', { name: 'luz@example.test' }))
+    await user.click(screen.getByRole('button', { name: 'Filtrar' }))
+    const filtered = 'queue=all&state=TO_PAY&search=Comercio+Sur&provider=negocio&collaborator=colaborador'
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith(`${adminList}?${filtered}&page=1`, expect.any(Object)))
+    await user.click(await screen.findByRole('button', { name: 'Siguiente' }))
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith(`${adminList}?${filtered}&page=2`, expect.any(Object)))
+    const entry = await screen.findByRole('link', { name: 'Café con descuento' })
+    entry.focus()
     await user.keyboard('{Enter}')
-    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.queryByText('Validación por QR y PIN')).toBeNull()
+    const history = await screen.findByRole('link', { name: 'Historial' })
+    history.focus()
+    await user.keyboard('{Enter}')
     expect(await screen.findByText('Validación por QR y PIN')).toBeTruthy()
     expect(screen.getByText('Porcentaje 25.00 %')).toBeTruthy()
     expect(screen.getByText('Referencia REF-9')).toBeTruthy()
@@ -72,17 +110,46 @@ describe('Comisiones', () => {
     expect(screen.getByText('Comprobante cotejado')).toBeTruthy()
     expect(screen.getByText('Recepción confirmada')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Declarar consumo' })).toBeNull()
-    await user.keyboard(' ')
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(window.location.pathname).toBe(`${urls}/${row.id}/historial`)
+    await user.click(screen.getByRole('link', { name: 'Volver a la bandeja' }))
+    const returned = await screen.findByRole('link', { name: 'Café con descuento' })
+    expect(document.activeElement).toBe(returned)
+    expect(window.location.search).toBe(`?${filtered}&page=2`)
+  }, 12000)
 
-    await user.selectOptions(screen.getByLabelText('Estado'), 'TO_PAY')
-    await user.click(screen.getByText('Filtrar por Prestador o Colaborador'))
-    await user.selectOptions(screen.getByLabelText('Prestador', { selector: 'select' }), await screen.findByRole('option', { name: /Comercio Sur/ }))
-    await user.selectOptions(screen.getByLabelText('Colaborador', { selector: 'select' }), await screen.findByRole('option', { name: 'luz@example.test' }))
-    await user.click(screen.getByRole('button', { name: 'Filtrar' }))
-    await waitFor(() => expect(mockApi).toHaveBeenCalledWith(`${adminList}?state=TO_PAY&provider=negocio&collaborator=colaborador&page=1`, expect.any(Object)))
-    await user.click(await screen.findByRole('button', { name: 'Siguiente' }))
-    await waitFor(() => expect(mockApi).toHaveBeenCalledWith(`${adminList}?state=TO_PAY&provider=negocio&collaborator=colaborador&page=2`, expect.any(Object)))
+  it('calcula los importes por partes y lleva cada barra a los resultados correspondientes', async () => {
+    mockApi.mockImplementation(async path => path.startsWith(`${adminList}?`) ? page : lookups(path))
+    const user = userEvent.setup()
+    renderCommissions(`${urls}?queue=action&provider=negocio&search=Caf%C3%A9&page=2`)
+    const unreported = await screen.findByRole('link', { name: /Sin transferencia informada/ })
+    expect(unreported.textContent).toMatch(/140,25.*3 fichas/)
+    expect(screen.getByRole('link', { name: /Con transferencia informada/ }).textContent).toMatch(/500,00.*1 ficha/)
+    expect(mockApi).toHaveBeenCalledWith(`${adminList}summary/?provider=negocio`, expect.any(Object))
+    await user.click(unreported)
+    expect(window.location.search).toBe('?provider=negocio&queue=all&stage=unreported')
+    expect(await screen.findByRole('heading', { name: 'Sin transferencia informada' })).toBeTruthy()
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith(`${adminList}?queue=all&stage=unreported&provider=negocio&page=1`, expect.any(Object)))
+  })
+
+  it('abre la gestión de una incidencia en su bloque y destaca importes discrepantes', async () => {
+    const detail = {
+      ...row, state: 'TO_PAY', incident: true, next_step: 'Resolver incidencia', actions: ['close-incident'],
+      approval: { base_amount: '9000.00', rate: '5.00', amount: '450.00', created_at: row.created_at },
+      payment: { approval_id: '41', date: '2026-11-10', reference: 'REF-1', amount: '400.00', created_at: row.created_at },
+    }
+    mockApi.mockImplementation(async url => {
+      if (url.startsWith(`${adminList}?`)) return { ...page, results: [detail] }
+      if (url === `${adminList}${row.id}/`) return detail
+      return lookups(url)
+    })
+    const user = userEvent.setup()
+    renderCommissions()
+    await user.click(await screen.findByRole('link', { name: 'Revisar incidencia: Café con descuento' }))
+    expect(await screen.findByText(/El importe informado difiere/)).toBeTruthy()
+    const actions = screen.getByRole('group', { name: 'Acciones de la comisión' })
+    const close = await within(actions).findByRole('button', { name: 'Cerrar incidencia' })
+    expect(close.closest('details')?.open).toBe(true)
+    expect(screen.queryByRole('region', { name: 'Acción principal' })).toBeNull()
   })
 
   it('mantiene ruta, cuerpo y clave del intento incierto al declarar como Prestador', async () => {
@@ -113,6 +180,52 @@ describe('Comisiones', () => {
     expect(calls).toHaveLength(2)
     expect(calls[0]).toEqual([path, { method: 'POST', body: { version: row.version, outcome: 'NOT_CONSUMED', amount: null }, idempotencyKey: expect.any(String) }])
     expect(calls[1]).toEqual(calls[0])
+  })
+
+  it.each([true, false])('conserva el contexto al confirmar un pago con coincidencia restante %s', async remains => {
+    const path = `${adminList}${row.id}/actions/reconcile/`
+    const nextStep = 'Verificar pago informado'
+    const detail = { ...row, state: 'TO_PAY', next_step: nextStep, actions: ['reconcile', 'reject-report', 'open-incident'] }
+    let confirmed = false
+    mockApi.mockImplementation(async url => {
+      if (url === `${adminList}?queue=all&state=TO_PAY&page=2`) return confirmed && !remains
+        ? { count: 0, next: null, previous: null, results: [] }
+        : { ...page, results: [detail] }
+      if (url === `${adminList}${row.id}/`) return confirmed ? { ...detail, state: 'COMPLETED', actions: [], version: 'versión-2' } : detail
+      if (url === path) {
+        confirmed = true
+        return { id: row.id, state: 'COMPLETED' }
+      }
+      return lookups(url)
+    })
+    const user = userEvent.setup()
+    renderCommissions(`${urls}?state=TO_PAY&page=2`)
+    expect((screen.getByLabelText('Estado') as HTMLSelectElement).value).toBe('TO_PAY')
+    const action = await screen.findByRole('link', { name: /Confirmar pago: Café con descuento/ })
+    action.focus()
+    await user.keyboard('{Enter}')
+
+    const primary = await screen.findByRole('region', { name: 'Acción principal' })
+    expect(screen.getByText('Correcciones, rechazos e incidencias').closest('details')?.open).toBe(false)
+    await user.click(within(primary).getByLabelText('Cotejé el comprobante externo.'))
+    await user.click(within(primary).getByLabelText('Confirmé la recepción con el Colaborador.'))
+    await user.click(within(primary).getByRole('button', { name: 'Confirmar pago' }))
+    expect(await screen.findByText('Cambios guardados.')).toBeTruthy()
+    expect(mockApi).toHaveBeenCalledWith(path, {
+      method: 'POST', idempotencyKey: expect.any(String),
+      body: { version: row.version, receipt_checked: true, receipt_confirmed: true },
+    })
+    await user.click(screen.getByRole('link', { name: 'Volver a la bandeja' }))
+    if (!remains) {
+      await screen.findByText('0 fichas')
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Comisiones' }))
+      expect(screen.queryByRole('link', { name: /Café con descuento/ })).toBeNull()
+      expect((screen.getByLabelText('Estado') as HTMLSelectElement).value).toBe('TO_PAY')
+      return
+    }
+    const returned = await screen.findByRole('link', { name: 'Café con descuento' })
+    expect(document.activeElement).toBe(returned)
+    expect(await screen.findByText('Página 2')).toBeTruthy()
   })
 
 
@@ -172,18 +285,16 @@ describe('Comisiones', () => {
       return lookups(path)
     })
     const user = userEvent.setup()
-    render(<Commissions section="commissions" />)
-    const toggle = await screen.findByRole('button', { name: /Café con descuento/ })
-    await user.click(toggle)
+    renderCommissions(`${urls}/${row.id}`)
     expect(await screen.findByText('Los datos bancarios cambiaron después de la aprobación.')).toBeTruthy()
     expect(mockApi.mock.calls.some(([path]) => path === revealPath)).toBe(false)
     await user.selectOptions(screen.getByLabelText('Motivo de consulta'), 'verify')
     await user.click(screen.getByRole('button', { name: 'Revelar datos bancarios' }))
     expect(await screen.findByText('0000000000000000000001')).toBeTruthy()
     expect(mockApi).toHaveBeenCalledWith(revealPath, { method: 'POST', body: { reason: 'verify' }, signal: expect.any(AbortSignal) })
-    await user.click(toggle)
+    await user.click(screen.getByRole('link', { name: 'Volver a la bandeja' }))
     expect(screen.queryByText('0000000000000000000001')).toBeNull()
-    await user.click(toggle)
+    await user.click(await screen.findByRole('link', { name: 'Café con descuento' }))
     expect(await screen.findByRole('button', { name: 'Revelar datos bancarios' })).toBeTruthy()
     expect(screen.queryByText('cuenta.alias')).toBeNull()
   })
@@ -201,8 +312,8 @@ describe('Comisiones', () => {
       return lookups(path)
     })
     const user = userEvent.setup()
-    render(<Commissions section="commissions" />)
-    await user.click(await screen.findByRole('button', { name: /Café con descuento/ }))
+    renderCommissions(`${urls}/${row.id}`)
+    await screen.findByRole('button', { name: 'Revelar datos bancarios' })
     await user.selectOptions(await screen.findByLabelText('Motivo de consulta'), 'verify')
     await user.click(screen.getByRole('button', { name: 'Revelar datos bancarios' }))
     await screen.findByRole('button', { name: 'Cancelar consulta' })

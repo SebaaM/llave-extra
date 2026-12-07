@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { invalidatePrivateState, setAccessToken } from '../api'
 import { FinanceAnalyticsPage } from './FinanceAnalyticsPage'
+import { recentVisitDates } from './visit-report'
 
 type Metric<T> = { status: 'available'; value: T } | { status: 'unavailable'; value: null }
 type FinanceReport = {
@@ -175,6 +176,26 @@ describe('FinanceAnalyticsPage', () => {
       window.removeEventListener('llave:navigate', navigate)
     }
   })
+
+  it('navega al período rápido y permite usar las fechas consultadas en visitas atribuidas', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(report())))
+    const navigate = vi.fn()
+    window.addEventListener('llave:navigate', navigate)
+    try {
+      render(<FinanceAnalyticsPage search="" />)
+      const visitsLink = await screen.findByRole('link', { name: 'Ver visitas atribuidas de estas fechas' })
+      expect(visitsLink.getAttribute('href')).toBe('/gestion/analitica/visitas?from=2026-11-01&to=2026-11-30')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Últimos 30 días' }))
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Resumen del período' }))
+      expect(navigate).toHaveBeenCalledWith(expect.objectContaining({
+        detail: `/gestion/analitica/actividad?${new URLSearchParams(recentVisitDates(30))}`,
+      }))
+    } finally {
+      window.removeEventListener('llave:navigate', navigate)
+    }
+  })
+
   it('explica qué fecha delimita los movimientos, pedidos y eventos monetarios', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(report())))
     render(<FinanceAnalyticsPage search="" />)
