@@ -23,6 +23,7 @@ import { useSiteSettings } from './useSiteSettings'
 import { useQrContext } from './useQrContext'
 import { useVisitCommand } from './useVisitCommand'
 import { isPublicHome, isPublicShowcase } from './public-showcase'
+import { participantMessageRoute } from './commissionRoutes'
 
 const clientPath = (path: string) => path.replace(/\/+$/, '') === '/recomendaciones' ? '/beneficios' : path
 
@@ -300,12 +301,14 @@ export default function ProductApp() {
         if (identityRef.current === current.id) setPageError(messageOf(error))
       })
     }
+    const next = path === '/ingresar' ? new URLSearchParams(search).get('next') ?? '' : ''
     const target = current.role === 'TOURIST'
       ? consumptionToken ? '/consumo' : qr.hasPendingIntent() ? '/referencia' : '/mi-viaje'
-      : workspaceHome(current)
+      : participantMessageRoute(next, current.role) ? next : workspaceHome(current)
     window.history.pushState({}, '', target)
     locationRef.current = target
     setPath(target)
+    setSearch('')
   }
 
   const retry = () => {
@@ -352,6 +355,10 @@ export default function ProductApp() {
           <ProductLink className="button button-orange" href="/beneficios">Explorar beneficios</ProductLink>
         </>}
       </main>
+    }
+    if (!user && participantMessageRoute(path)) {
+      const login = `/ingresar?${new URLSearchParams({ next: path })}`
+      return <main id="contenido" className="product-gate content-width"><h1>Ingresá para ver los mensajes</h1><ButtonLink href={login}>Ingresar</ButtonLink></main>
     }
     if (!user) {
       return <main id="contenido" className="product-gate content-width"><h1>Ingresá para continuar</h1><p>Así podés consultar tu viaje y validar tus visitas.</p><div className="product-hero-actions"><ButtonLink href="/ingresar">Ingresar</ButtonLink><ButtonLink href="/registro" tone="dark">Crear mi cuenta</ButtonLink></div></main>

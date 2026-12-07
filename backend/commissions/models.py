@@ -220,3 +220,72 @@ class CommissionCommand(models.Model):
         verbose_name = "Comando de comisiones"
         verbose_name_plural = "Comandos de comisiones"
         constraints = [models.UniqueConstraint(fields=["actor", "key"], name="commission_command_unique_actor_key")]
+
+
+class CommissionMessage(models.Model):
+    commission = models.ForeignKey(
+        Commission, verbose_name="Comisión", on_delete=models.PROTECT, related_name="messages",
+    )
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="Autor", on_delete=models.PROTECT)
+    author_name = models.CharField("Nombre registrado del autor", max_length=301)
+    author_role = models.CharField("Rol registrado del autor", max_length=12)
+    text = models.TextField("Mensaje")
+    created_at = models.DateTimeField("Fecha", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Mensaje de comisión"
+        verbose_name_plural = "Mensajes de comisión"
+        indexes = [models.Index(fields=["commission", "id"], name="commission_message_order_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(author_role__in=("ADMIN", "PROVIDER", "COLLABORATOR")),
+                name="commission_message_author_role",
+            ),
+        ]
+
+
+class CommissionMessageRead(models.Model):
+    commission = models.ForeignKey(Commission, verbose_name="Comisión", on_delete=models.PROTECT)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="Lector", on_delete=models.PROTECT)
+    last_message = models.ForeignKey(CommissionMessage, verbose_name="Último mensaje leído", on_delete=models.PROTECT)
+
+    class Meta:
+        verbose_name = "Lectura de mensajes de comisión"
+        verbose_name_plural = "Lecturas de mensajes de comisión"
+        constraints = [
+            models.UniqueConstraint(fields=["commission", "user"], name="commission_message_read_user"),
+        ]
+
+
+class CommissionFollowUp(models.Model):
+    commission = models.OneToOneField(
+        Commission, verbose_name="Comisión", on_delete=models.PROTECT, related_name="follow_up", primary_key=True,
+    )
+    review_on = models.DateField("Próxima revisión", null=True, db_index=True)
+    version = models.UUIDField("Versión", default=uuid.uuid4, editable=False)
+
+    class Meta:
+        verbose_name = "Seguimiento interno de comisión"
+        verbose_name_plural = "Seguimientos internos de comisión"
+
+
+class CommissionNote(models.Model):
+    follow_up = models.ForeignKey(
+        CommissionFollowUp, verbose_name="Seguimiento", on_delete=models.PROTECT, related_name="notes",
+    )
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="Autor", on_delete=models.PROTECT)
+    author_name = models.CharField("Nombre registrado del autor", max_length=301)
+    text = models.TextField("Nota privada")
+    created_at = models.DateTimeField("Fecha", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Nota privada de comisión"
+        verbose_name_plural = "Notas privadas de comisión"
+        indexes = [models.Index(fields=["follow_up", "id"], name="commission_note_order_idx")]
+
+
+from .notification_models import (  # noqa: E402, F401
+    CommissionMailDelivery,
+    CommissionMailPreference,
+    CommissionMailSettings,
+)

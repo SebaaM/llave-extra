@@ -75,6 +75,7 @@ def test_collaborator_history_is_scoped_and_contains_only_read_fields(history):
         "id": str(pending.pk), "created_at": first["created_at"], "provider_name": "Negocio de prueba",
         "benefit_title": "Oferta histórica", "state": "TO_PAY", "rate": "7.00",
         "approved_amount": "7.00", "payment_reported": True,
+        "unread_count": 0, "can_message": True,
     }
     assert "cliente" not in str(response.data).lower()
     next_page = api.get("/api/v1/collaborator/commissions/?page=2&page_size=1")
@@ -82,6 +83,7 @@ def test_collaborator_history_is_scoped_and_contains_only_read_fields(history):
     assert next_page.data["results"][0]["id"] == str(historical.pk)
     assert next_page.data["results"][0]["state"] == "HISTORICAL"
     assert next_page.data["results"][0]["rate"] is None
+    assert not next_page.data["results"][0]["can_message"]
     assert next_page.data["pending_total"] == "7.00"
 
 

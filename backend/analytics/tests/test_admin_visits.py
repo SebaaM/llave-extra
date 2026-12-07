@@ -87,6 +87,39 @@ def create_consumption(
 
 
 @pytest.mark.django_db
+def test_daily_series_uses_ushuaia_dates_and_agrees_with_filtered_total(admin_client):
+    client, admin = admin_client
+    guide = create_profile("series-guide")
+    business = create_provider("series-business", "Comercio")
+    demo = create_provider("series-demo-business", "Demo", demo=True)
+    first = date(2026, 11, 1)
+    second = date(2026, 11, 2)
+    third = date(2026, 11, 3)
+    create_consumption(create_user("series-first"), business, guide, local_time(first, 23, 59))
+    create_consumption(create_user("series-midnight"), business, guide, local_time(second))
+    create_consumption(create_user("series-demo"), demo, guide, local_time(third))
+    create_consumption(create_user("series-direct"), business, None, local_time(third))
+    create_consumption(
+        create_user("series-annulled"), business, guide, local_time(third),
+        state=Consumption.State.ANNULLED, annulled_by=admin,
+    )
+    params = {"from": first.isoformat(), "to": third.isoformat()}
+    with patch("administration.analytics.datetime") as clock:
+        clock.now.return_value = local_time(third, 14)
+        response = client.get(VISITS_URL, {**params, "include_series": "true"})
+    assert response.status_code == 200, response.data
+    assert response.data["series"] == [
+        {"date": "2026-11-01", "visits": 1, "partial": False},
+        {"date": "2026-11-02", "visits": 1, "partial": False},
+        {"date": "2026-11-03", "visits": 0, "partial": True},
+    ]
+    assert response.data["valid_attributed_visits"] == 2
+    assert response.data["businesses"]["results"][0]["visits"] == 2
+    assert "series" not in client.get(VISITS_URL, params).data
+    assert client.get(f"{VISITS_URL}?include_series=true&include_series=false").status_code == 400
+
+
+@pytest.mark.django_db
 def test_deduplicates_grants_and_keeps_historical_visits(admin_client):
     client, admin = admin_client
     guide = create_profile("analytics-guide")

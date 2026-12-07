@@ -1,5 +1,23 @@
 # Contexto y decisiones
 
+## Rediseño de Administración — 04/12/2026
+
+Comisiones incorpora una bandeja operativa, ficha con historial y gráfico de importes aprobados pendientes por etapa. La ficha contiene una conversación compartida por Prestador, Colaborador y Administrador, y un seguimiento exclusivo de Administración con notas y próxima revisión. Los avisos dentro del panel funcionan con independencia del correo. El correo requiere la preferencia personal y el interruptor global habilitados, y se procesa desde una cola separada de la operación financiera. [Guía](docs/panel-administracion.md#comisiones-por-consumos-referidos) · [API](docs/api.md#acreditación-referida-y-comisiones).
+
+Inicio de `/gestion` da prioridad a las bandejas con trabajo y muestra visitas válidas atribuidas de 7 o 30 días, con evolución diaria y ranking por comercio, usando el informe E6.1. Conserva el submenú lateral y agrega ayudas en configuración y formularios. **Red y usuarios → Incorporar cliente a la red** y la ficha de Cliente activo comparten el mismo recorrido. El nuevo rol requiere un negocio para Prestador o habilita una carpeta vacía de Colaborador. La operación conserva el historial, los pedidos y el saldo de la cuenta y revoca sus sesiones. [Plan](docs/superpowers/plans/2026-12-04-rediseno-dashboard-administrador.md) · [Guía](docs/panel-administracion.md) · [Verificación](docs/verification/21-dashboard-administrador.md).
+
+La revisión del Inicio adopta la paleta de papel cálido, tinta oscura y naranja de los paneles operativos de Colaborador y Prestador. La evolución diaria sigue visible en períodos con cero visitas. El ranking muestra un estado vacío hasta que haya visitas por comercio. El rediseño local toma como base `origin/develop` en `58805c6`, con Propuestas del inicio y Actividad financiera disponibles en Administración.
+
+La primera tanda de pulido abarca Pedidos, Cancelaciones y Operaciones de pago. Los listados muestran estado y acción de cada registro y restauran búsqueda, filtros, página y foco al volver de la ficha. El resumen de ficha prioriza los datos de la operación y separa los reintegros y las decisiones de cancelación. [Guía de uso](docs/panel-administracion.md#pedidos-cancelaciones-y-operaciones-de-pago).
+
+La segunda tanda abarca Productos, Categorías de tienda y Movimientos de stock. Los productos muestran publicación, existencias y precios junto al ajuste de stock. El historial conserva el vínculo al producto y la ficha de categoría muestra su estado y el alcance de desactivarla. Las listas restauran búsqueda, filtros, orden, página y foco al regresar de una ficha. [Guía de uso](docs/panel-administracion.md#productos-categorías-e-inventario).
+
+La tercera tanda abarca Usuarios, Prestadores, Colaboradores e Incorporar cliente a la red. Las listas priorizan identidad, estado y una acción de fila. La incorporación conserva la búsqueda y los filtros de Usuarios. Las fichas de negocio y colaborador separan cambios de acceso, PIN y QR, y mantienen las consultas autorizadas de selecciones y visitas. [Guía de uso](docs/panel-administracion.md#red-y-usuarios).
+
+La cuarta tanda abarca Beneficios, Beneficios destacados y Propuestas del inicio. Las fichas y los listados distinguen publicación, fechas y selección para la portada. Las listas conservan su contexto al volver de una ficha. Destacados conserva el guardado inmediato y Propuestas conserva su orden y guardado explícito. [Guía de uso](docs/panel-administracion.md#beneficios-y-portada).
+
+El cierre del pulido abarca Consumos, Billeteras, Ajustes, Reglas de créditos, Comisiones y sus reglas, los dos informes, Actividad, Configuración y Mi cuenta. Los registros económicos muestran su estado y enlazan los movimientos y fichas de origen según los datos disponibles. Comisiones conserva la bandeja al consultar y actuar. Los informes comparten atajos de fechas y distinguen cero de procedencia no disponible. La auditoría abre el detalle en la fila y Configuración agrupa campos por tarea con ayudas. [Recorridos de revisión](docs/verification/22-recorrido-pulido-administracion.md).
+
 ## Auditoría del PR de portada — 04/12/2026
 
 El CI del [PR #38](https://github.com/SebaaM/llave-extra/pull/38) aprobó el backend, las 512 pruebas de interfaz y el build, pero bloqueó por alertas nuevas en `cross-spawn` y `minimatch`, ya presentes en el lockfile base. El arreglo actualiza únicamente sus resoluciones transitivas: `cross-spawn` 7.1.2 dentro del rango de ESLint y el override existente de `minimatch` a 11.0.8. La auditoría, su umbral y la excepción vencida se mantienen sin cambios. [Evidencia](docs/verification/14-ci-develop.md#auditoría-del-pr-38--0412).
@@ -39,6 +57,20 @@ Sin cambios en API, permisos, QR, créditos, compras o canje. [Plan y criterios]
 **Ajuste del 27/11:** las tarjetas del carrusel y de la muestra pública abren un modal desde toda su superficie. El modal utiliza los datos públicos de la tarjeta y conserva el enlace a su ficha. Los porcentajes explícitos de descuento o bonificación se destacan con su calificador publicado; los importes ambiguos no reciben un resaltado numérico. El catálogo general conserva sus propios enlaces.
 
 **Ajuste del 04/12:** se fija texto marfil sobre el fondo fotográfico del hero para que la edición turística no aplique su tinta oscura. Se reemplaza solamente el botón de validación de visitas por una explicación de QR del negocio y PIN debajo de los accesos. La ruta de validación sigue disponible para los QR y el escáner.
+
+## Primera visita en laboratorio — 24/11/2026
+
+El corte local de Mi viaje se probó por HTTP y navegador con Django, PostgreSQL y Redis aislados. Se acreditó una visita directa y una referida por Cliente, sin duplicados ante reintentos. Renovar el QR del Colaborador rechazó una nueva visita referida por la versión anterior sin convertirla a directa. Mi viaje mostró saldo, avance e historial coherentes con la base. [Evidencia y límites](docs/verification/20-primer-recorrido-visitas.md). Falta probar cámara en teléfono físico y la operación del piloto.
+
+## Carga de Mi viaje — 24/11/2026
+
+El módulo de Mi viaje agrupa saldo, progreso e historial en una sola lectura lógica. Cuando la restauración de sesión o el ingreso ya inició la carga para `/mi-viaje`, entrar a la pantalla no la repite. Volver a la pantalla, actualizar manualmente o terminar un consumo solicita datos nuevos. Abrir la tienda sigue sin precargar Mi viaje.
+
+La lectura queda asociada a la cuenta y a la versión de sesión; cerrar sesión, cambiar de cuenta o iniciar una lectura más reciente cancela la anterior. Una respuesta anterior no publica datos ni sustituye el resultado vigente. No cambian los contratos, permisos ni rutas.
+
+Verificación local desde `frontend/`: la regresión observó dos GET por recurso antes del cambio. `node node_modules/vitest/vitest.mjs run src/product/ProductApp.test.tsx --configLoader runner --maxWorkers=2` pasó 16 pruebas, incluidas la carga única, la reentrada a Mi viaje y el aislamiento al cambiar de cuenta. `pnpm run lint`, `pnpm run typecheck` y `pnpm run build` finalizaron correctamente. La suite Vitest completa con `--configLoader runner --maxWorkers=4` aprobó 437 de 438: falló el caso de historial del catálogo al buscar la categoría Comida después de volver atrás. Ese caso aprobó al ejecutarlo solo con `--maxWorkers=1`; el resultado no acredita una suite completa limpia.
+
+Reejecución con `pnpm run test`: proxy 1/1, política de auditoría 24/24 y Vitest 437/438. El caso del catálogo pasó; falló la confirmación de guardado de perfil en `ProfileSettings.test.tsx`, que monta el componente directamente con la API simulada. `pnpm exec vitest run src/product/ProfileSettings.test.tsx --maxWorkers=1` pasó las cuatro pruebas del archivo. No se modificaron las pruebas de catálogo o perfil, ni se declara verde la suite completa.
 
 ## Auditoría de picomatch — excepción temporal propuesta en PR · 17/11/2026
 

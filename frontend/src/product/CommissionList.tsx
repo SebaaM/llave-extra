@@ -1,10 +1,11 @@
 import { useCallback, useId, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent } from 'react'
 import { ApiError } from './api'
 import { ErrorSummary, FieldError } from './admin/ValidationErrors'
 import { emptyErrors, fieldErrorProps, formErrors } from './admin/validation'
 import { commissionApi, commissionPath, localDateTime, pesos, stateLabels, useCommissionCommand, useCommissionRead } from './commission-data'
 import type { CommandControl, Commission, CommissionEvent, CommissionPage, CommissionScope } from './commission-data'
+import { ProductLink } from './navigation'
 import './commissions.css'
 
 const actionForms = {
@@ -21,6 +22,8 @@ const actionForms = {
 } as const
 type Action = keyof typeof actionForms
 const providerActions = new Set(['declare', 'report-payment'])
+const commissionRulesPath = '/gestion/reglas-comisiones'
+const priorityActions = ['reconcile', 'approve', 'complete-no-commission'] as const
 const fieldLabels: Record<string, string> = {
   outcome: 'Resultado del consumo',
   approval_id: 'Aprobación de la transferencia',
@@ -38,7 +41,7 @@ export function CommissionCommandFeedback({ command }: { command: CommandControl
   </div>
   if (command.error instanceof ApiError && command.error.status === 409) return <div className="commission-feedback">
     <p role="alert">Los datos cambiaron o el envío ya se registró. Actualizá la ficha para verificar su estado.</p>
-    <button type="button" className="button button-dark" onClick={command.reset}>Actualizar datos</button>
+    <button type="button" className="button button-dark" onClick={() => command.reset()}>Actualizar datos</button>
   </div>
   return command.notice ? <p role="status">{command.notice}</p> : null
 }
@@ -115,32 +118,74 @@ function EventFacts({ event, approval }: { event: CommissionEvent; approval?: Co
   </div>
 }
 
-function CommissionDetail({ detail, scope, command, adminExtra, loading }: {
-  detail: Commission; scope: CommissionScope; command: CommandControl; loading: boolean; adminExtra?: (detail: Commission) => ReactNode
+function primaryAdminAction(detail: Commission) {
+  return priorityActions.find(action =>
+    detail.actions.includes(action) && (action !== 'approve' || detail.current_rate != null)
+    && (action !== 'complete-no-commission' || detail.state === 'NO_COMMISSION'))
+}
+
+export function CommissionAdminRowAction({ row, href, onClick }: {
+  row: Commission
+  href: string
+  onClick?: React.ComponentProps<typeof ProductLink>['onClick']
 }) {
+  const action = primaryAdminAction(row)
+  const needsRate = row.next_step === 'Configurar porcentaje'
+  const canReviewIncident = row.actions.includes('close-incident')
+  const label = action ? actionForms[action].label : canReviewIncident ? 'Revisar incidencia' : needsRate ? 'Configurar porcentaje' : 'Ver ficha'
+  return <ProductLink className="commission-row-action" href={`${href}${action || needsRate || canReviewIncident ? '#acciones' : ''}`} onClick={onClick}
+    aria-label={`${label}: ${row.benefit_title || 'Beneficio no registrado'}`}>{label}</ProductLink>
+}
+
+export function AdminCommissionActions({ detail, command, openSecondary }: { detail: Commission; command: CommandControl; openSecondary?: boolean }) {
   const [selected, setSelected] = useState<Action | ''>('')
   const actions = detail.actions.filter((action): action is Action =>
-    Object.hasOwn(actionForms, action) && (scope === 'provider') === providerActions.has(action))
-  const action = actions.includes(selected as Action) ? selected as Action : actions.length === 1 ? actions[0] : ''
-  const events = [...detail.events].sort((first, second) => first.created_at.localeCompare(second.created_at))
-  const eventsById = new Map(events.flatMap(event => event.id ? [[event.id, event] as const] : []))
-  const paymentApproval = detail.payment ? eventsById.get(detail.payment.approval_id) : undefined
+    Object.hasOwn(actionForms, action) && !providerActions.has(action))
+  const needsRate = detail.next_step === 'Configurar porcentaje' || (actions.includes('approve') && detail.current_rate == null)
+  const primary = primaryAdminAction(detail)
+  const secondary = actions.filter(action => action !== primary && !(action === 'approve' && needsRate))
+  const action = secondary.includes(selected as Action) ? selected as Action : secondary.length === 1 ? secondary[0] : ''
   return <>
-    <dl className="commission-facts">
+    {(primary || needsRate) && <section className="commission-actions commission-admin-primary" aria-label="Acción principal">
+      <h3>{primary ? actionForms[primary].label : 'Configurar porcentaje'}</h3>
+      {primary === 'reconcile' && <p>Cotejá el comprobante de la transferencia y verificá la recepción con el Colaborador.</p>}
+      {primary && <CommissionAction key={`${detail.version}-${primary}`} detail={detail} action={primary} command={command} />}
+      {needsRate && <p>Asigná el porcentaje antes de aprobar esta ficha. <ProductLink href={commissionRulesPath}>Abrir reglas de comisión</ProductLink></p>}
+    </section>}
+    {secondary.length > 0 && <details className="commission-admin-secondary" open={openSecondary}>
+      <summary>Correcciones, rechazos e incidencias</summary>
+      <div className="commission-actions">
+        {secondary.length > 1 && <label>Acción<select value={action} onChange={event => setSelected(event.target.value as Action | '')} disabled={command.busy || command.uncertain}>
+          <option value="">Elegí una acción</option>{secondary.map(name => <option key={name} value={name}>{actionForms[name].label}</option>)}
+        </select></label>}
+        {action && <CommissionAction key={`${detail.version}-${action}`} detail={detail} action={action} command={command} />}
+      </div>
+    </details>}
+  </>
+}
+
+export function CommissionFacts({ detail, comparePayment }: { detail: Commission; comparePayment?: boolean }) {
+  const paymentApproval = detail.payment ? detail.events.find(event => event.id === detail.payment?.approval_id) : undefined
+  const marked = comparePayment ? 'commission-different-amount' : undefined
+  return <dl className="commission-facts">
       <div><dt>Declaración</dt><dd>{detail.declaration ? (detail.declaration.outcome === 'CONSUMED' ? 'Se concretó' : 'No consumió') : 'Pendiente'}</dd></div>
       {detail.declaration?.amount != null && <div><dt>Importe declarado</dt><dd>{pesos.format(Number(detail.declaration.amount))}</dd></div>}
       {detail.approval && <div><dt>Base aprobada</dt><dd>{pesos.format(Number(detail.approval.base_amount))}</dd></div>}
       <div><dt>{detail.approval ? 'Porcentaje aplicado' : detail.rate_fixed_at_validation ? 'Porcentaje fijado al validar' : 'Porcentaje vigente'}</dt><dd>{detail.approval ? `${detail.approval.rate} %` : detail.current_rate == null ? 'Sin configurar' : `${detail.current_rate} %`}</dd></div>
-      {detail.approval && <div><dt>Comisión aprobada</dt><dd>{pesos.format(Number(detail.approval.amount))}</dd></div>}
+      {detail.approval && <div className={marked}><dt>Comisión aprobada</dt><dd>{pesos.format(Number(detail.approval.amount))}</dd></div>}
       {detail.payment && <>
         <div><dt>Fecha de transferencia</dt><dd><PaymentDate value={detail.payment.date} /></dd></div>
         <div><dt>Referencia</dt><dd>{detail.payment.reference}</dd></div>
-        <div><dt>Importe informado</dt><dd>{pesos.format(Number(detail.payment.amount))}</dd></div>
+        <div className={marked}><dt>Importe informado</dt><dd>{pesos.format(Number(detail.payment.amount))}</dd></div>
         {paymentApproval && <div><dt>Aprobación de la transferencia</dt><dd>{localDateTime(paymentApproval.created_at)}</dd></div>}
       </>}
     </dl>
-    {scope === 'admin' && !loading && adminExtra?.(detail)}
-    <section className="commission-history">
+}
+
+export function CommissionHistory({ detail }: { detail: Commission }) {
+  const events = [...detail.events].sort((first, second) => first.created_at.localeCompare(second.created_at))
+  const eventsById = new Map(events.flatMap(event => event.id ? [[event.id, event] as const] : []))
+  return <section className="commission-history">
       <h3>Historial del consumo</h3>
       {events.length ? <ol>{events.map((event, index) => <li key={event.id ?? `${event.created_at}-${event.kind}-${index}`}>
         <strong>{event.label}</strong>
@@ -149,8 +194,19 @@ function CommissionDetail({ detail, scope, command, adminExtra, loading }: {
         {event.reason && <p>{event.reason}</p>}
       </li>)}</ol> : <p>El historial de esta ficha está vacío.</p>}
     </section>
+}
+
+function CommissionDetail({ detail, command, loading }: {
+  detail: Commission; command: CommandControl; loading: boolean
+}) {
+  const [selected, setSelected] = useState<Action | ''>('')
+  const actions = detail.actions.filter((action): action is Action => Object.hasOwn(actionForms, action) && providerActions.has(action))
+  const action = actions.includes(selected as Action) ? selected as Action : actions.length === 1 ? actions[0] : ''
+  return <>
+    <CommissionFacts detail={detail} />
+    <CommissionHistory detail={detail} />
     {!loading && actions.length > 0 && <section className="commission-actions">
-      <h3>{scope === 'admin' ? 'Acciones disponibles' : 'Qué podés hacer'}</h3>
+      <h3>Qué podés hacer</h3>
       {actions.length > 1 && <label>Acción<select value={action} onChange={event => setSelected(event.target.value as Action | '')} disabled={command.busy || command.uncertain}>
         <option value="">Elegí una acción</option>{actions.map(name => <option key={name} value={name}>{actionForms[name].label}</option>)}
       </select></label>}
@@ -159,8 +215,8 @@ function CommissionDetail({ detail, scope, command, adminExtra, loading }: {
   </>
 }
 
-function ExpandedCommission({ scope, row, command, revision, onDenied, adminExtra }: {
-  scope: CommissionScope; row: Commission; command: CommandControl; revision: number; onDenied: () => void; adminExtra?: (detail: Commission) => ReactNode
+function ExpandedCommission({ scope, row, command, revision, onDenied }: {
+  scope: CommissionScope; row: Commission; command: CommandControl; revision: number; onDenied: () => void
 }) {
   const [retry, setRetry] = useState(0)
   const load = useCallback((signal: AbortSignal) => commissionApi<Commission>(scope, commissionPath(row.id), { signal }), [scope, row.id])
@@ -168,41 +224,38 @@ function ExpandedCommission({ scope, row, command, revision, onDenied, adminExtr
   return <div className="commission-expanded">
     {loading && <p role="status">Cargando ficha…</p>}
     {error && <><p role="alert">{error}</p><button type="button" className="button button-dark" onClick={() => setRetry(value => value + 1)}>Volver a cargar la ficha</button></>}
-    {data && <CommissionDetail detail={data} scope={scope} command={command} loading={loading} adminExtra={adminExtra} />}
+    {data && <CommissionDetail detail={data} command={command} loading={loading} />}
   </div>
 }
 
-export function CommissionList({ scope, adminFilters, adminExtra }: {
-  scope: CommissionScope
-  adminFilters?: ReactNode
-  adminExtra?: (detail: Commission) => ReactNode
+export function CommissionList({ scope, messageHref }: {
+  scope: 'provider'
+  messageHref?: (id: string) => string
 }) {
   const [view, setView] = useState({ filters: '', page: 1 })
   const [expanded, setExpanded] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
   const [denied, setDenied] = useState(false)
+  const { filters, page } = view
   const reload = useCallback(() => setRevision(value => value + 1), [])
   const deny = useCallback(() => setDenied(true), [])
   const load = useCallback((signal: AbortSignal) => {
-    const params = new URLSearchParams(view.filters)
-    params.set('page', String(view.page))
+    const params = new URLSearchParams(filters)
+    params.set('page', String(page))
     return commissionApi<CommissionPage>(scope, `commissions/?${params}`, { signal })
-  }, [scope, view])
+  }, [scope, filters, page])
   const { data, loading, error } = useCommissionRead(load, revision, deny)
   const command = useCommissionCommand(scope, reload, deny)
+
   function filter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const params = new URLSearchParams()
-    for (const [name, raw] of new FormData(event.currentTarget)) {
-      const value = String(raw).trim()
-      if (value) params.set(name, value)
-    }
+    const state = String(new FormData(event.currentTarget).get('state') ?? '')
     setExpanded(null)
-    setView({ filters: params.toString(), page: 1 })
+    setView({ filters: state ? new URLSearchParams({ state }).toString() : '', page: 1 })
   }
   function goTo(page: number) {
     setExpanded(null)
-    setView(current => ({ ...current, page }))
+    setView({ filters, page })
   }
   if (denied) return <p role="alert">El acceso a estos consumos ya no está habilitado.</p>
   return <section className="commission-page">
@@ -211,11 +264,10 @@ export function CommissionList({ scope, adminFilters, adminExtra }: {
         {Object.entries(stateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>
       <button type="submit" className="button button-dark">Filtrar</button>
-      {scope === 'admin' && adminFilters}
     </form>
     <CommissionCommandFeedback command={command} />
     {loading && <p role="status">Cargando consumos…</p>}
-    {error && <><p role="alert">{error}</p><button className="button button-dark" onClick={reload}>Volver a intentar</button>{view.page > 1 && <button className="button button-ghost" onClick={() => goTo(1)}>Volver a la primera página</button>}</>}
+    {error && <><p role="alert">{error}</p><button className="button button-dark" onClick={reload}>Volver a intentar</button>{page > 1 && <button className="button button-ghost" onClick={() => goTo(1)}>Volver a la primera página</button>}</>}
     {data && <>
       {data.results.length === 0 ? <p>No hay consumos referidos para estos filtros.</p> : <div className="commission-list">{data.results.map(row => {
         const open = expanded === row.id
@@ -225,23 +277,24 @@ export function CommissionList({ scope, adminFilters, adminExtra }: {
             <span className="commission-identification"><strong>{row.benefit_title || 'Beneficio no registrado'}</strong>
               <span>Validado el <time dateTime={row.created_at}>{localDateTime(row.created_at)}</time></span>
               <span className="commission-folio">Folio {row.id}</span></span>
-            <span className="commission-parties"><span>Colaborador <strong>{row.collaborator_name}</strong></span>
-              {scope === 'admin' && <><span>Prestador <strong>{row.provider_name}</strong></span><span>Cliente <strong>{row.tourist_name || 'Sin nombre'}</strong></span></>}
-            </span>
+            <span className="commission-parties"><span>Colaborador <strong>{row.collaborator_name}</strong></span></span>
             <span className="commission-summary-state"><strong className={`commission-state state-${row.state.toLowerCase()}`}>{stateLabels[row.state]}{row.state === 'COMPLETED' && (!row.approval || Number(row.approval.amount) === 0) ? ' · Sin comisión' : ''}</strong>
               {row.next_step && <span>{row.next_step}</span>}
               {row.incident && <span className="commission-incident">Incidencia abierta</span>}</span>
             <span aria-hidden="true" className="commission-chevron">⌄</span>
           </button></h2>
+          {messageHref && row.state !== 'HISTORICAL' && row.state !== 'DEMO' && <ProductLink className="commission-provider-message" href={messageHref(row.id)}>
+            Mensajes{row.unread_count ? ` · ${row.unread_count} sin leer` : ''}
+          </ProductLink>}
           <div id={panelId} role="region" aria-labelledby={`${panelId}-toggle`} hidden={!open}>
-            {open && <ExpandedCommission scope={scope} row={row} command={command} revision={revision} onDenied={deny} adminExtra={adminExtra} />}
+            {open && <ExpandedCommission scope={scope} row={row} command={command} revision={revision} onDenied={deny} />}
           </div>
         </article>
       })}</div>}
       <nav aria-label="Paginación de consumos" className="commission-pagination">
-        <span>Página {view.page} · {data.count} {data.count === 1 ? 'consumo' : 'consumos'}</span>
-        <button type="button" className="button button-ghost" disabled={loading || !data.previous} onClick={() => goTo(view.page - 1)}>Anterior</button>
-        <button type="button" className="button button-ghost" disabled={loading || !data.next} onClick={() => goTo(view.page + 1)}>Siguiente</button>
+        <span>Página {page} · {data.count} {data.count === 1 ? 'consumo' : 'consumos'}</span>
+        <button type="button" className="button button-ghost" disabled={loading || !data.previous} onClick={() => goTo(page - 1)}>Anterior</button>
+        <button type="button" className="button button-ghost" disabled={loading || !data.next} onClick={() => goTo(page + 1)}>Siguiente</button>
       </nav>
     </>}
   </section>

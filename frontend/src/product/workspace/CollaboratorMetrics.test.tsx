@@ -95,7 +95,7 @@ describe('Resumen de la red del Colaborador', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar período' }))
     await waitFor(() => expect(fetchStub).toHaveBeenCalledTimes(2))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Siguiente →' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Siguiente →' }))
     await waitFor(() => expect(fetchStub).toHaveBeenCalledTimes(3))
     act(() => {
       invalidatePrivateState()

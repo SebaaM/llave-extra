@@ -80,6 +80,7 @@ RATE_LIMITS = {
     "redeem": (positive_env("RATE_REDEEM_MAX", 20), positive_env("RATE_REDEEM_WINDOW", 300)),
     "consumption": (positive_env("RATE_CONSUMPTION_MAX", 8), positive_env("RATE_CONSUMPTION_WINDOW", 300)),
     "consumption_options": (30, 300),
+    "commission_message": (20, 60),
     "contact_origin": (positive_env("RATE_CONTACT_ORIGIN_MAX", 5), positive_env("RATE_CONTACT_ORIGIN_WINDOW", 900)),
     "contact_global": (positive_env("RATE_CONTACT_GLOBAL_MAX", 60), positive_env("RATE_CONTACT_GLOBAL_WINDOW", 3600)),
 }

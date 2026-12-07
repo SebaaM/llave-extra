@@ -160,12 +160,14 @@ class CommissionSerializer(serializers.Serializer):
     incident = serializers.BooleanField()
     current_rate = RateField(allow_null=True)
     rate_fixed_at_validation = serializers.BooleanField()
+    unread_count = serializers.IntegerField(min_value=0)
 
 
 class AdminCommissionSerializer(CommissionSerializer):
     tourist_name = serializers.CharField()
     bank_configured = serializers.BooleanField()
     bank_changed = serializers.BooleanField()
+    review_on = serializers.DateField(allow_null=True)
 
 
 class ActionResponseSerializer(serializers.Serializer):
@@ -173,10 +175,31 @@ class ActionResponseSerializer(serializers.Serializer):
     state = serializers.ChoiceField(choices=CommissionState.choices)
 
 
-class CommissionFilterSerializer(serializers.Serializer):
-    state = serializers.ChoiceField(choices=CommissionState.choices, required=False)
+class CommissionSummaryFiltersSerializer(serializers.Serializer):
     provider = serializers.UUIDField(required=False)
     collaborator = serializers.UUIDField(required=False)
+
+
+class CommissionFilterSerializer(CommissionSummaryFiltersSerializer):
+    state = serializers.ChoiceField(choices=CommissionState.choices, required=False)
+
+
+class CommissionAdminFilterSerializer(CommissionFilterSerializer):
+    queue = serializers.ChoiceField(choices=("action", "waiting", "follow-up", "all"), required=False)
+    stage = serializers.ChoiceField(choices=("unreported", "reported", "incident"), required=False)
+    review = serializers.ChoiceField(choices=("overdue", "today", "upcoming"), required=False)
+    search = serializers.CharField(max_length=160, required=False, allow_blank=True)
+
+
+class CommissionPayableSummarySerializer(serializers.Serializer):
+    count = serializers.IntegerField(min_value=0)
+    amount = serializers.DecimalField(max_digits=30, decimal_places=2)
+
+
+class CommissionWorklistSummarySerializer(serializers.Serializer):
+    unreported = CommissionPayableSummarySerializer()
+    reported = CommissionPayableSummarySerializer()
+    incidents = serializers.IntegerField(min_value=0)
 
 
 ACTION_REQUESTS = {

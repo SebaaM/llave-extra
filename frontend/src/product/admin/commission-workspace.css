@@ -1,0 +1,117 @@
+.commission-center { min-width: 0; }
+.commission-local-nav { display: flex; flex-wrap: wrap; gap: .4rem; }
+.commission-local-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 44px;
+  padding: .4rem .75rem;
+  border: 1px solid var(--commission-line);
+  border-radius: .55rem;
+  background: var(--commission-paper);
+  color: inherit;
+  font-size: .875rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.commission-local-nav a:hover { background: var(--commission-tint); }
+.commission-local-nav a[aria-current="page"] {
+  background: var(--admin-surface-wash, #fae9d6);
+  border-color: var(--admin-surface-accent, #8e3b16);
+  color: var(--admin-surface-accent, #8e3b16);
+}
+.commission-local-nav :focus-visible,
+.commission-inbox :focus-visible,
+.commission-record :focus-visible { outline: 2px solid var(--admin-surface-accent, #8e3b16); outline-offset: 3px; }
+.commission-center-nav { padding-block-end: .8rem; border-bottom: 1px solid var(--commission-line); }
+.commission-local-nav small { color: inherit; font: inherit; font-weight: 500; }
+.commission-review-nav { margin-top: -.55rem; }
+.commission-review-nav a { border-color: transparent; background: transparent; }
+
+.commission-balance { display: grid; gap: .5rem; padding: 1rem; }
+.commission-balance h2, .commission-results h2 { font-size: 1.125rem; }
+.commission-balance-chart {
+  display: grid;
+  gap: .6rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.commission-balance-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .3rem .85rem;
+  min-height: 44px;
+  padding: .25rem 0;
+  color: inherit;
+  font-size: .875rem;
+  text-decoration: none;
+}
+.commission-balance-link:hover > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
+.commission-balance-link strong, .commission-inbox-status strong { font-variant-numeric: tabular-nums; }
+.commission-balance-link small { color: var(--commission-muted); font: inherit; font-weight: 500; }
+.commission-balance-track { grid-column: 1 / -1; height: .45rem; border-radius: .2rem; background: var(--commission-divider); }
+.commission-balance-track span { display: block; height: 100%; border-radius: inherit; background: #27635d; }
+.commission-balance-track span[data-stage="reported"] { background: #a34820; }
+.commission-incident-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  color: #822b21;
+  font-size: .875rem;
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+
+.commission-inbox .commission-inbox-filters { grid-template-columns: minmax(0, 1fr) minmax(0, .75fr) auto; }
+.commission-results { display: grid; gap: .75rem; min-width: 0; }
+.commission-results-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem 1rem; }
+.commission-inbox-list { display: grid; gap: .6rem; padding: 0; margin: 0; list-style: none; }
+.commission-inbox-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(8.5rem, auto);
+  align-items: start;
+  gap: .65rem 1rem;
+  padding: .8rem 1rem;
+}
+.commission-inbox-identity,
+.commission-inbox-status,
+.commission-inbox-actions { display: grid; align-content: start; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
+.commission-inbox-row :is(.commission-inbox-identity, .commission-inbox-status) p { color: var(--commission-muted); font-size: .85rem; }
+.commission-inbox-identity a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.commission-inbox-status .admin-state-label { justify-self: start; }
+.commission-inbox-actions { justify-items: end; text-align: end; }
+.commission-inbox-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--admin-surface-accent, #8e3b16);
+  text-underline-offset: 3px;
+}
+.commission-unread { font-size: .85rem; font-weight: 650; }
+
+.commission-record-head, .commission-record-actions { display: grid; gap: .8rem; }
+.commission-record-head { overflow-wrap: anywhere; }
+.commission-record-status { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.commission-record .commission-back { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 3px; }
+.commission-record-content { min-width: 0; }
+.commission-record-content > .commission-history { border: 0; padding-top: 0; }
+.commission-mismatch { padding: .65rem .8rem; background: #faf0e7; border-radius: .55rem; color: #803d31; }
+.commission-record-content .commission-different-amount :is(dt, dd) { color: #803d31; font-weight: 700; }
+.commission-record-actions:empty { display: none; }
+
+@media (max-width: 760px) {
+  .commission-inbox .commission-inbox-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .commission-inbox .commission-inbox-filters .commission-filter-actions { grid-column: 1 / -1; }
+  .commission-inbox-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .commission-inbox-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: .7rem; }
+}
+
+@media (max-width: 520px) {
+  .commission-balance-link,
+  .commission-inbox .commission-inbox-filters,
+  .commission-inbox-row { grid-template-columns: minmax(0, 1fr); }
+  .commission-inbox-actions { justify-content: flex-start; }
+}

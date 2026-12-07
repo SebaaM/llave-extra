@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { invalidatePrivateState, setAccessToken } from '../api'
 import { RecordActions } from './Actions'
 import { resources } from './data'
+import { RecordDetail } from './RecordDetail'
 import { RecordForm } from './RecordForm'
 import { ResourceList } from './ResourceList'
 import { ReferencePicker } from './ReferencePicker'
@@ -40,6 +41,7 @@ describe('administración de tienda', () => {
     }))
     try {
       render(<ResourceList resource={resources.find(item => item.key === 'products')!} search="?page=3&active=true" />)
+      screen.getByText('Más filtros y orden').closest('details')!.open = true
       expect(screen.getByRole('option', { name: 'Todas las categorías' }).getAttribute('value')).toBe('')
       await screen.findByText('Objeto')
       fireEvent.click(screen.getByRole('button', { name: /Nombre/ }))
@@ -49,6 +51,25 @@ describe('administración de tienda', () => {
       expect(url.searchParams.has('page')).toBe(false)
       expect(url.searchParams.get('active')).toBe('true')
     } finally { window.removeEventListener('llave:navigate', nav) }
+  })
+
+  it('conserva búsqueda y orden al cambiar de vista y vuelve a la fila desde la ficha', async () => {
+    const product = { id: 'p1', name: 'Mapa de prueba', active: true, stock: 0, price_money: '10.00', version: 'v1' }
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/settings/shop/')) return json({ low_stock_threshold: 5 })
+      if (String(input).includes('/products/p1/')) return json(product)
+      if (String(input).includes('/product-categories/')) return json({ count: 0, next: null, previous: null, results: [] })
+      return json({ count: 21, previous: 'previous', next: null, results: [product] })
+    }))
+    const resource = resources.find(item => item.key === 'products')!
+    const search = '?search=mapa&active=true&stock=0&ordering=-stock&page=2'
+    const view = render(<ResourceList resource={resource} search={search} />)
+    expect(screen.getByRole('link', { name: 'Agotados' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Stock bajo' }).getAttribute('href')).toBe('/gestion/productos?search=mapa&active=true&ordering=-stock&availability=low')
+    expect((await screen.findByRole('link', { name: 'Ajustar stock de Mapa de prueba' })).getAttribute('href')).toBe(`/gestion/productos/p1${search}#stock`)
+    view.rerender(<RecordDetail resource={resource} id="p1" search={search} />)
+    expect((await screen.findByRole('link', { name: /Volver al listado/ })).getAttribute('href')).toBe(`/gestion/productos${search}#registro-p1`)
+    expect((await screen.findByRole('link', { name: 'Ver historial de movimientos' })).getAttribute('href')).toBe('/gestion/movimientos-stock?product=p1')
   })
   it('permite quitar una categoría y envía la versión vigente', async () => {
     let sent: unknown = null

@@ -15,6 +15,23 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); if (nativeLocks) Object.defineProperty(navigator, 'locks', nativeLocks); else Reflect.deleteProperty(navigator, 'locks') })
 
 describe('gestión administrativa', () => {
+  it('conserva búsqueda, filtros y página entre el listado y la ficha operativa de un pedido', async () => {
+    const user = { id: 1, email: 'admin@example.test', role: 'ADMIN' as const, email_verified: true }
+    const order = { id: 'o1', customer_email: 'cliente@example.test', state: 'PAID', mode: 'MONEY', total_money: '123.00' }
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).includes('/orders/o1/') ? json(order) : json({ count: 21, next: null, previous: 'previous', results: [order] })))
+    const search = '?search=cliente&state=PAID&mode=MONEY&page=2'
+    const view = render(<AdminWorkspace user={user} path="/gestion/pedidos" search={search} />)
+    const action = await screen.findByRole('link', { name: 'Preparar pedido · pedido o1' })
+    expect(action.getAttribute('href')).toBe(`/gestion/pedidos/o1${search}#acciones`)
+    expect(screen.getByRole('link', { name: 'Por entregar' }).getAttribute('href')).toBe('/gestion/pedidos?search=cliente&state=READY&mode=MONEY')
+    view.rerender(<AdminWorkspace user={user} path="/gestion/pedidos/o1" search={search} />)
+    expect((await screen.findByRole('link', { name: /Volver al listado/ })).getAttribute('href')).toBe(`/gestion/pedidos${search}#registro-o1`)
+    expect(await screen.findByRole('button', { name: 'Marcar preparado' })).toBeTruthy()
+    const refund = screen.getByText('Reintegro del pedido').closest('details')!
+    expect(refund.open).toBe(false)
+    expect(within(refund).getByText('Solicitar reintegro', { selector: 'h3' })).toBeTruthy()
+  })
+
   it('mantiene la analítica financiera separada de las visitas y la auditoría', async () => {
     const user = { id: 1, email: 'admin@example.test', role: 'ADMIN' as const, email_verified: true }
     const requests: string[] = []
@@ -36,6 +53,30 @@ describe('gestión administrativa', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Actividad' })).toBeDefined()
     expect(nav.getByRole('link', { name: 'Actividad' }).getAttribute('aria-current')).toBe('page')
     await waitFor(() => expect(requests.some(url => url.includes('/admin/activity/'))).toBe(true))
+  })
+
+  it('aplica los filtros de auditoría juntos y consulta el detalle dentro del listado', async () => {
+    const user = { id: 1, email: 'admin@example.test', role: 'ADMIN' as const, email_verified: true }
+    const search = '?search=Ana&resource=orders&page=2'
+    const row = { id: 'audit-1', source: 'admin', action: 'orders.prepare', resource: 'orders', object_id: 'order-1', changed_fields: ['state'], reason: 'Preparado para retiro', actor_email: 'ana@example.test', created_at: '2026-11-30T13:00:00Z' }
+    vi.stubGlobal('fetch', vi.fn(async () => json({ count: 21, previous: '?page=1', next: null, results: [row] })))
+    const navigation = vi.fn()
+    window.addEventListener('llave:navigate', navigation)
+    try {
+      render(<AdminWorkspace user={user} path="/gestion/actividad" search={search} />)
+      const summary = await screen.findByLabelText('Ver detalle de Pedido preparado')
+      const disclosure = summary.closest('details')!
+      expect(disclosure.open).toBe(false)
+      expect(within(disclosure).getByText('Preparado para retiro')).toBeTruthy()
+      expect(within(disclosure).getByText('order-1')).toBeTruthy()
+      expect(screen.getByRole('searchbox', { name: 'Buscar en actividad' })).toHaveProperty('value', 'Ana')
+      fireEvent.change(screen.getByRole('combobox', { name: 'Acción' }), { target: { value: 'orders.prepare' } })
+      expect(navigation).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Buscar' }))
+      expect((navigation.mock.calls[0][0] as CustomEvent<string>).detail).toBe('/gestion/actividad?search=Ana&resource=orders&action=orders.prepare')
+    } finally {
+      window.removeEventListener('llave:navigate', navigation)
+    }
   })
 
   it('actualiza el destacado mediante el PATCH de ficha y su versión vigente', async () => {
@@ -135,7 +176,7 @@ describe('gestión administrativa', () => {
     }))
     const { default: ProductApp } = await import('../ProductApp')
     render(<ProductApp />)
-    await screen.findByRole('heading', { name: 'Lo que necesita tu atención.' })
+    await screen.findByRole('heading', { name: 'Pendiente ahora' })
     expect(window.location.pathname).toBe('/gestion')
     expect(calls.some(url => url.includes('/me/folders/') || url.includes('/me/wallet/') || url.includes('/me/progress/'))).toBe(false)
   })

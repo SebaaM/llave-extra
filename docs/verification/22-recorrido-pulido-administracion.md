@@ -1,0 +1,33 @@
+# Qué mirar y probar en Administración
+
+Abrí [Inicio de gestión](http://localhost:8080/gestion) con la cuenta Administrador del entorno local. Para una revisión rápida, elegí un recorrido de cada bloque y repetí el primero con un ancho de 390 px y usando `Tab`, `Enter` y `Escape`.
+
+| Bloque | Recorrido | Resultado esperado |
+| --- | --- | --- |
+| [Inicio](http://localhost:8080/gestion) | Abrí un pendiente y alterná visitas entre 7 y 30 días. | La bandeja lleva a su listado. El gráfico conserva los días cuando el período tiene cero visitas. |
+| [Pedidos](http://localhost:8080/gestion/pedidos), [Productos](http://localhost:8080/gestion/productos) y [Usuarios](http://localhost:8080/gestion/usuarios) | Buscá un registro, aplicá un filtro, abrí la ficha y volvé. | Se conservan búsqueda, filtros, página y foco. Si el registro salió del filtro tras una acción, el foco vuelve al encabezado. |
+| [Beneficios](http://localhost:8080/gestion/beneficios), [Destacados](http://localhost:8080/gestion/beneficios-destacados) y [Propuestas](http://localhost:8080/gestion/propuestas-inicio) | Compará estado de publicación, vigencia y selección en portada. | Se entiende qué decisión corresponde en cada vista. Destacados guarda al marcar y Propuestas muestra un guardado explícito. |
+| [Consumos](http://localhost:8080/gestion/consumos), [Billeteras](http://localhost:8080/gestion/billeteras), [Ajustes](http://localhost:8080/gestion/ajustes) y [Reglas de créditos](http://localhost:8080/gestion/reglas-creditos) | Buscá por Cliente, abrí un consumo y consultá la billetera o el ajuste de origen. Abrí una regla por prestador. | Se ven procedencia, saldo o faltante y el acceso a la acción habitual. Anular un consumo y eliminar una regla quedan aparte. |
+| [Comisiones](http://localhost:8080/gestion/comisiones) y [Reglas de comisión](http://localhost:8080/gestion/reglas-comisiones) | Filtrá por estado y Prestador, abrí una fila y volvé a plegarla. | La fila muestra el siguiente paso. La ficha separa las decisiones de la consulta y conserva la bandeja. |
+| [Analítica de visitas](http://localhost:8080/gestion/analitica/visitas) y [Actividad financiera](http://localhost:8080/gestion/analitica/actividad) | Elegí 7 o 30 días y usá el enlace entre informes. | Se conservan las fechas. Un cero verificable se distingue de un indicador sin procedencia confirmada. Créditos y ARS se leen por separado. |
+| [Actividad](http://localhost:8080/gestion/actividad), [Configuración](http://localhost:8080/gestion/configuracion) y [Mi cuenta](http://localhost:8080/gestion/cuenta) | Filtrá auditoría y desplegá una fila. En Catálogo, abrí la ayuda con teclado o toque y modificá la vista previa. | El detalle queda en el listado. `Escape` cierra la ayuda. La vista previa refleja los cambios y el estado de guardado queda visible. El acceso de Django aparece separado de la sesión. |
+
+En la base local, podés consultar los recorridos que tengan registros. Probá confirmaciones, anulaciones, ajustes o cambios de reglas con registros de prueba preparados para ese fin.
+
+## Verificación
+
+- A 1280 px y con teclado, resolví un ajuste y confirmé la recepción de una comisión con datos sintéticos. Los registros salieron del filtro correspondiente. La bandeja conservó los parámetros de búsqueda y el foco volvió al encabezado o al total de resultados. La confirmación nativa del ajuste se simuló en el entorno de prueba.
+- A 390 px, guardé una regla y volví con la búsqueda y el foco en el mismo registro. Abrí y cerré la ayuda de Configuración, verifiqué su vista previa y guardado y consulté un resultado de auditoría dentro de la lista. Comprobé que los totales de visitas aparecen arriba de los filtros, que las fechas se trasladan al abrir Actividad financiera y que ambas vistas caben en el ancho sin desplazamiento horizontal.
+- `pnpm exec vitest run --configLoader runner --pool=vmThreads --maxWorkers 4` aprobó **529 pruebas**. `pnpm run lint`, `pnpm run build --configLoader runner` y `git diff --check` finalizaron correctamente. En Docker aprobaron las pruebas de proxy y política de auditoría. El detector de Impeccable no informó hallazgos en las vistas pulidas. Vite mostró el aviso de tamaño del paquete principal.
+- En PostgreSQL, `pytest -q administration/tests analytics/tests/test_admin_visits.py` aprobó **102 pruebas** con `DJANGO_SETTINGS_MODULE=config.settings.test`, la configuración de CI. La primera corrida con la configuración de ejecución local falló en dos casos que requieren el perfil de pruebas, uno de consumo referido histórico y otro de pagos simulados. La repetición exitosa usó ese perfil solo para el proceso de pytest.
+- El entorno Docker responde en el puerto 8080. Las consultas autenticadas de las 11 rutas administrativas comprobadas devolvieron HTTP 200. La base local tiene consumos, billeteras, ajustes, comisiones y auditoría de demostración. El listado de reglas de créditos está vacío.
+
+El patrón para futuras secciones es mostrar identidad, estado y acción en la lista, guardar filtros y página en la URL, y recuperar el foco al volver. En la ficha, resumí los datos que justifican la acción y dejá las decisiones sensibles en su propio bloque.
+
+## Centro de Comisiones
+
+- A 1280 px abrí la bandeja desde una barra del gráfico, busqué por comercio, entré a Historial con teclado y volví con la búsqueda y el foco en la ficha de origen. También confirmé una recepción simulada desde la acción de la fila.
+- A 390 px abrí una conversación, envié un mensaje, guardé una nota privada y desactivé los avisos globales en una copia con datos sintéticos. La bandeja entró en el ancho sin desplazamiento horizontal.
+- Sobre PostgreSQL aprobaron 46 pruebas de Comisiones y gestión administrativa. Incluyen permisos y exclusividad de notas, paginación y sumas, colisión entre mensaje y acción financiera, cancelación antes del envío y resultado de SMTP cuando la preferencia cambia durante el intento. `makemigrations --check --dry-run` y `spectacular --validate --fail-on-warn` finalizaron correctamente.
+- La comprobación con SMTP y Mailpit en una base de pruebas aislada entregó el aviso al Colaborador, respetó la preferencia desactivada del Prestador y comprobó el enlace y la privacidad del contenido del mensaje. Docker aplicó `0004_communications` y dejó el proceso de avisos en ejecución.
+- `pnpm exec vitest run --configLoader runner --pool=vmThreads --maxWorkers 1 --testTimeout 12000` aprobó 537 pruebas. La corrida en serie evitó la competencia de recursos con Docker. En las pruebas de foco y respuestas diferidas, se esperó a que el efecto o la consulta estuvieran listos antes de comprobarlos. `pnpm run lint` y `pnpm run build --configLoader runner` finalizaron correctamente.

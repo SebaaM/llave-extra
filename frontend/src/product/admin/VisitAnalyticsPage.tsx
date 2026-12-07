@@ -1,29 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError } from '../api'
 import { messageOf } from '../shared'
-import { collection, detail, adminApi } from './api'
+import { financeReportPath, RecentReportPeriods, ReportPeriodSummary } from './AnalyticsPeriod'
+import { collection, detail } from './api'
 import { useAdminLoad } from './hooks'
 import type { Page, Row } from './types'
 import { LoadState } from './UI'
-
-type VisitReport = {
-  period: { from: string; to: string; timezone: string }
-  linked_clients: { status: 'available' | 'unavailable'; value: number | null }
-  valid_attributed_visits: number
-  businesses: {
-    count: number
-    page: number
-    page_size: number
-    results: { provider_id: string; provider_name: string; visits: number }[]
-  }
-}
+import { loadVisitReport, visitReportPath as reportPath } from './visit-report'
+import type { VisitReport } from './visit-report'
 
 type Collaborator = Row & { user_email?: string }
 type CollaboratorLookup = { search: string; page: number }
 type DraftFilters = { from: string; to: string; collaboratorId: string; datesEdited: boolean }
 type LoadedVisitReport = { requestKey: string; report?: VisitReport; error?: string }
 
-const reportPath = '/gestion/analitica/visitas'
 const pageSize = 100
 
 function positivePage(value: string | null) {
@@ -41,6 +31,18 @@ function dispatchNavigation(params: URLSearchParams) {
 }
 
 export function VisitAnalyticsPage({ search }: { search: string }) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const query = new URLSearchParams(search)
+  const filtersKey = JSON.stringify([query.get('from') ?? '', query.get('to') ?? '', query.get('collaborator_id') ?? ''])
+
+  return <section className="admin-panel admin-report admin-visit-analytics" aria-labelledby="visit-analytics-heading">
+    <h2 id="visit-analytics-heading" ref={heading} tabIndex={-1}>Visitas atribuidas</h2>
+    <p>Consultá cuántas visitas se atribuyeron a Colaboradores y en qué comercios se registraron.</p>
+    <VisitAnalyticsReport key={filtersKey} search={search} focusHeading={() => heading.current?.focus()} />
+  </section>
+}
+
+function VisitAnalyticsReport({ search, focusHeading }: { search: string; focusHeading: () => void }) {
   const query = new URLSearchParams(search)
   const appliedFrom = query.get('from') ?? ''
   const appliedTo = query.get('to') ?? ''
@@ -71,17 +73,17 @@ export function VisitAnalyticsPage({ search }: { search: string }) {
 
   const loadReport = useCallback(async (signal: AbortSignal): Promise<LoadedVisitReport> => {
     try {
-      const report = await adminApi<VisitReport>(`analytics/visits/?${reportRequestKey}`, { signal })
+      const report = await loadVisitReport(reportRequestKey, signal)
       return { requestKey: reportRequestKey, report }
     } catch (error) {
       return { requestKey: reportRequestKey, error: messageOf(error) }
     }
   }, [reportRequestKey])
   const { data: loadedReport, loading: loadReportLoading, reload: reloadReport, setState: setReportState } = useAdminLoad(loadReport)
-  const currentReport = loadedReport?.requestKey === reportRequestKey ? loadedReport : null
+  const currentReport = !reportRevoked && loadedReport?.requestKey === reportRequestKey ? loadedReport : null
   const reportData = currentReport?.report ?? null
   const reportError = reportRevoked ? 'La sesión administrativa ya no está disponible.' : currentReport?.error ?? ''
-  const reportLoading = loadReportLoading || (!currentReport && !reportRevoked)
+  const reportLoading = !reportRevoked && (loadReportLoading || !currentReport)
 
   const loadCollaborators = useCallback(async (signal: AbortSignal): Promise<Page<Collaborator>> => {
     const params = new URLSearchParams({ page: String(collaboratorLookup.page), page_size: String(pageSize) })
@@ -100,13 +102,13 @@ export function VisitAnalyticsPage({ search }: { search: string }) {
   }, [appliedCollaboratorId, collaboratorLookup.page, collaboratorLookup.search])
   const collaborators = useAdminLoad(loadCollaborators)
 
-  useEffect(() => {
-    if (!collaboratorFocusPending.current || collaborators.loading) return
+  useLayoutEffect(() => {
+    if (!collaboratorFocusPending.current || collaborators.loading || !collaborators.data) return
     collaboratorFocusPending.current = false
     collaboratorSelectRef.current?.focus()
-  }, [collaborators.loading])
+  }, [collaborators.data, collaborators.loading])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (paginationFocusRequest.current !== reportRequestKey || !reportData || reportLoading) return
     paginationFocusRequest.current = null
     paginationRef.current?.focus()
@@ -124,6 +126,17 @@ export function VisitAnalyticsPage({ search }: { search: string }) {
   const fromValue = draft.datesEdited ? draft.from : reportData?.period.from ?? ''
   const toValue = draft.datesEdited ? draft.to : reportData?.period.to ?? ''
 
+  const showPeriod = (from: string, to: string) => {
+    const params = new URLSearchParams({ page: '1' })
+    if (from && to) {
+      params.set('from', from)
+      params.set('to', to)
+    }
+    if (draft.collaboratorId) params.set('collaborator_id', draft.collaboratorId)
+    focusHeading()
+    dispatchNavigation(params)
+  }
+
   const applyFilters = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (Boolean(fromValue) !== Boolean(toValue)) {
@@ -131,18 +144,12 @@ export function VisitAnalyticsPage({ search }: { search: string }) {
       return
     }
     setFilterError('')
-    const params = new URLSearchParams()
-    if (fromValue && toValue) {
-      params.set('from', fromValue)
-      params.set('to', toValue)
-    }
-    if (draft.collaboratorId) params.set('collaborator_id', draft.collaboratorId)
-    params.set('page', '1')
-    dispatchNavigation(params)
+    showPeriod(fromValue, toValue)
   }
 
   const searchCollaborators = () => {
     const next = { search: collaboratorSearchInput.trim(), page: 1 }
+    collaboratorFocusPending.current = true
     collaborators.setState({ data: null, loading: true, error: '' })
     setCollaboratorLookup(next)
     if (next.search === collaboratorLookup.search && collaboratorLookup.page === 1) collaborators.reload()
@@ -164,6 +171,7 @@ export function VisitAnalyticsPage({ search }: { search: string }) {
     const lookupChanged = collaboratorLookup.search !== resetLookup.search || collaboratorLookup.page !== resetLookup.page
     setCollaboratorLookup(resetLookup)
     if (!lookupChanged) collaborators.reload()
+    focusHeading()
     dispatchNavigation(new URLSearchParams('page=1'))
   }
 
@@ -190,11 +198,22 @@ export function VisitAnalyticsPage({ search }: { search: string }) {
     ? [selectedDraftRow, ...collaboratorRows]
     : collaboratorRows
 
-  return <section className="admin-panel admin-visit-analytics" aria-labelledby="visit-analytics-heading">
-    <h2 id="visit-analytics-heading">Visitas atribuidas</h2>
-    <p>Consulta visitas válidas atribuidas a Colaboradores y Clientes vinculados dentro del período elegido.</p>
+  if (reportRevoked) return <p className="admin-field-error" role="alert">{reportError}</p>
 
+  return <>
+    {reportData && <>
+      <dl className="admin-details admin-visit-totals">
+        <div><dt>Visitas atribuidas válidas</dt><dd>{numberLabel(reportData.valid_attributed_visits)}</dd></div>
+        <div><dt>Clientes vinculados</dt><dd data-unavailable={linkedClients?.status !== 'available'}>{linkedClientsValue}</dd></div>
+      </dl>
+      <ReportPeriodSummary period={reportData.period} destination={financeReportPath} linkLabel="Ver actividad financiera de estas fechas" />
+    </>}
     <form className="admin-filters admin-visit-filters" aria-label="Filtros de visitas" onSubmit={applyFilters}>
+      <RecentReportPeriods applied={reportData?.period} onSelect={({ from, to }) => {
+        setDraft(current => ({ ...current, from, to, datesEdited: true }))
+        setFilterError('')
+        showPeriod(from, to)
+      }} />
       <label htmlFor="visit-from">Desde<input id="visit-from" type="date" value={fromValue} required={Boolean(fromValue || toValue)} onChange={event => { setFilterError(''); setDraft(current => ({ ...current, from: event.target.value, to: toValue, datesEdited: true })) }} /></label>
       <label htmlFor="visit-to">Hasta<input id="visit-to" type="date" value={toValue} required={Boolean(fromValue || toValue)} onChange={event => { setFilterError(''); setDraft(current => ({ ...current, from: fromValue, to: event.target.value, datesEdited: true })) }} /></label>
       <div className="admin-visit-collaborator-filter">
@@ -230,21 +249,24 @@ export function VisitAnalyticsPage({ search }: { search: string }) {
 
     <LoadState loading={reportLoading} error={reportError} retry={reloadReport} />
     {reportData && <>
-      <p className="admin-visit-period">Período: {reportData.period.from} al {reportData.period.to} ({reportData.period.timezone})</p>
-      <dl className="admin-details admin-visit-totals">
-        <div><dt>Clientes vinculados</dt><dd>{linkedClientsValue}</dd></div>
-        <div><dt>Visitas atribuidas válidas</dt><dd>{numberLabel(reportData.valid_attributed_visits)}</dd></div>
-      </dl>
       <p className="admin-visit-metric-definitions">Clientes vinculados cuenta personas distintas vinculadas mediante QR durante el período. Visitas atribuidas válidas cuenta visitas actualmente válidas atribuidas dentro del período. Son conteos independientes y no representan una tasa de conversión.</p>
       <section className="admin-visit-businesses" aria-labelledby="visit-businesses-heading">
-        <div className="admin-visit-business-heading"><h3 id="visit-businesses-heading">Comercios con visitas</h3><p>{numberLabel(reportData.businesses.count)} comercios en total</p></div>
-        {reportData.businesses.count === 0 ? <p className="admin-visit-empty">No hay visitas atribuidas en este período.</p> : <>
-          <div className="admin-table-scroll admin-visit-table-scroll" tabIndex={0} aria-label="Tabla de comercios por visitas atribuidas">
-            <table className="admin-table" aria-labelledby="visit-businesses-heading">
+        <div className="admin-visit-business-heading">
+          <h3 id="visit-businesses-heading">Comercios con visitas</h3>
+          <p>{numberLabel(reportData.businesses.count)} {reportData.businesses.count === 1 ? 'comercio' : 'comercios'}</p>
+        </div>
+        {reportData.businesses.count === 0 ? <p className="admin-report-empty">No hay visitas atribuidas en este período.</p> : <>
+          <p className="admin-report-note" id="visit-businesses-scale">Las barras muestran la proporción de visitas de cada comercio sobre el total consultado.</p>
+          <div className="admin-report-table">
+            <table aria-labelledby="visit-businesses-heading" aria-describedby="visit-businesses-scale">
               <thead><tr><th scope="col">Comercio</th><th scope="col">Visitas válidas</th></tr></thead>
               <tbody>{reportData.businesses.results.map(row => <tr key={row.provider_id}>
-                <td data-label="Comercio">{row.provider_name}</td>
-                <td data-label="Visitas válidas">{numberLabel(row.visits)}</td>
+                <th scope="row"><span>{row.provider_name}</span>
+                  <span aria-hidden="true" className="admin-report-meter">
+                    <span style={{ inlineSize: `${100 * row.visits / Math.max(1, reportData.valid_attributed_visits)}%` }} />
+                  </span>
+                </th>
+                <td>{numberLabel(row.visits)}</td>
               </tr>)}</tbody>
             </table>
           </div>
@@ -256,5 +278,5 @@ export function VisitAnalyticsPage({ search }: { search: string }) {
         </>}
       </section>
     </>}
-  </section>
+  </>
 }

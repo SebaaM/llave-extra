@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -11,7 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from analytics.finance import finance_report
-from analytics.periods import parse_collaborator_id, parse_page, parse_period
+from analytics.periods import ANALYTICS_TIMEZONE, parse_collaborator_id, parse_page, parse_period
 from analytics.referrals import attributed_visit_report
 
 from .permissions import IsProgramAdmin
@@ -43,6 +45,12 @@ class BusinessesSerializer(serializers.Serializer):
     results = BusinessVisitSerializer(many=True)
 
 
+class DailyVisitSerializer(serializers.Serializer):
+    date = serializers.DateField()
+    visits = serializers.IntegerField()
+    partial = serializers.BooleanField()
+
+
 class VisitReportSerializer(serializers.Serializer):
     period = inline_serializer(
         name="AdminAnalyticsPeriod",
@@ -55,6 +63,7 @@ class VisitReportSerializer(serializers.Serializer):
     linked_clients = LinkedClientsSerializer()
     valid_attributed_visits = serializers.IntegerField()
     businesses = BusinessesSerializer()
+    series = DailyVisitSerializer(many=True, required=False)
 
 
 class AttributedVisitsView(APIView):
@@ -70,21 +79,30 @@ class AttributedVisitsView(APIView):
                              description="Limita los vínculos y visitas a un colaborador."),
             OpenApiParameter("page", {"type": "integer", "minimum": 1}, OpenApiParameter.QUERY,
                              description="Página de 25 prestadores; predeterminado 1."),
+            OpenApiParameter("include_series", OpenApiTypes.BOOL, OpenApiParameter.QUERY,
+                             description="Incluye visitas por día civil de Ushuaia; predeterminado false."),
         ],
         responses={200: VisitReportSerializer},
     )
     def get(self, request):
         try:
-            period = parse_period(request.query_params)
+            today = datetime.now(ANALYTICS_TIMEZONE).date()
+            period = parse_period(request.query_params, today=today)
             collaborator_id = parse_collaborator_id(request.query_params)
             page = parse_page(request.query_params)
+            series_values = request.query_params.getlist("include_series")
+            if series_values and series_values not in (["true"], ["false"]):
+                raise ValueError("El parámetro include_series acepta true o false una sola vez.")
             data = attributed_visit_report(
                 period, collaborator_id=collaborator_id, page=page,
+                include_series=series_values == ["true"], today=today,
             )
         except ValueError as exc:
             raise ValidationError({"detail": str(exc)}) from exc
 
         return Response(data)
+
+
 @extend_schema_field(
     {"type": "string", "enum": ["available", "unavailable"]},
     component_name="AdminFinanceMetricAvailability",

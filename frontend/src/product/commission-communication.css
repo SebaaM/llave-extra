@@ -1,0 +1,43 @@
+.commission-communication {
+  max-width: 55rem;
+  min-width: 0;
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid var(--admin-surface-line, #d5d1c6);
+  border-radius: 14px;
+  background: var(--admin-surface-paper, #fffdf8);
+}
+
+.commission-communication + .commission-communication,
+.workspace .commission-communication { margin-block: 14px 20px; }
+.commission-communication :is(h2,h3,p) { margin: 0; }
+.commission-communication-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 12px; }
+.commission-communication-heading p { margin-top: 4px; color: var(--admin-surface-muted, #5b594f); font-size: .875rem; }
+.commission-communication .button { min-height: 44px; }
+.commission-communication h3 { margin-block-start: 22px; }
+.commission-communication :focus-visible { outline: 2px solid var(--admin-surface-accent, #ae4308); outline-offset: 3px; }
+.commission-thread { list-style: none; padding: 0; margin: 14px 0; max-width: 72ch; }
+.commission-thread li { padding: 12px 0; border-block-end: 1px solid var(--admin-surface-divider, #e8e2d6); }
+.commission-entry-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; font-size: .8125rem; overflow-wrap: anywhere; }
+.commission-entry-meta :is(time, span) { color: var(--admin-surface-muted, #5b594f); }
+.commission-thread p { margin-top: 6px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.commission-communication p.commission-communication-empty { margin: 14px 0; color: var(--admin-surface-muted, #5b594f); }
+.commission-communication-form { display: grid; gap: 10px; margin-top: 16px; max-width: 72ch; }
+.commission-communication-form :is(textarea, input[type=date]) {
+  width: 100%; min-width: 0; min-height: 44px; padding: 9px 11px; border: 1px solid #aba69a;
+  border-radius: 8px; background: #fff; color: inherit; font: inherit;
+}
+.commission-communication-form input[type=date] { max-width: 14rem; }
+.commission-communication-form textarea { resize: vertical; }
+.commission-communication-form .admin-field-label { width: fit-content; min-width: min(18rem, 100%); }
+.commission-notification-switch { min-height: 44px; display: flex; align-items: center; gap: 10px; font-weight: 650; }
+.commission-notification-switch input { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; accent-color: #123e36; }
+.commission-communication :is(.commission-muted, .commission-feedback) { margin-block: 10px; }
+.commission-participant-messages { margin: 0 0 12px; }
+.commission-message-link { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; font-weight: 650; text-underline-offset: 3px; }
+.commission-unread { background: #fae8d8; color: #713108; border-radius: 6px; font-size: .75rem; padding: 3px 7px; }
+
+@media (max-width: 560px) {
+  .commission-communication-form .button { width: 100%; }
+  .commission-communication .commission-pagination { gap: 5px; justify-content: space-between; }
+  .commission-communication .commission-pagination .button { padding-inline: 8px; }
+}

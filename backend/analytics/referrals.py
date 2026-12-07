@@ -1,15 +1,30 @@
+from datetime import datetime, timedelta
 from math import ceil
 
 from django.db.models import Count
+from django.db.models.functions import TruncDate
 
 from credits.models import Consumption
 from referrals.models import FolderAccess
 
-from .periods import BUSINESSES_PAGE_SIZE
+from .periods import ANALYTICS_TIMEZONE, BUSINESSES_PAGE_SIZE
 from .provenance import exclude_activity_demo_tourists, linked_client_metrics
 
 
-def attributed_visit_report(period, *, collaborator_id=None, page=1):
+def daily_visits(visits, period, *, today):
+    counts = {
+        row["date"]: row["visits"]
+        for row in visits.annotate(date=TruncDate("created_at", tzinfo=ANALYTICS_TIMEZONE))
+        .values("date").annotate(visits=Count("pk")).order_by("date")
+    }
+    return [
+        {"date": day.isoformat(), "visits": counts.get(day, 0), "partial": day == today}
+        for day in (period.start + timedelta(days=offset)
+                    for offset in range((period.end - period.start).days + 1))
+    ]
+
+
+def attributed_visit_report(period, *, collaborator_id=None, page=1, include_series=False, today=None):
     if page < 1:
         raise ValueError("El parámetro page debe ser un entero positivo.")
 
@@ -29,7 +44,8 @@ def attributed_visit_report(period, *, collaborator_id=None, page=1):
     linked_clients = linked_client_metrics(accesses)
 
     visits = exclude_activity_demo_tourists(visits)
-    valid_attributed_visits = visits.count()
+    series = daily_visits(visits, period, today=today or datetime.now(ANALYTICS_TIMEZONE).date()) if include_series else None
+    valid_attributed_visits = visits.count() if series is None else sum(row["visits"] for row in series)
     business_rows = visits.values("provider_id", "provider__name").annotate(
         visits=Count("pk"),
     ).order_by("-visits", "provider__name", "provider_id")
@@ -48,7 +64,7 @@ def attributed_visit_report(period, *, collaborator_id=None, page=1):
         for row in business_rows[offset:offset + BUSINESSES_PAGE_SIZE]
     ]
 
-    return {
+    report = {
         "period": period.as_dict(),
         "linked_clients": linked_clients,
         "valid_attributed_visits": valid_attributed_visits,
@@ -59,3 +75,6 @@ def attributed_visit_report(period, *, collaborator_id=None, page=1):
             "results": results,
         },
     }
+    if series is not None:
+        report["series"] = series
+    return report

@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const levels = ['info', 'low', 'moderate', 'high', 'critical']
+const actionableLevels = new Set(['moderate', 'high', 'critical'])
 const advisoryUrl = 'https://github.com/advisories/GHSA-fc5q-39xc-vjpf'
 const expiresAt = Date.parse('2026-11-25T00:00:00Z')
 const toolingRoots = new Set(['vite', 'vitest', '@vitejs/plugin-react', '@tailwindcss/vite', 'typescript-eslint'])
@@ -54,12 +55,14 @@ export function evaluateAudit(report, auditExit, now = new Date()) {
   }
   for (const level of levels) {
     const count = report.metadata.vulnerabilities[level]
-    if (!Number.isSafeInteger(count) || count < 0
-      || count !== advisories.filter(advisory => advisory.severity === level).length) {
+    const details = advisories.filter(advisory => advisory.severity === level).length
+    // pnpm keeps counts below --audit-level moderate but omits their advisory details.
+    const filteredBelowThreshold = !actionableLevels.has(level) && details === 0
+    if (!Number.isSafeInteger(count) || count < 0 || (count !== details && !filteredBelowThreshold)) {
       throw new Error('Audit vulnerability counts are missing or inconsistent.')
     }
   }
-  const actionable = advisories.filter(advisory => levels.indexOf(advisory.severity) >= levels.indexOf('moderate'))
+  const actionable = advisories.filter(advisory => actionableLevels.has(advisory.severity))
   // Some pnpm JSON versions report exit 1 even for below-threshold advisories.
   if ((actionable.length > 0 && auditExit !== 1) || (advisories.length === 0 && auditExit !== 0)) {
     throw new Error('Audit status disagrees with the report; refusing a suppressed or failed audit.')

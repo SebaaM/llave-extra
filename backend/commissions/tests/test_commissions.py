@@ -1,15 +1,18 @@
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from queue import Queue
 from time import monotonic, sleep
 
 import pytest
 from django.db import DatabaseError, connection, connections, transaction
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.bank import replace_bank_details
 from accounts.models import User
-from commissions.models import Commission, CommissionCommand, CommissionEvent
+from analytics.periods import ANALYTICS_TIMEZONE
+from commissions.models import Commission, CommissionCommand, CommissionEvent, CommissionFollowUp
 from commissions.services import record_referral
 from credits.models import Consumption
 from credits.services import annul_consumption
@@ -82,6 +85,88 @@ def prepare(network, case, *, base="100.10", rate="5.00"):
     assert command(p, PROVIDER, case, "declare", outcome="CONSUMED", amount=base).status_code == 200
     assert command(a, ADMIN, case, "approve", amount=base, reason="").status_code == 200
     return a, p
+
+
+def test_admin_worklist_splits_payable_totals_and_prioritizes_incidents(network):
+    admin, tourist, profile, provider, owner = network
+    first = referred(network)
+    a, p = prepare(network, first, base="100.00")
+
+    def new_case(label):
+        occupant = User.objects.create_user(f"{label}@example.test")
+        return referred(network, tourist=occupant)
+
+    def approve(case, amount):
+        assert command(p, PROVIDER, case, "declare", outcome="CONSUMED", amount=amount).status_code == 200
+        assert command(a, ADMIN, case, "approve", amount=amount, reason="").status_code == 200
+
+    second = new_case("worklist-second")
+    approve(second, "140.00")
+    reported = new_case("worklist-reported")
+    approve(reported, "200.00")
+    assert command(p, PROVIDER, reported, "report-payment", date="2026-11-20", reference="different",
+                   amount="9.00").status_code == 200
+    needs_approval = new_case("worklist-needs-approval")
+    assert command(p, PROVIDER, needs_approval, "declare", outcome="CONSUMED", amount="500.00").status_code == 200
+    incident = new_case("worklist-incident")
+    approve(incident, "300.00")
+    assert command(a, ADMIN, incident, "open-incident", reason="Verificar antes de seguir").status_code == 200
+    new_case("worklist-awaiting")
+    closed = new_case("worklist-closed")
+    assert command(p, PROVIDER, closed, "declare", outcome="NOT_CONSUMED", amount=None).status_code == 200
+    assert command(a, ADMIN, closed, "complete-no-commission", reason="Revisión completada").status_code == 200
+
+    summary_path = f"{ADMIN}summary/"
+    assert client(tourist).get(summary_path).status_code == 403
+    assert client(owner).get(summary_path).status_code == 403
+    summary = a.get(summary_path, {"provider": provider.pk, "collaborator": profile.pk, "page_size": 1})
+    assert summary.status_code == 200
+    assert "no-store" in summary["Cache-Control"]
+    assert summary.data == {
+        "unreported": {"count": 2, "amount": "12.00"},
+        "reported": {"count": 1, "amount": "10.00"},
+        "incidents": 1,
+    }
+    assert a.get(summary_path, {"provider": uuid.uuid4()}).data == {
+        "unreported": {"count": 0, "amount": "0.00"},
+        "reported": {"count": 0, "amount": "0.00"},
+        "incidents": 0,
+    }
+
+    result = a.get(ADMIN, {"queue": "action"}).data
+    assert [item["id"] for item in result["results"]] == [str(incident.pk), str(reported.pk), str(needs_approval.pk)]
+    first_page = a.get(ADMIN, {"queue": "waiting", "stage": "unreported", "page_size": 1}).data
+    assert first_page["count"] == 2
+    assert first_page["results"][0]["id"] == str(first.pk)
+    second_page = a.get(first_page["next"]).data
+    assert second_page["results"][0]["id"] == str(second.pk)
+    payment_results = a.get(ADMIN, {"queue": "action", "stage": "reported"}).data["results"]
+    assert len(payment_results) == 1 and payment_results[0]["payment"]["amount"] == "9.00"
+    assert a.get(ADMIN, {"state": "COMPLETED", "search": str(closed.pk)}).data["count"] == 1
+    assert a.get(ADMIN, {"search": "BENEFICIO GUARDADO"}).data["count"] == 7
+    assert a.get(ADMIN, {"search": "prestador UNO"}).data["count"] == 7
+    assert a.get(ADMIN, {"queue": "otro"}).status_code == 400
+
+
+def test_admin_follow_up_queue_buckets_by_ushuaia_day_without_exposing_notes(network):
+    admin, _, _, _, owner = network
+    a = client(admin)
+    current = timezone.localdate(timezone=ANALYTICS_TIMEZONE)
+    cases = {}
+    for bucket, interval in (("overdue", -1), ("today", 0), ("upcoming", 1)):
+        visitor = User.objects.create_user(f"{bucket}@example.test")
+        case = referred(network, tourist=visitor)
+        date = current + timedelta(days=interval)
+        CommissionFollowUp.objects.create(commission_id=case.pk, review_on=date)
+        cases[bucket] = (case, date)
+
+    for bucket, (case, date) in cases.items():
+        result = a.get(ADMIN, {"queue": "follow-up", "review": bucket}).data
+        assert result["count"] == 1
+        assert result["results"][0]["id"] == str(case.pk)
+        assert result["results"][0]["review_on"] == date.isoformat()
+    assert "review_on" not in detail(client(owner), PROVIDER, cases["today"][0])
+    assert a.get(ADMIN, {"queue": "follow-up"}).data["count"] == 3
 
 
 def test_end_to_end_with_banked_change_and_replay(network):

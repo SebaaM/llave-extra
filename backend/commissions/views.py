@@ -12,6 +12,7 @@ from administration.permissions import IsProgramAdmin
 from credits.models import Consumption
 from providers.models import Provider, ProviderMembership
 
+from .communication_queries import unread_commission_messages
 from .models import CommissionEvent, CommissionRule
 from .models import CommissionState as State
 from .models import EventKind as Event
@@ -21,8 +22,11 @@ from .serializers import (
     AdminCommissionSerializer,
     BankRevealRequestSerializer,
     BankRevealResponseSerializer,
+    CommissionAdminFilterSerializer,
     CommissionFilterSerializer,
     CommissionSerializer,
+    CommissionSummaryFiltersSerializer,
+    CommissionWorklistSummarySerializer,
     RuleListSerializer,
     RuleRequestSerializer,
     RuleSerializer,
@@ -39,6 +43,7 @@ from .services import (
     update_rule,
     version,
 )
+from .worklist import filter_admin_worklist, filter_parties, worklist_summary
 
 IDEMPOTENCY_KEY = OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)
 
@@ -78,8 +83,10 @@ def _cases(user, *, admin):
         bank_version = CollaboratorBankDetails.objects.filter(
             user_id=OuterRef("collaborator__user_id"),
         ).values("version")
-        cases = cases.select_related("tourist", "annulled_by").annotate(bank_version=Subquery(bank_version))
-    return cases.order_by("-created_at", "-pk")
+        cases = cases.select_related("tourist", "annulled_by").annotate(
+            bank_version=Subquery(bank_version), review_on=F("commission__follow_up__review_on"),
+        )
+    return unread_commission_messages(cases, user).order_by("-created_at", "-pk")
 
 
 def _name(user):
@@ -150,11 +157,13 @@ def _serialize(cases, *, admin):
             "events": _timeline(case, commission, admin=admin), "actions": actions,
             "incident": bool(commission and commission.incident), "current_rate": rate,
             "rate_fixed_at_validation": bool(commission and commission.verified_rate is not None),
+            "unread_count": case.unread_count,
         }
         if admin:
             item.update(
                 tourist_name=_name(case.tourist), bank_configured=case.bank_version is not None,
                 bank_changed=bool(approval and approval.bank_version and approval.bank_version != case.bank_version),
+                review_on=case.review_on,
             )
         yield item
 
@@ -173,18 +182,33 @@ class PrivateView(APIView):
 
 class CommissionListView(PrivateView):
     def get(self, request):
-        filters = CommissionFilterSerializer(data=request.query_params)
+        serializer_class = CommissionAdminFilterSerializer if self.admin else CommissionFilterSerializer
+        filters = serializer_class(data=request.query_params)
         filters.is_valid(raise_exception=True)
         cases = _cases(request.user, admin=self.admin)
-        for name, value in filters.validated_data.items():
-            if name == "provider" and not self.admin:
+        params = filters.validated_data
+        if self.admin:
+            cases = filter_admin_worklist(cases, params)
+        else:
+            if "provider" in params:
                 raise ValidationError({"provider": "El Prestador se determina por la sesión."})
-            cases = cases.filter(**{f"{name}_id" if name != "state" else "commission_state": value})
+            cases = filter_parties(cases, params)
+            if "state" in params:
+                cases = cases.filter(commission_state=params["state"])
         pagination = CommissionPagination()
         page = pagination.paginate_queryset(cases, request, view=self)
         data = _serialize(page, admin=self.admin)
         serializer = AdminCommissionSerializer if self.admin else CommissionSerializer
         return pagination.get_paginated_response(serializer(list(data), many=True).data)
+
+
+class AdminCommissionSummaryView(PrivateView):
+    @extend_schema(parameters=[CommissionSummaryFiltersSerializer], responses=CommissionWorklistSummarySerializer)
+    def get(self, request):
+        filters = CommissionSummaryFiltersSerializer(data=request.query_params)
+        filters.is_valid(raise_exception=True)
+        summary = worklist_summary(filters.validated_data)
+        return Response(CommissionWorklistSummarySerializer(summary).data)
 
 
 class CommissionDetailView(PrivateView):

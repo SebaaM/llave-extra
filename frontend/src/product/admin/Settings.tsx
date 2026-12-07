@@ -6,28 +6,29 @@ import { messageOf } from '../shared'
 import { saveSettings, settings } from './api'
 import { useAdminLoad, useDirtyGuard } from './hooks'
 import type { Field } from './types'
+import { FieldLabel } from './FieldHelp'
 import { LoadState, Status } from './UI'
 import { emptyErrors, fieldErrorProps, formErrors } from './validation'
 import { ErrorSummary, FieldError } from './ValidationErrors'
 
 const general: Field[] = [
-  { name: 'site_name', label: 'Nombre del sitio', required: true }, { name: 'home_title', label: 'Título de portada', required: true },
-  { name: 'home_description', label: 'Descripción de portada', kind: 'textarea', required: true },
-  { name: 'footer_text', label: 'Texto del pie', kind: 'textarea', required: true },
-  { name: 'contact_email', label: 'Email de contacto', kind: 'email' },
-  { name: 'whatsapp_url', label: 'Enlace de WhatsApp', kind: 'url' }, { name: 'instagram_url', label: 'Enlace de Instagram', kind: 'url' },
+  { name: 'site_name', label: 'Nombre del sitio', help: 'Se usa como texto público de presentación. El logo gráfico se gestiona por separado.', required: true }, { name: 'home_title', label: 'Título de portada', help: 'Es el encabezado que las personas ven al abrir el sitio público.', required: true },
+  { name: 'home_description', label: 'Descripción de portada', help: 'Este texto acompaña al título público de la portada.', kind: 'textarea', required: true },
+  { name: 'footer_text', label: 'Texto del pie', help: 'Aparece en el pie del sitio público.', kind: 'textarea', required: true },
+  { name: 'contact_email', label: 'Email de contacto', help: 'Esta dirección se publica como enlace de contacto.', kind: 'email' },
+  { name: 'whatsapp_url', label: 'Enlace de WhatsApp', help: 'Usá la URL que abre el contacto público de WhatsApp.', kind: 'url' }, { name: 'instagram_url', label: 'Enlace de Instagram', help: 'Usá la URL del perfil público de Instagram.', kind: 'url' },
 ]
 const catalog: Field[] = [
-  { name: 'enabled', label: 'Catálogo público habilitado', kind: 'boolean' },
-  { name: 'network_title', label: 'Título de la red' },
-  { name: 'network_layout', label: 'Distribución', kind: 'select', options: [['RADIAL', 'Radial'], ['ORBIT', 'Órbita']] },
-  { name: 'network_theme', label: 'Tema', kind: 'select', options: [['SAND', 'Arena'], ['OCEAN', 'Océano']] },
-  { name: 'network_background', label: 'Fondo', kind: 'select', options: [['HARBOR', 'Puerto'], ['BEAGLE', 'Canal Beagle']] },
-  { name: 'network_page_size', label: 'Prestadores por página (10–15)', kind: 'number' },
-  { name: 'network_interval_seconds', label: 'Intervalo de la red (8–60 segundos)', kind: 'number' },
+  { name: 'enabled', label: 'Catálogo público habilitado', help: 'Al cerrarlo, los beneficios dejan de verse en el catálogo público. Las carpetas con QR y las visitas elegibles siguen funcionando.', kind: 'boolean' },
+  { name: 'network_title', label: 'Título de la red', help: 'Encabeza la red visual de negocios del catálogo.' },
+  { name: 'network_layout', label: 'Distribución', help: 'Cambia la posición de los negocios en la red visual. Podés verla en la vista previa.', kind: 'select', options: [['RADIAL', 'Radial'], ['ORBIT', 'Órbita']] },
+  { name: 'network_theme', label: 'Tema', help: 'Define los colores de la red visual.', kind: 'select', options: [['SAND', 'Arena'], ['OCEAN', 'Océano']] },
+  { name: 'network_background', label: 'Fondo', help: 'Elige la imagen que acompaña al mapa de la red.', kind: 'select', options: [['HARBOR', 'Puerto'], ['BEAGLE', 'Canal Beagle']] },
+  { name: 'network_page_size', label: 'Prestadores por página (10–15)', help: 'Cantidad de negocios visibles a la vez en la red. El listado sigue permitiendo ver todos.', kind: 'number' },
+  { name: 'network_interval_seconds', label: 'Intervalo de la red (8–60 segundos)', help: 'Tiempo entre páginas cuando la red avanza automáticamente.', kind: 'number' },
 ]
-const credits: Field[] = [{ name: 'base_reward', label: 'Créditos por primera visita', kind: 'number' }, { name: 'target_visits', label: 'Meta de visitas', kind: 'number' }]
-const shop: Field[] = [{ name: 'pickup_name', label: 'Punto de retiro' }, { name: 'pickup_address', label: 'Dirección de retiro' }, { name: 'pickup_hours', label: 'Horarios de retiro' }, { name: 'pickup_enabled', label: 'Retiro habilitado', kind: 'boolean' }, { name: 'low_stock_threshold', label: 'Umbral de stock bajo', kind: 'number', required: true }]
+const credits: Field[] = [{ name: 'base_reward', label: 'Créditos por primera visita', help: 'Se aplican a las nuevas visitas elegibles. Las ya registradas conservan su acreditación.', kind: 'number' }, { name: 'target_visits', label: 'Meta de visitas', help: 'Indica cuántas visitas necesita completar el Cliente para alcanzar la meta de Mi viaje.', kind: 'number' }]
+const shop: Field[] = [{ name: 'pickup_name', label: 'Punto de retiro', help: 'Los pedidos nuevos toman los datos guardados. Los anteriores conservan el punto registrado al comprarse.' }, { name: 'pickup_address', label: 'Dirección de retiro', help: 'Ingresá la dirección que verá el Cliente para retirar su pedido.' }, { name: 'pickup_hours', label: 'Horarios de retiro', help: 'Indicá los días y horarios en los que el Cliente puede retirar su pedido.' }, { name: 'pickup_enabled', label: 'Retiro habilitado', help: 'Completá el nombre, la dirección y los horarios antes de habilitar el retiro.', kind: 'boolean' }, { name: 'low_stock_threshold', label: 'Umbral de stock bajo', help: 'Cantidad de unidades a partir de la cual la administración considera bajo el stock.', kind: 'number', required: true }]
 const tabs = [
   { key: 'general', api: 'general', label: 'General', fields: general, note: 'Estos textos y contactos se muestran en el sitio público.' },
   { key: 'catalogo', api: 'catalog', label: 'Catálogo y red', fields: catalog, note: 'El interruptor solo afecta la visibilidad pública. Las carpetas privadas y los consumos elegibles siguen funcionando.' },
@@ -35,6 +36,12 @@ const tabs = [
   { key: 'retiro', api: 'shop', label: 'Tienda y retiro', fields: shop, note: 'Los pedidos nuevos tomarán esta información. Los pedidos previos conservan su punto de retiro.' },
 ] as const
 type Tab = typeof tabs[number]
+const settingsSections: Record<Tab['key'], { title: string; fields: Field[] }[]> = {
+  general: [{ title: 'Portada y pie', fields: general.slice(0, 4) }, { title: 'Contacto público', fields: general.slice(4) }],
+  catalogo: [{ title: 'Visibilidad del catálogo', fields: catalog.slice(0, 1) }, { title: 'Red de negocios', fields: catalog.slice(1) }],
+  creditos: [{ title: 'Acreditación y meta de visitas', fields: credits }],
+  retiro: [{ title: 'Punto y horarios de retiro', fields: shop.slice(0, 4) }, { title: 'Inventario', fields: shop.slice(4) }],
+}
 
 export function Settings({ search }: { search: string }) {
   const chosen = new URLSearchParams(search).get('tab')
@@ -81,18 +88,42 @@ function SettingsForm({ tab, data, onSaved }: { tab: Tab; data: Record<string, u
   const replaceWithCurrent = async () => {
     if (saving) return
     if (dirty && !window.confirm('Se perderán tus cambios. ¿Querés cargar la configuración actual?')) return
-    setSaving(true); setSaveError(''); setErrors(emptyErrors())
+    setSaving(true); setSaved(false); setSaveError(''); setErrors(emptyErrors())
     const session = currentSessionVersion()
     try { const next = await settings<Record<string, unknown>>(tab.api, new AbortController().signal); if (session !== currentSessionVersion()) return; const form = formValues(tab, next); setValues(form); setBaseline(form); setVersion(next.version); onSaved(next) }
     catch (cause) { if (session === currentSessionVersion()) setSaveError(messageOf(cause)) }
     finally { if (session === currentSessionVersion()) setSaving(false) }
   }
-  return <form className="admin-panel admin-form" onSubmit={submit}><div className="admin-form-heading"><div><p className="eyebrow">CONFIGURACIÓN</p><h2>{tab.label}</h2><p>{tab.note}</p></div></div><div className="admin-form-grid">{tab.fields.map(field => <div key={field.name} className={field.kind === 'textarea' ? 'admin-field admin-wide' : 'admin-field'}><label htmlFor={`${prefix}-${field.name}`}>{field.label}</label>{field.kind === 'textarea' ? <textarea {...fieldErrorProps(errors, field.name, prefix)} id={`${prefix}-${field.name}`} disabled={saving} rows={4} value={String(values[field.name] ?? '')} onChange={event => setValues(current => ({ ...current, [field.name]: event.target.value }))} /> : field.kind === 'select' ? <select {...fieldErrorProps(errors, field.name, prefix)} id={`${prefix}-${field.name}`} disabled={saving} value={String(values[field.name] ?? '')} onChange={event => setValues(current => ({ ...current, [field.name]: event.target.value }))}>{field.options?.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select> : field.kind === 'boolean' ? <span className="admin-check"><input {...fieldErrorProps(errors, field.name, prefix)} id={`${prefix}-${field.name}`} disabled={saving} type="checkbox" checked={Boolean(values[field.name])} onChange={event => setValues(current => ({ ...current, [field.name]: event.target.checked }))} />{values[field.name] ? 'Sí' : 'No'}</span> : <input {...fieldErrorProps(errors, field.name, prefix)} id={`${prefix}-${field.name}`} disabled={saving} type={field.kind ?? 'text'} required={field.required} value={String(values[field.name] ?? '')} onChange={event => setValues(current => ({ ...current, [field.name]: field.kind === 'number' ? Number(event.target.value) : event.target.value }))} />}<FieldError errors={errors} name={field.name} prefix={prefix} /></div>)}</div>
+  const renderField = (field: Field) => {
+    const id = `${prefix}-${field.name}`
+    const attrs = { ...fieldErrorProps(errors, field.name, prefix, field.help ? `${id}-help` : undefined), id, disabled: saving }
+    const value = String(values[field.name] ?? '')
+    const setValue = (next: boolean | number | string) => {
+      setSaved(false)
+      setValues(current => ({ ...current, [field.name]: next }))
+    }
+    return <div key={field.name} className={field.kind === 'textarea' ? 'admin-field admin-wide' : 'admin-field'}>
+      <FieldLabel id={id} label={field.label} help={field.help} />
+      {field.kind === 'textarea' ? <textarea {...attrs} rows={3} value={value} onChange={event => setValue(event.target.value)} /> :
+        field.kind === 'select' ? <select {...attrs} value={value} onChange={event => setValue(event.target.value)}>{field.options?.map(([code, label]) => <option value={code} key={code}>{label}</option>)}</select> :
+        field.kind === 'boolean' ? <span className="admin-check"><input {...attrs} type="checkbox" checked={Boolean(values[field.name])} onChange={event => setValue(event.target.checked)} />{values[field.name] ? 'Habilitado' : 'Deshabilitado'}</span> :
+        <input {...attrs} type={field.kind ?? 'text'} required={field.required} value={value} onChange={event => setValue(field.kind === 'number' ? Number(event.target.value) : event.target.value)} />}
+      <FieldError errors={errors} name={field.name} prefix={prefix} />
+    </div>
+  }
+  return <form className="admin-panel admin-form admin-settings-form" onSubmit={submit}>
+      <div className="admin-form-heading"><div><h2>{tab.label}</h2><p>{tab.note}</p></div></div>
+      {settingsSections[tab.key].map(section => <fieldset className="admin-settings-group" key={section.title}>
+        <legend>{section.title}</legend><div className="admin-form-grid">{section.fields.map(renderField)}</div>
+      </fieldset>)}
       {tab.key === 'catalogo' && <NetworkPreview values={values} />}
       {tab.key === 'creditos' && <p>Las reglas por prestador se administran en <ProductLink href="/gestion/reglas-creditos">Reglas de créditos →</ProductLink></p>}
-      {tab.key === 'retiro' && <p>Modo de pagos: <strong>{data.payment_provider === 'disabled' ? 'Deshabilitado' : data.payment_provider === 'fake' ? 'Demostración' : String(data.payment_provider)}</strong>. Se consulta aquí y no se cambia desde este formulario.</p>}
-      <ErrorSummary errors={errors} />{saveError && <Status error>{saveError}</Status>}{saved && <Status>Configuración guardada.</Status>}
-      <div className="admin-actions"><button className="button button-orange" disabled={!dirty || saving}>{saving ? 'Guardando…' : 'Guardar este grupo'}</button><button type="button" disabled={saving} className="button button-ghost" onClick={() => void replaceWithCurrent()}>{dirty ? 'Descartar cambios y cargar versión actual' : 'Actualizar desde el servidor'}</button></div>
+      {tab.key === 'retiro' && <dl className="admin-settings-payment"><dt>Modo de pagos</dt><dd>{data.payment_provider === 'disabled' ? 'Deshabilitado' : data.payment_provider === 'fake' ? 'Demostración' : data.payment_provider ? String(data.payment_provider) : 'Sin información'}</dd></dl>}
+      <div className="admin-settings-save">
+        <ErrorSummary errors={errors} />{saveError && <Status error>{saveError}</Status>}
+        {saved ? <Status>Configuración guardada.</Status> : <p className="admin-settings-state" role="status">{saving ? 'Actualizando configuración…' : dirty ? 'Hay cambios por guardar.' : 'Configuración al día.'}</p>}
+        <div className="admin-actions"><button className="button button-orange" disabled={!dirty || saving}>{saving ? 'Guardando…' : 'Guardar este grupo'}</button><button type="button" disabled={saving} className="button button-ghost" onClick={() => void replaceWithCurrent()}>{dirty ? 'Descartar cambios y cargar versión actual' : 'Actualizar desde el servidor'}</button></div>
+      </div>
     </form>
 }
 

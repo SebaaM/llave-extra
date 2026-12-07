@@ -1,5 +1,15 @@
 # Pendientes
 
+- [x] Incorporar bandeja, gráfico, historial, conversación, seguimiento y preferencias de avisos en Comisiones. [Guía](docs/panel-administracion.md#comisiones-por-consumos-referidos).
+
+- [x] Implementar el inicio operativo de Administración, los gráficos de visitas, las ayudas y la incorporación de Clientes a la red. [Plan](docs/superpowers/plans/2026-12-04-rediseno-dashboard-administrador.md).
+- [x] Pulir la primera tanda de Administración con los recorridos de pedidos, cancelaciones y operaciones de pago. [Guía](docs/panel-administracion.md#pedidos-cancelaciones-y-operaciones-de-pago).
+- [x] Pulir la segunda tanda de Administración con los recorridos de productos, categorías e inventario. [Guía](docs/panel-administracion.md#productos-categorías-e-inventario).
+- [x] Pulir la tercera tanda de Administración con Usuarios, Prestadores, Colaboradores e incorporación. [Guía](docs/panel-administracion.md#red-y-usuarios).
+- [x] Pulir la cuarta tanda de Administración con Beneficios, Destacados y Propuestas del inicio. [Guía](docs/panel-administracion.md#beneficios-y-portada).
+- [x] Completar el pulido de créditos, comisiones, analítica, auditoría, configuración y cuenta. [Recorridos de revisión](docs/verification/22-recorrido-pulido-administracion.md).
+- [ ] Validar con una persona administradora la apertura de pendientes, la lectura del ranking y la comprensión de las ayudas antes del piloto.
+
 - [x] Pulir el pie de página con una paleta oscura de marca y llevar la vista al encabezado al activar «Contacto».
 
 - [x] Mejorar el contraste del título del hero y explicar cómo validar una visita debajo de los accesos, sin un botón adicional.
@@ -20,6 +30,11 @@
 - [x] Resaltar las bonificaciones explícitas y recuperar el modal en toda la superficie de las tarjetas del inicio, conservando la ficha pública completa. [Verificación](docs/verification/home-editorial/README.md#bonificaciones-y-vista-rápida--2711).
 
 - [ ] Revisar el rediseño del [inicio y catálogo compartidos](docs/verification/rediseno-vista-turista.md) con y sin sesión para todos los roles antes de integrarlo en `develop`.
+
+- [x] Verificar la primera visita directa y referida en navegador y por HTTP, con PostgreSQL/Redis aislados: atribución, revocación, reintentos y Mi viaje. [Evidencia](docs/verification/20-primer-recorrido-visitas.md).
+- [ ] Probar ambos recorridos con cámara en iOS y Android físicos por HTTPS, usando el origen de `PUBLIC_APP_URL`, antes del piloto. [Procedimiento](docs/verification/20-primer-recorrido-visitas.md#prueba-pendiente-cámara-en-teléfono-físico).
+
+- [x] Separar la carga de Mi viaje y evitar las lecturas duplicadas al restaurar sesión en esa pantalla. La prueba de regresión también comprueba que volver a la pantalla sí renueva los datos.
 
 - [x] Preparar auditoría CI con excepción visible, acotada y con vencimiento para picomatch 4.0.7 sin parche oficial. No equivale a corregir la vulnerabilidad. [Verificación](docs/verification/19-auditoria-picomatch.md).
 - [x] Cerrar el seguimiento de GHSA-fc5q-39xc-vjpf: [GitHub retiró la alerta](https://github.com/advisories/GHSA-fc5q-39xc-vjpf), no se aplicó un parche de picomatch y no se prorrogó la excepción vencida.
@@ -54,7 +69,6 @@
 - [x] Hero con beneficios destacados por Administrador desde backoffice, filtrados por política pública y recorridos mediante carrusel paginado; [plan](docs/superpowers/plans/2026-11-01-destacados-hero.md). Sin fallback a beneficios no destacados.
 
 - [x] Incorporar escáner para Cliente y acceso a Mi QR para Colaborador.
-- [ ] Validar cámara en iOS/Android físicos con HTTPS y el origen de PUBLIC_APP_URL.
 
 - [x] Aplicar selección contextual por QR: catálogo sin sección permanente Recomendaciones, selección vigente tras login con nombre, vínculo de ingreso/resumen Admin, atribución y QR del negocio + PIN; QR del colaborador estable y renovable manualmente en su espacio. [Plan vigente](docs/superpowers/plans/2026-10-30-seleccion-qr-contextual.md). Sustituye el corte inicial de catálogo único y la pantalla permanente históricos.
 

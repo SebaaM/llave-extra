@@ -19,6 +19,8 @@ export function formErrors(cause: unknown, names: readonly string[]): FormErrors
   } else errors.global.push(messageOf(cause))
   return errors
 }
-export function fieldErrorProps(errors: FormErrors, name: string, prefix: string) {
-  return { 'aria-invalid': errors.fields[name] ? true as const : undefined, 'aria-describedby': errors.fields[name] ? `${prefix}-${name}-error` : undefined }
+export function fieldErrorProps(errors: FormErrors, name: string, prefix: string, ...descriptions: (string | undefined)[]) {
+  const invalid = Boolean(errors.fields[name])
+  const ids = [...descriptions, invalid ? `${prefix}-${name}-error` : undefined].filter(Boolean)
+  return { 'aria-invalid': invalid ? true as const : undefined, 'aria-describedby': ids.join(' ') || undefined }
 }

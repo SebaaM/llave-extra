@@ -5,6 +5,7 @@ from .dashboard import DashboardView
 from .home_proposals import AdminHomeProposalsView
 from .invitations import InviteView
 from .media import AdminImageView, AdminQRPNGView, AdminQRView
+from .onboarding import OnboardClientView
 from .operations import ACTION_INPUT, action_endpoint
 from .recommendations import AdminRecommendationsView
 from .resources import (
@@ -46,6 +47,7 @@ urlpatterns = [
     path("admin/analytics/visits/", AttributedVisitsView.as_view(), name="admin-analytics-visits"),
     path("admin/analytics/finance/", AdminFinanceAnalyticsView.as_view(), name="admin-analytics-finance"),
     path("admin/users/<int:pk>/invite/", InviteView.as_view(), name="admin-user-invite"),
+    path("admin/users/<int:pk>/actions/onboard/", OnboardClientView.as_view(), name="admin-user-onboard"),
     path("admin/collaborators/<uuid:pk>/recommendations/", AdminRecommendationsView.as_view(), name="admin-recommendations"),
     path("admin/collaborators/<uuid:pk>/summary/", CollaboratorSummaryView.as_view(), name="admin-collaborator-summary"),
     path("admin/<str:resource>/<uuid:pk>/image/", AdminImageView.as_view(), name="admin-resource-image"),

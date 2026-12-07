@@ -8,16 +8,20 @@ from drf_spectacular.utils import (
 from rest_framework import serializers
 
 from .benefit_rates import BenefitRateView
+from .communication import urlpatterns as communication_urls
+from .notifications import notification_urlpatterns
 from .serializers import (
     ACTION_REQUESTS,
     ActionResponseSerializer,
     AdminCommissionSerializer,
+    CommissionAdminFilterSerializer,
     CommissionFilterSerializer,
     CommissionSerializer,
 )
 from .views import (
     IDEMPOTENCY_KEY,
     ActionView,
+    AdminCommissionSummaryView,
     BankRevealView,
     CommissionDetailView,
     CommissionListView,
@@ -33,6 +37,7 @@ urlpatterns = [
     path("admin/commission-rules/", RuleListView.as_view(), name="commission-rules"),
     path("admin/commission-rules/global/", RuleWriteView.as_view(), name="commission-rules-global"),
     path("admin/commission-rules/providers/<uuid:provider_id>/", RuleWriteView.as_view(), name="commission-rules-provider"),
+    path("admin/commissions/summary/", AdminCommissionSummaryView.as_view(), name="admin-commissions-summary"),
     path("admin/commissions/<uuid:pk>/bank-details/", BankRevealView.as_view(), name="admin-commission-bank-details"),
 ]
 
@@ -64,7 +69,7 @@ def _routes(role, response):
         OpenApiParameter("page", {"type": "integer", "minimum": 1}),
         OpenApiParameter("page_size", {"type": "integer", "minimum": 1, "maximum": 100, "default": 20}),
     ]
-    filters = CommissionFilterSerializer()
+    filters = CommissionAdminFilterSerializer() if admin else CommissionFilterSerializer()
     if not admin:
         filters.fields.pop("provider")
     return [
@@ -100,3 +105,4 @@ def _routes(role, response):
 
 
 urlpatterns += _routes("admin", AdminCommissionSerializer) + _routes("provider", CommissionSerializer)
+urlpatterns += communication_urls + notification_urlpatterns

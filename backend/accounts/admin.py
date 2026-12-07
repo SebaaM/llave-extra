@@ -40,14 +40,33 @@ class LlaveUserAdmin(AdminRoleOnlyMixin, UserAdmin):
                  ("Permisos", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}))
     add_fieldsets = ((None, {"classes": ("wide",), "fields": ("email", "password1", "password2", "role")}),)
 
+    @staticmethod
+    def has_operational_relationship(user):
+        return user.provider_memberships.exists() or hasattr(user, "collaborator_profile")
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        if obj is not None and self.has_operational_relationship(obj):
+            return (*fields, "role", "is_superuser")
+        return fields
+
     def save_model(self, request, obj, form, change):
         if not change:
             return super().save_model(request, obj, form, change)
 
         with transaction.atomic():
-            current = User.objects.select_for_update().only("email", "is_active", "password").get(pk=obj.pk)
+            current = User.objects.select_for_update().only(
+                "email", "is_active", "is_superuser", "password", "role",
+            ).get(pk=obj.pk)
             active_changed = current.is_active != obj.is_active
             email_changed = current.email != obj.email.strip().lower()
+            changing_access = current.role != obj.role or current.is_superuser != obj.is_superuser
+            if changing_access and self.has_operational_relationship(current):
+                obj.role = current.role
+                obj.is_superuser = current.is_superuser
+            elif form is None or "role" not in form.changed_data:
+                obj.role = current.role
+            role_changed = current.role != obj.role
             # Password changes have a separate view. A profile edit keeps the current hash.
             obj.password = current.password
             if email_changed:
@@ -56,7 +75,7 @@ class LlaveUserAdmin(AdminRoleOnlyMixin, UserAdmin):
             now = timezone.now()
             if email_changed:
                 OneTimeToken.objects.filter(user_id=obj.pk, used_at__isnull=True).update(used_at=now)
-            if active_changed or email_changed:
+            if active_changed or email_changed or role_changed:
                 AuthSession.objects.filter(user_id=obj.pk, revoked_at__isnull=True).update(
                     revoked_at=now,
                 )
