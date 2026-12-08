@@ -14,7 +14,7 @@ from django.db.models.functions import Cast, Concat
 
 from administration.models import AdminAudit
 from analytics.periods import AnalyticsPeriod
-from credits.models import AdjustmentCase, Consumption, WalletEntry
+from credits.models import AdjustmentCase, Consumption, MilestonePosting, WalletEntry
 from providers.models import Benefit
 from shop.models import Order, OrderAudit, OrderLine
 
@@ -197,18 +197,25 @@ def _credit_metric(kind, period):
         _source_is_real=Exists(source_is_real),
         _demo_activity=Exists(_activity_demo_users("wallet__tourist_id")),
     )
-    unknown_filter = Q(
-        _source_is_real=False,
-        _source_exists=False,
-        _demo_activity=False,
-    )
+    unknown_source = Q(_source_is_real=False, _source_exists=False)
+    real_source = Q(_source_is_real=True)
+    if kind in (WalletEntry.Kind.EARN, WalletEntry.Kind.REVERSAL):
+        milestone_source = MilestonePosting.objects.filter(
+            entry_id=OuterRef("pk"),
+            account__tourist_id=OuterRef("wallet__tourist_id"),
+            reversal=kind == WalletEntry.Kind.REVERSAL,
+        )
+        entries = entries.annotate(_milestone_source=Exists(milestone_source))
+        unknown_source &= Q(_milestone_source=False)
+        real_source |= Q(_milestone_source=True)
+    unknown_filter = unknown_source & Q(_demo_activity=False)
     if kind == WalletEntry.Kind.REDEEM:
         unknown_filter &= ~Q(reference=LEGACY_E4_ORDER_REFERENCE)
     totals = entries.aggregate(
         unknown_count=Count("pk", filter=unknown_filter),
         total=Sum(
             "delta",
-            filter=Q(_source_is_real=True, _demo_activity=False),
+            filter=real_source & Q(_demo_activity=False),
             output_field=BigIntegerField(),
         ),
     )

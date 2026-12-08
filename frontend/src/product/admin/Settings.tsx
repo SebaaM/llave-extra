@@ -4,6 +4,7 @@ import { ApiError, currentSessionVersion } from '../api'
 import { ProductLink } from '../navigation'
 import { messageOf } from '../shared'
 import { saveSettings, settings } from './api'
+import { CreditSettings } from './CreditSettings'
 import { useAdminLoad, useDirtyGuard } from './hooks'
 import type { Field } from './types'
 import { FieldLabel } from './FieldHelp'
@@ -27,26 +28,24 @@ const catalog: Field[] = [
   { name: 'network_page_size', label: 'Prestadores por página (10–15)', help: 'Cantidad de negocios visibles a la vez en la red. El listado sigue permitiendo ver todos.', kind: 'number' },
   { name: 'network_interval_seconds', label: 'Intervalo de la red (8–60 segundos)', help: 'Tiempo entre páginas cuando la red avanza automáticamente.', kind: 'number' },
 ]
-const credits: Field[] = [{ name: 'base_reward', label: 'Créditos por primera visita', help: 'Se aplican a las nuevas visitas elegibles. Las ya registradas conservan su acreditación.', kind: 'number' }, { name: 'target_visits', label: 'Meta de visitas', help: 'Indica cuántas visitas necesita completar el Cliente para alcanzar la meta de Mi viaje.', kind: 'number' }]
 const shop: Field[] = [{ name: 'pickup_name', label: 'Punto de retiro', help: 'Los pedidos nuevos toman los datos guardados. Los anteriores conservan el punto registrado al comprarse.' }, { name: 'pickup_address', label: 'Dirección de retiro', help: 'Ingresá la dirección que verá el Cliente para retirar su pedido.' }, { name: 'pickup_hours', label: 'Horarios de retiro', help: 'Indicá los días y horarios en los que el Cliente puede retirar su pedido.' }, { name: 'pickup_enabled', label: 'Retiro habilitado', help: 'Completá el nombre, la dirección y los horarios antes de habilitar el retiro.', kind: 'boolean' }, { name: 'low_stock_threshold', label: 'Umbral de stock bajo', help: 'Cantidad de unidades a partir de la cual la administración considera bajo el stock.', kind: 'number', required: true }]
 const tabs = [
   { key: 'general', api: 'general', label: 'General', fields: general, note: 'Estos textos y contactos se muestran en el sitio público.' },
   { key: 'catalogo', api: 'catalog', label: 'Catálogo y red', fields: catalog, note: 'El interruptor solo afecta la visibilidad pública. Las carpetas privadas y los consumos elegibles siguen funcionando.' },
-  { key: 'creditos', api: 'credits', label: 'Créditos', fields: credits, note: 'Las nuevas visitas usarán estos valores. Las visitas anteriores conservan los créditos registrados.' },
+  { key: 'creditos', label: 'Créditos' },
   { key: 'retiro', api: 'shop', label: 'Tienda y retiro', fields: shop, note: 'Los pedidos nuevos tomarán esta información. Los pedidos previos conservan su punto de retiro.' },
 ] as const
-type Tab = typeof tabs[number]
+type Tab = Exclude<typeof tabs[number], { key: 'creditos' }>
 const settingsSections: Record<Tab['key'], { title: string; fields: Field[] }[]> = {
   general: [{ title: 'Portada y pie', fields: general.slice(0, 4) }, { title: 'Contacto público', fields: general.slice(4) }],
   catalogo: [{ title: 'Visibilidad del catálogo', fields: catalog.slice(0, 1) }, { title: 'Red de negocios', fields: catalog.slice(1) }],
-  creditos: [{ title: 'Acreditación y meta de visitas', fields: credits }],
   retiro: [{ title: 'Punto y horarios de retiro', fields: shop.slice(0, 4) }, { title: 'Inventario', fields: shop.slice(4) }],
 }
 
 export function Settings({ search }: { search: string }) {
   const chosen = new URLSearchParams(search).get('tab')
   const tab = tabs.find(item => item.key === chosen) ?? tabs[0]
-  return <><nav className="admin-tabs" aria-label="Grupos de configuración">{tabs.map(item => <ProductLink key={item.key} href={`/gestion/configuracion?tab=${item.key}`} aria-current={tab.key === item.key ? 'page' : undefined}>{item.label}</ProductLink>)}</nav><SettingsGroup key={tab.key} tab={tab} /></>
+  return <><nav className="admin-tabs" aria-label="Grupos de configuración">{tabs.map(item => <ProductLink key={item.key} href={`/gestion/configuracion?tab=${item.key}`} aria-current={tab.key === item.key ? 'page' : undefined}>{item.label}</ProductLink>)}</nav>{tab.key === 'creditos' ? <CreditSettings /> : <SettingsGroup key={tab.key} tab={tab} />}</>
 }
 function SettingsGroup({ tab }: { tab: Tab }) {
   const load = useCallback((signal: AbortSignal) => settings<Record<string, unknown>>(tab.api, signal), [tab.api])
@@ -117,7 +116,6 @@ function SettingsForm({ tab, data, onSaved }: { tab: Tab; data: Record<string, u
         <legend>{section.title}</legend><div className="admin-form-grid">{section.fields.map(renderField)}</div>
       </fieldset>)}
       {tab.key === 'catalogo' && <NetworkPreview values={values} />}
-      {tab.key === 'creditos' && <p>Las reglas por prestador se administran en <ProductLink href="/gestion/reglas-creditos">Reglas de créditos →</ProductLink></p>}
       {tab.key === 'retiro' && <dl className="admin-settings-payment"><dt>Modo de pagos</dt><dd>{data.payment_provider === 'disabled' ? 'Deshabilitado' : data.payment_provider === 'fake' ? 'Demostración' : data.payment_provider ? String(data.payment_provider) : 'Sin información'}</dd></dl>}
       <div className="admin-settings-save">
         <ErrorSummary errors={errors} />{saveError && <Status error>{saveError}</Status>}

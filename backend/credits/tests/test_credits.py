@@ -339,7 +339,7 @@ def test_award_idempotency_snapshot_and_lifetime_uniqueness(domain):
     assert WalletEntry.objects.count() == 1
     assert Consumption.objects.get(provider=provider).rule_snapshot["amount"] == 1000
     assert Consumption.objects.get(provider=other).rule_snapshot["source"] == "provider"
-    assert client.get("/api/v1/me/progress/").data == {"total": 2, "target": 1, "completed": True}
+    assert client.get("/api/v1/me/progress/").data == {"total": 2, "target": 1, "completed": True, "milestones": []}
     with pytest.raises(IntegrityError), transaction.atomic():
         Consumption.objects.create(tourist=tourist, provider=provider, collaborator=profile,
                                    award=1, rule_snapshot={})

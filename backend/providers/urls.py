@@ -8,6 +8,7 @@ from .catalog_views import (
     CatalogBenefitView,
     CatalogCategoriesView,
     CatalogConfigView,
+    CatalogMapPlacesView,
     CatalogProviderMediaView,
 )
 from .folder_selection import FolderSelectionView
@@ -46,6 +47,7 @@ urlpatterns = [
     path("catalog/config/", CatalogConfigView.as_view(), name="catalog-config"),
     path("catalog/categories/", CatalogCategoriesView.as_view(), name="catalog-categories"),
     path("catalog/home-proposals/", CatalogHomeProposalsView.as_view(), name="catalog-home-proposals"),
+    path("catalog/map/places/", CatalogMapPlacesView.as_view(), name="catalog-map-places"),
     path("catalog/network/", NetworkView.as_view(), name="catalog-network"),
     path("catalog/benefits/", CatalogBenefitsView.as_view(), name="catalog-benefits"),
     path("catalog/benefits/<uuid:benefit_id>/", CatalogBenefitView.as_view(), name="catalog-benefit"),

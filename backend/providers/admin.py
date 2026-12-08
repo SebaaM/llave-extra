@@ -52,6 +52,8 @@ class ProviderAdmin(AdminRoleOnlyMixin, admin.ModelAdmin):
     readonly_fields = ("id", "legacy_public_id", "demo", "provenance")
 
     def save_model(self, request, obj, form, change):
+        if change and "address" in form.changed_data and not {"latitude", "longitude"}.intersection(form.changed_data):
+            obj.latitude = obj.longitude = None
         obj.full_clean()
         super().save_model(request, obj, form, change)
 

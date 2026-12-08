@@ -154,7 +154,7 @@ describe('correcciones finales del panel', () => {
   it('abre la resolución de un ajuste y conserva la bandeja de pendientes al volver', async () => {
     const before = window.location.href
     const search = '?resolved=false&search=cliente&page=2'
-    const row = { id: 42, tourist_email: 'cliente@example.test', shortfall: 500, consumption: 'consumo-uno', created_at: '2026-10-08T12:00:00Z', resolved_at: null }
+    const row = { id: 42, tourist_email: 'cliente@example.test', shortfall: 500, consumption: 'consumo-uno', created_at: '2026-10-08T12:00:00Z', resolved_at: null, version: 'v42', base_amount: 350, bonus_amount: 200, pending_bonus: 200, available_balance: 50 }
     const commands: RequestInit[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: unknown, init: RequestInit) => {
       if (init.method === 'POST') {
@@ -176,11 +176,13 @@ describe('correcciones finales del panel', () => {
       const detail = render(<RecordDetail resource={resource('adjustments')} id="42" search={search} />)
       const section = await screen.findByRole('region', { name: 'Resolución del ajuste' })
       await waitFor(() => expect(document.activeElement).toBe(section))
+      expect(screen.getByText('Bono por revertir')).toBeTruthy()
+      expect(screen.getByText('Bono por recuperar')).toBeTruthy()
       await user.selectOptions(screen.getByLabelText('Resolución'), 'FORGIVEN')
       await user.type(screen.getByLabelText('Motivo'), 'Conciliación de prueba')
       await user.click(screen.getByRole('button', { name: 'Resolver ajuste' }))
       await screen.findByText('Resuelto')
-      expect(JSON.parse(String(commands[0].body))).toEqual({ resolution: 'FORGIVEN', reason: 'Conciliación de prueba' })
+      expect(JSON.parse(String(commands[0].body))).toEqual({ resolution: 'FORGIVEN', reason: 'Conciliación de prueba', version: 'v42' })
       const back = screen.getByRole('link', { name: /Volver al listado/ }).getAttribute('href')!
       expect(back).toBe(`/gestion/ajustes${search}#registro-42`)
       detail.unmount()

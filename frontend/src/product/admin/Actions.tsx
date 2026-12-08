@@ -38,7 +38,7 @@ const actions: Record<string, Action[]> = {
   'payment-operations': [versioned('retry', 'Reintentar operación', 'Se programará un nuevo intento de esta operación.', [reason])],
   'credit-rules': [versioned('remove', 'Eliminar regla', 'Los próximos consumos usarán la regla general; el historial conservará su valor.')],
 }
-const versions = new Set(['providers', 'collaborators', 'products', 'credit-rules'])
+const versions = new Set(['providers', 'collaborators', 'products', 'credit-rules', 'adjustments'])
 export function RecordActions({ resource, data, onSuccess, separateSensitive = false }: { resource: string; data: Row; onSuccess: (result?: Record<string, unknown>) => Promise<void>; separateSensitive?: boolean }) {
   const [owner, setOwner] = useState<string | null>(null)
   const available = (actions[resource] ?? []).filter(action => {

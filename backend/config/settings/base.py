@@ -54,7 +54,12 @@ REST_FRAMEWORK = {
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "Llave Extra API", "DESCRIPTION": "API versionada de Llave Extra.", "VERSION": "1.0.0",
-    "ENUM_NAME_OVERRIDES": {"CommissionStateEnum": "commissions.models.CommissionState"},
+    "ENUM_NAME_OVERRIDES": {
+        "CommissionStateEnum": "commissions.models.CommissionState",
+        "MilestoneJobStatusEnum": "credits.models.MilestoneJob.Status",
+        "MilestoneProgressStatusEnum": ["upcoming", "pending", "awarded", "review"],
+        "StatusEnum": "providers.models.Publication",
+    },
     "POSTPROCESSING_HOOKS": ["drf_spectacular.hooks.postprocess_schema_enums",
                              "administration.schema.require_admin_patch_versions"],
 }

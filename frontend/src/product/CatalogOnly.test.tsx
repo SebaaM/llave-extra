@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { User } from './api'
 
@@ -28,6 +28,7 @@ async function mount(path: string, signedIn: boolean, granted: boolean, role: Us
     if (url.endsWith('/me/wallet/')) return json({ balance: 0 })
     if (url.endsWith('/me/progress/')) return json({ total: 0, target: 5 })
     if (url.endsWith('/me/consumptions/')) return json([])
+    if (url.endsWith('/catalog/map/places/')) return json({ results: [] })
     if (url.includes('/catalog/benefits/categories/')) return json({ enabled: true, results: [] })
     if (url.includes('/catalog/benefits/')) return json({ enabled: true, count: 0, next: null, previous: null, results: [] })
     return json({}, 404)
@@ -54,7 +55,7 @@ describe('inicio y catálogo públicos para todos los roles', () => {
     expect(title.closest('.tourist-edition')).not.toBeNull()
     if (path === '/') {
       expect(screen.queryByRole('region', { name: 'Resumen de Mi viaje' })).toBeNull()
-      expect(screen.getByRole('link', { name: /Explorar beneficios/ }).getAttribute('href')).toBe('/beneficios')
+      expect(within(screen.getByRole('region', { name: 'Inicio' })).getByRole('link', { name: /Explorar beneficios/ }).getAttribute('href')).toBe('/beneficios')
     } else {
       const section = screen.getByRole('heading', { name: 'Beneficios de la red' })
       expect(screen.getByRole('link', { name: 'Ver beneficios' }).getAttribute('href')).toBe('#' + section.id)

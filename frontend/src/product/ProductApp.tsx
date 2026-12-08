@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, AuthCoordinationError, api, currentSessionVersion, hasPendingLogout, invalidatePrivateState, restoreSession, signOut, verifyEmailToken } from './api'
-import type { Consumption, Progress, User, Wallet } from './api'
+import type { Consumption, User } from './api'
 import { messageOf } from './shared'
 import { consumptionToken, captureQrIntent, verifyToken, setVerifyToken } from './qr-intent'
 import { ProductShell, ButtonLink } from './Layout'
@@ -24,6 +24,7 @@ import { useQrContext } from './useQrContext'
 import { useVisitCommand } from './useVisitCommand'
 import { isPublicHome, isPublicShowcase } from './public-showcase'
 import { participantMessageRoute } from './commissionRoutes'
+import { useJourneyData } from './journey/useJourneyData'
 
 const clientPath = (path: string) => path.replace(/\/+$/, '') === '/recomendaciones' ? '/beneficios' : path
 
@@ -36,6 +37,7 @@ const publicJourneyDestinations: Record<string, readonly string[]> = {
 }
 
 const logoutNotice = 'La sesión se quitó de este dispositivo, pero no pudimos confirmar su cierre completo. Iniciá sesión de nuevo solo si querés continuar.'
+const emptyHistory: Consumption[] = []
 
 export default function ProductApp() {
   const [path, setPath] = useState(() => clientPath(window.location.pathname))
@@ -43,9 +45,6 @@ export default function ProductApp() {
   const [user, setUser] = useState<User | null>(null)
   const [authReady, setAuthReady] = useState(false)
   const [notice, setNotice] = useState(() => hasPendingLogout() ? logoutNotice : '')
-  const [wallet, setWallet] = useState<Wallet | null>(null)
-  const [progress, setProgress] = useState<Progress | null>(null)
-  const [history, setHistory] = useState<Consumption[]>([])
   const [pageError, setPageError] = useState('')
   const [verifiedLink, setVerifiedLink] = useState(false)
   const identityRef = useRef<number | null>(null)
@@ -63,6 +62,10 @@ export default function ProductApp() {
       && identity !== null
       && identityRef.current === identity,
     [],
+  )
+  const showPageError = useCallback((error: unknown) => setPageError(messageOf(error)), [])
+  const { journey, personalDetails, refreshProfile, clear: clearJourney, load: loadTrip, preload: preloadTrip } = useJourneyData(
+    user?.role === 'TOURIST' ? user.id : undefined, path, stillCurrent, showPageError,
   )
 
   const refreshAccount = useCallback(async () => {
@@ -82,24 +85,8 @@ export default function ProductApp() {
 
   const clearPrivateData = useCallback(() => {
     resetVisit()
-    setWallet(null)
-    setProgress(null)
-    setHistory([])
-  }, [resetVisit])
-
-  const loadTrip = useCallback(async () => {
-    const version = currentSessionVersion()
-    const identity = identityRef.current
-    const [nextWallet, nextProgress, nextHistory] = await Promise.all([
-      api<Wallet>('/api/v1/me/wallet/'),
-      api<Progress>('/api/v1/me/progress/'),
-      api<Consumption[]>('/api/v1/me/consumptions/'),
-    ])
-    if (!stillCurrent(version, identity)) return
-    setWallet(nextWallet)
-    setProgress(nextProgress)
-    setHistory(nextHistory)
-  }, [stillCurrent])
+    clearJourney()
+  }, [resetVisit, clearJourney])
 
   const clearAccount = useCallback((keepIntent = false) => {
     clearQrContext(keepIntent)
@@ -181,8 +168,9 @@ export default function ProductApp() {
       const openingPath = clientPath(window.location.pathname)
       const openingShop = openingPath === '/tienda' || openingPath.startsWith('/tienda/')
       if (current?.role === 'TOURIST' && !openingShop && !isPublicShowcase(openingPath)) {
-        await loadTrip().catch(error => {
-          if (active && identityRef.current === current.id) setPageError(messageOf(error))
+        const version = currentSessionVersion()
+        await preloadTrip(current.id, openingPath).catch(error => {
+          if (active && stillCurrent(version, current.id)) showPageError(error)
         })
       }
     }).catch(error => {
@@ -193,14 +181,7 @@ export default function ProductApp() {
       if (active) setAuthReady(true)
     })
     return () => { active = false }
-  }, [loadTrip])
-
-  useEffect(() => {
-    if (user?.role !== 'TOURIST' || path !== '/mi-viaje') return
-    void loadTrip().catch(error => {
-      if (identityRef.current === user.id) setPageError(messageOf(error))
-    })
-  }, [user, path, loadTrip])
+  }, [preloadTrip, showPageError, stillCurrent])
 
   useEffect(() => {
     const handler = () => {
@@ -296,24 +277,20 @@ export default function ProductApp() {
     setUser(current)
     setNotice('')
     setPageError('')
-    if (current.role === 'TOURIST') {
-      void loadTrip().catch(error => {
-        if (identityRef.current === current.id) setPageError(messageOf(error))
-      })
-    }
     const next = path === '/ingresar' ? new URLSearchParams(search).get('next') ?? '' : ''
     const target = current.role === 'TOURIST'
       ? consumptionToken ? '/consumo' : qr.hasPendingIntent() ? '/referencia' : '/mi-viaje'
       : participantMessageRoute(next, current.role) ? next : workspaceHome(current)
+    if (current.role === 'TOURIST') void preloadTrip(current.id, target).catch(showPageError)
     window.history.pushState({}, '', target)
     locationRef.current = target
     setPath(target)
     setSearch('')
   }
 
-  const retry = () => {
+  const retry = (identity: number) => {
     setPageError('')
-    void loadTrip().catch(error => setPageError(messageOf(error)))
+    void loadTrip(identity).catch(showPageError)
   }
 
   const renderContent = () => {
@@ -365,12 +342,15 @@ export default function ProductApp() {
     }
     if (redirectToRole || path.startsWith('/prestador') || path.startsWith('/colaborador')) return <main id="contenido" className="product-gate content-width"><h1>Esta sección no corresponde a tu rol.</h1><ProductLink href={workspaceHome(user)} className="button button-dark">Ir a mi espacio</ProductLink></main>
     if (pageError) {
-      return <main id="contenido" className="product-gate content-width"><h1>No pudimos cargar esta información.</h1><p role="alert">{pageError}</p><button className="button button-orange" onClick={retry}>Volver a intentar</button></main>
+      return <main id="contenido" className="product-gate content-width"><h1>No pudimos cargar esta información.</h1><p role="alert">{pageError}</p><button className="button button-orange" onClick={() => retry(user.id)}>Volver a intentar</button></main>
     }
-    if (path === '/mi-viaje') return <Trip wallet={wallet} progress={progress} history={history} onRefresh={() => { setPageError(''); void loadTrip().catch(error => setPageError(messageOf(error))) }} />
+    if (path === '/mi-viaje') return <Trip key={`${user.id}:${renderedSessionVersion}`} wallet={journey?.wallet ?? null} progress={journey?.progress ?? null} history={journey?.history ?? emptyHistory} historyPending={!journey} personalDetails={personalDetails} onRefresh={() => {
+      refreshProfile()
+      retry(user.id)
+    }} />
     if (path === '/consumo') return <ConsumePage key={`${user.id}:${renderedSessionVersion}`} context={qr.state} command={visit} onReferenceDenied={qr.block} onDirect={() => qr.clear()} onComplete={() => {
-      const version = currentSessionVersion(), identity = identityRef.current
-      void loadTrip().catch(() => {
+      const version = currentSessionVersion(), identity = user.id
+      void loadTrip(identity).catch(() => {
         if (stillCurrent(version, identity)) setNotice('El resultado del consumo ya fue confirmado. No pudimos actualizar Mi viaje; abrí Mi viaje y usá Actualizar. No hace falta volver a validar la visita.')
       })
     }} />

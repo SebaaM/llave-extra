@@ -1,0 +1,49 @@
+.admin-credit-settings { display: grid; gap: 20px; }
+.admin-credit-settings h2, .admin-credit-settings h3 { margin: 0 0 8px; }
+.admin-credit-settings p { margin: 0 0 9px; }
+.admin-credit-settings .admin-settings-group .admin-form-grid { margin: 0 0 10px; }
+.admin-credit-settings .admin-credit-note { margin-bottom: 12px; color: var(--admin-surface-muted); }
+.admin-credit-row { display: grid; grid-template-columns: 1fr 1fr max-content; align-items: end; gap: 12px; margin-bottom: 12px; }
+.admin-credit-row .admin-field { min-width: 0; }
+
+.admin-credit-review {
+  padding: 16px;
+  background: var(--admin-surface-tint);
+  border-radius: 10px;
+}
+
+.admin-credit-comparison summary { padding-block: 8px; cursor: pointer; font-weight: 700; }
+.admin-credit-scale { position: relative; height: 7px; margin: 14px 6px; border-radius: 7px; background: var(--admin-surface-line); }
+.admin-credit-scale span {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--admin-surface-accent);
+  transform: translate(-50%, -50%);
+}
+
+.admin-credit-track {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 0;
+  padding: 0;
+  margin: 14px 0;
+  list-style: none;
+}
+
+.admin-credit-track li {
+  display: grid;
+  gap: 3px;
+  padding: 8px 16px 8px 0;
+  margin-inline-end: 16px;
+  font-size: .85rem;
+}
+
+.admin-credit-job { padding-top: 16px; border-top: 1px solid var(--admin-surface-divider); }
+
+@media (max-width: 460px) {
+  .admin-credit-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-credit-row > button { grid-column: 1 / -1; justify-self: start; }
+}

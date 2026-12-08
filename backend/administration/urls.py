@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .analytics import AdminFinanceAnalyticsView, AttributedVisitsView
+from .credit_settings import CreditEstimateView, CreditRetryView, CreditSettingsView
 from .dashboard import DashboardView
 from .home_proposals import AdminHomeProposalsView
 from .invitations import InviteView
@@ -29,7 +30,6 @@ from .summary import CollaboratorSummaryView
 from .views import (
     ActivityView,
     CatalogSettingsView,
-    CreditSettingsView,
     GeneralSettingsView,
     PublicSiteSettingsView,
     ShopSettingsView,
@@ -40,6 +40,8 @@ urlpatterns = [
     path("admin/settings/general/", GeneralSettingsView.as_view(), name="admin-settings-general"),
     path("admin/settings/catalog/", CatalogSettingsView.as_view(), name="admin-settings-catalog"),
     path("admin/settings/credits/", CreditSettingsView.as_view(), name="admin-settings-credits"),
+    path("admin/settings/credits/estimate/", CreditEstimateView.as_view(), name="admin-credit-estimate"),
+    path("admin/settings/credits/retry/", CreditRetryView.as_view(), name="admin-credit-retry"),
     path("admin/settings/shop/", ShopSettingsView.as_view(), name="admin-settings-shop"),
     path("admin/home-proposals/", AdminHomeProposalsView.as_view(), name="admin-home-proposals"),
     path("admin/activity/", ActivityView.as_view(), name="admin-activity"),

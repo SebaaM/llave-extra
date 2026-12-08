@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, currentSessionVersion } from './api'
 import type { User } from './api'
@@ -29,15 +30,15 @@ describe('cuenta propia', () => {
   it('guarda nombre y apellido y permite reenviar la verificación del Cliente', async () => {
     vi.mocked(api).mockResolvedValueOnce(profile).mockResolvedValueOnce({ first_name: 'Ana', last_name: 'López', complete: true })
     const resend = vi.fn(async () => {})
+    const user = userEvent.setup()
     render(account(tourist, resend))
     expect(screen.queryByRole('button', { name: 'Datos bancarios' })).toBeNull()
-    const name = await screen.findByLabelText('Nombre')
-    fireEvent.change(name, { target: { value: ' Ana ' } })
-    fireEvent.change(screen.getByLabelText('Apellido'), { target: { value: 'López' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar perfil' }))
+    await user.type(await screen.findByLabelText('Nombre'), ' Ana ')
+    await user.type(screen.getByLabelText('Apellido'), 'López')
+    await user.click(screen.getByRole('button', { name: 'Guardar perfil' }))
     expect(await screen.findByText('Guardamos tu perfil.')).toBeTruthy()
     expect(api).toHaveBeenLastCalledWith('/api/v1/auth/profile/', { method: 'PATCH', body: { first_name: 'Ana', last_name: 'López' } })
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Reenviar email de verificación' })))
+    await user.click(screen.getByRole('button', { name: 'Reenviar email de verificación' }))
     expect(resend).toHaveBeenCalledOnce()
   })
 

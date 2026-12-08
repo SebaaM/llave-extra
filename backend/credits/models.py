@@ -12,6 +12,7 @@ class CreditPolicy(models.Model):
     singleton = models.PositiveSmallIntegerField("Identificador de regla", primary_key=True, default=1, editable=False)
     base_reward = models.PositiveIntegerField("Créditos por consumo", default=1000)
     target_visits = models.PositiveIntegerField("Consumos para completar la meta", default=5)
+    revision = models.PositiveBigIntegerField("Versión de hitos", default=0, editable=False)
 
     class Meta:
         verbose_name = "Regla global de créditos"
@@ -28,11 +29,16 @@ class CreditPolicy(models.Model):
     def clean(self):
         if self.base_reward > MAX_CREDITS or not 1 <= self.target_visits <= 1000:
             raise ValidationError("Regla de créditos fuera de rango")
+        if CreditMilestone.objects.filter(active=True, visits__gt=self.target_visits).exists():
+            raise ValidationError({"target_visits": "Retirá primero los hitos que superan la meta."})
 
     def save(self, *args, **kwargs):
         with transaction.atomic():
             if type(self).objects.filter(pk=1).exists():
-                type(self).objects.select_for_update().get(pk=1)
+                current = type(self).objects.select_for_update().get(pk=1)
+                if self.revision < current.revision:
+                    raise ValidationError("La configuración cambió. Recargá antes de guardar.")
+            self.clean()
             return super().save(*args, **kwargs)
 
 
@@ -204,6 +210,8 @@ class AdjustmentCase(models.Model):
 
     consumption = models.OneToOneField(Consumption, verbose_name="Consumo", on_delete=models.PROTECT, related_name="adjustment")
     shortfall = models.PositiveIntegerField("Créditos pendientes de recuperar")
+    bonus_amount = models.PositiveIntegerField("Bono por revertir", default=0)
+    pending_bonus = models.PositiveIntegerField("Bono por volver a acreditar", default=0)
     funded_amount = models.PositiveIntegerField("Créditos aportados", default=0)
     forgiven_amount = models.PositiveIntegerField("Créditos condonados", default=0)
     created_at = models.DateTimeField("Fecha de creación", auto_now_add=True)
@@ -228,3 +236,73 @@ class AdjustmentCase(models.Model):
 
     def __str__(self):
         return f"Ajuste de {self.consumption}"
+
+
+class CreditMilestone(models.Model):
+    # The threshold is the permanent identity. Retirement never deletes its history.
+    visits = models.PositiveSmallIntegerField("Visitas", primary_key=True)
+    credits = models.PositiveIntegerField("Créditos extra")
+    active = models.BooleanField("Vigente", default=True)
+
+    class Meta:
+        verbose_name = "Hito de visitas"
+        verbose_name_plural = "Hitos de visitas"
+        ordering = ("visits",)
+        constraints = [
+            models.CheckConstraint(condition=Q(visits__range=(1, 1000)), name="milestone_visits_bound"),
+            models.CheckConstraint(condition=Q(credits__range=(1, MAX_CREDITS)), name="milestone_credits_bound"),
+        ]
+
+
+class MilestoneAccount(models.Model):
+    tourist = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="Cliente", on_delete=models.PROTECT)
+    milestone = models.ForeignKey(CreditMilestone, verbose_name="Hito", on_delete=models.PROTECT)
+    cycle = models.PositiveIntegerField("Ciclo", default=0)
+    amount = models.PositiveIntegerField("Premio acreditado", default=0)
+    review = models.OneToOneField(AdjustmentCase, verbose_name="Ajuste pendiente", null=True, on_delete=models.PROTECT)
+
+    class Meta:
+        verbose_name = "Estado del hito"
+        verbose_name_plural = "Estados de hitos"
+        constraints = [
+            models.UniqueConstraint(fields=("tourist", "milestone"), name="milestone_one_account"),
+            models.CheckConstraint(condition=Q(amount__lte=MAX_CREDITS) & (Q(review=None) | Q(amount__gt=0)),
+                                   name="milestone_account_amount"),
+        ]
+
+
+class MilestonePosting(models.Model):
+    account = models.ForeignKey(MilestoneAccount, verbose_name="Estado del hito", on_delete=models.PROTECT)
+    cycle = models.PositiveIntegerField("Ciclo")
+    reversal = models.BooleanField("Reversión")
+    entry = models.OneToOneField(WalletEntry, verbose_name="Movimiento", on_delete=models.PROTECT)
+    adjustment = models.ForeignKey(AdjustmentCase, verbose_name="Ajuste", null=True, on_delete=models.PROTECT)
+
+    class Meta:
+        verbose_name = "Movimiento de hito"
+        verbose_name_plural = "Movimientos de hitos"
+        constraints = [
+            models.UniqueConstraint(fields=("account", "cycle", "reversal"), name="milestone_post_once_per_cycle"),
+        ]
+
+
+class MilestoneJob(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pendiente"
+        COMPLETED = "completed", "Finalizado"
+        FAILED = "failed", "Fallido"
+
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="Publicado por", on_delete=models.PROTECT)
+    created_at = models.DateTimeField("Publicación", auto_now_add=True)
+    revision = models.PositiveBigIntegerField("Versión", unique=True)
+    rules = models.JSONField("Reglas publicadas")
+    status = models.CharField("Estado", choices=Status.choices, default=Status.PENDING, max_length=12)
+    last_user = models.PositiveBigIntegerField("Último usuario procesado", default=0)
+    through_user = models.PositiveBigIntegerField("Límite de usuarios de la publicación")
+    processed = models.PositiveBigIntegerField("Clientes procesados", default=0)
+    grants = models.PositiveBigIntegerField("Acreditaciones", default=0)
+    credits = models.PositiveBigIntegerField("Créditos otorgados", default=0)
+
+    class Meta:
+        verbose_name = "Lote de acreditaciones"
+        verbose_name_plural = "Lotes de acreditaciones"

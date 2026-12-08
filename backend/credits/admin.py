@@ -156,8 +156,8 @@ class ConsumptionAdmin(ImmutableAdmin):
 
 @admin.register(AdjustmentCase)
 class AdjustmentAdmin(ImmutableAdmin):
-    list_display = ("consumption", "shortfall", "funded_amount", "forgiven_amount", "created_at", "resolved_at", "resolution")
-    readonly_fields = ("consumption", "shortfall", "funded_amount", "forgiven_amount", "created_at", "resolved_at", "resolved_by", "resolution", "resolution_reason")
+    list_display = ("consumption", "shortfall", "bonus_amount", "pending_bonus", "funded_amount", "forgiven_amount", "created_at", "resolved_at", "resolution")
+    readonly_fields = ("consumption", "shortfall", "bonus_amount", "pending_bonus", "funded_amount", "forgiven_amount", "created_at", "resolved_at", "resolved_by", "resolution", "resolution_reason")
     action_form = ReasonActionForm
     actions = ("resolve_selected",)
 

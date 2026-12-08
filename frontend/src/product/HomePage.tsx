@@ -13,6 +13,7 @@ import { CategoryChips } from './ui/CategoryChips'
 import { EmptyState } from './ui/EmptyState'
 import { catalogHref } from './catalog-query'
 import { navigate } from './navigate'
+import { HomePlaces } from './map/HomePlaces'
 import './ui/home.css'
 import './ui/home-discover.css'
 
@@ -53,8 +54,9 @@ export function HomePage({ settings = defaultSiteSettings }: { settings?: SiteSe
     <HomeJourney />
     {enabled && <NetworkCanvas />}
     <section className="home-explore content-width" aria-label="Mapa">
-      <div><p className="eyebrow">LA CIUDAD EN TU VIAJE</p><h2>Ushuaia, una parada a la vez.</h2><p>Explorá la ciudad y encontrá ideas para tu próxima visita. Podés usar beneficios sin recibir recomendaciones.</p><ButtonLink href="/beneficios">Ver catálogo completo ↗</ButtonLink></div>
-      <div className="home-map"><iframe title="Mapa de Ushuaia" src="https://www.openstreetmap.org/export/embed.html?bbox=-68.36%2C-54.84%2C-68.25%2C-54.77&layer=mapnik" loading="lazy" referrerPolicy="no-referrer" /><p>Mapa general de Ushuaia © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>. No indica la ubicación de los negocios.</p></div>
+      <h2>Ushuaia, una parada a la vez.</h2>
+      <p>Encontrá comercios con beneficios y prepará tu próxima visita. Podés usar beneficios sin recibir recomendaciones.</p>
+      <HomePlaces />
     </section>
   </main>
 }

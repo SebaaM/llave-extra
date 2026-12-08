@@ -57,6 +57,7 @@ class ProviderWriteSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         with transaction.atomic():
             current = Provider.objects.select_for_update().get(pk=instance.pk)
+            validated_data = current.location_update(validated_data)
             for field, value in validated_data.items():
                 setattr(current, field, value)
             if validated_data:

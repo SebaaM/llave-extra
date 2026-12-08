@@ -5,6 +5,8 @@ export type PublicProvider = {
   address: string; hours: string; contact: string; map_url: string; website: string
   demo: boolean; image_url: string | null
 }
+export type PublicMapPlace = Pick<PublicProvider, 'id' | 'name' | 'category' | 'address' | 'hours' | 'contact' | 'website'> & { latitude: number; longitude: number }
+
 export type PublicBenefit = {
   id: string; title: string; description: string; conditions: string
   valid_from: string | null; valid_until: string | null; demo: boolean
@@ -20,6 +22,7 @@ export type NetworkPage = Page<NetworkItem> & { presentation: Presentation }
 
 export const catalogConfig = (signal?: AbortSignal) => api<{ enabled: boolean }>('/api/v1/catalog/config/', { auth: false, signal })
 export const catalogCategories = (signal?: AbortSignal) => api<{ results: string[] }>('/api/v1/catalog/categories/', { auth: false, signal })
+export const catalogMapPlaces = (signal?: AbortSignal) => api<{ results: PublicMapPlace[] }>('/api/v1/catalog/map/places/', { auth: false, credentials: 'omit', signal })
 export type CatalogOptions = { featured?: boolean; pageSize?: number; providerId?: string }
 export const catalogBenefits = (page = 1, search = '', category = '', signal?: AbortSignal, options: CatalogOptions = {}) => {
   const params = new URLSearchParams({ page: String(page) })

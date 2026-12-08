@@ -1,13 +1,29 @@
-import { useState } from 'react'
-import type { Consumption, Progress, Wallet } from './api'
+import { useMemo, useState } from 'react'
+import type { Consumption, PersonalDetails, Progress, Wallet } from './api'
 import { ProductLink } from './navigation'
-import { Passport } from './journey/Passport'
+import { Passport, VisitHistory } from './journey/Passport'
+import { TripProgress } from './journey/TripProgress'
 
-export function Trip({ wallet, progress, history, onRefresh }: { wallet: Wallet | null; progress: Progress | null; history: Consumption[]; onRefresh: () => void }) {
+function visitTime(visit: Consumption) {
+  const timestamp = Date.parse(visit.created_at)
+  return Number.isFinite(timestamp) ? timestamp : -Infinity
+}
+
+type TripProps = {
+  wallet: Wallet | null
+  progress: Progress | null
+  history: Consumption[]
+  historyPending?: boolean
+  personalDetails?: PersonalDetails | null
+  onRefresh: () => void
+}
+
+export function Trip({ wallet, progress, history, historyPending = false, personalDetails, onRefresh }: TripProps) {
   const [mode, setMode] = useState<'passport' | 'history'>('passport')
-  const validProgress = progress !== null && Number.isInteger(progress.total) && progress.total >= 0
-    && Number.isInteger(progress.target) && progress.target > 0
-  const remaining = validProgress ? Math.max(progress.target - progress.total, 0) : null
+  const orderedVisits = useMemo(
+    () => [...history].sort((left, right) => (visitTime(right) - visitTime(left)) || right.id.localeCompare(left.id)),
+    [history],
+  )
 
   return <main id="contenido" className="trip-page client-trip"><div className="content-width">
     <div className="trip-heading">
@@ -20,15 +36,7 @@ export function Trip({ wallet, progress, history, onRefresh }: { wallet: Wallet 
         <p>{!wallet ? 'Saldo todavía no disponible.' : wallet.redemptions_frozen ? 'El uso de créditos está pausado mientras se revisa tu cuenta.' : 'Créditos listos para usar.'}</p>
         <ProductLink href="/tienda" className="trip-shop-link">Explorar la tienda · Vista previa →</ProductLink>
       </section>
-      <section className="trip-progress" aria-label="Visitas válidas">
-        <span>VISITAS VÁLIDAS</span><strong>{progress?.total ?? '—'} <small>/ {progress?.target ?? '—'}</small></strong>
-        {validProgress ? <>
-          <progress aria-label="Progreso de visitas válidas" aria-valuetext={`${progress.total} visitas válidas; meta actual ${progress.target}.`} value={progress.total} max={progress.target} />
-          <p>{progress.completed ? 'Llegaste a la meta actual.' : `Progreso hacia la meta actual: ${progress.total} de ${progress.target}.`}</p>
-          <p>{remaining === 1 ? 'Te falta 1 visita para la meta actual.' : `Te faltan ${remaining} visitas para la meta actual.`}</p>
-        </> : <p>Progreso todavía no disponible.</p>}
-        <p>Gastar créditos no borra tus visitas.</p>
-      </section>
+      <TripProgress progress={progress} />
     </div>
     <section aria-labelledby="client-trip-visits">
       <div className="trip-history-head">
@@ -40,12 +48,10 @@ export function Trip({ wallet, progress, history, onRefresh }: { wallet: Wallet 
         <button type="button" aria-pressed={mode === 'history'} aria-controls="client-trip-records" onClick={() => setMode('history')}>Historial</button>
       </div>
       {history.length > 0 && <p className="client-trip-name-note">Los nombres de los comercios son los actuales.</p>}
-      <div id="client-trip-records" className={mode === 'history' ? 'client-trip-history' : 'client-trip-passport'}>
-        {history.length ? <Passport history={history} /> : <div className="product-empty">
-          <span aria-hidden="true">✳</span><h2>Tu primer sello todavía no llegó.</h2>
-          <p>Cuando registres una visita que cumpla las condiciones del beneficio, vas a encontrarla acá.</p>
-          <ProductLink className="button button-dark" href="/beneficios">Ver mis beneficios</ProductLink>
-        </div>}
+      <div id="client-trip-records">
+        {mode === 'passport'
+          ? <Passport history={orderedVisits} personalDetails={personalDetails} historyPending={historyPending} />
+          : <VisitHistory history={orderedVisits} pending={historyPending} />}
       </div>
     </section>
   </div></main>

@@ -99,7 +99,7 @@ class ResourceView(generics.GenericAPIView):
                                ("page", "page_size", "search", "role", "is_active", "email_verified", "status",
                                 "provider", "enabled", "state", "mode", "kind", "active", "product", "customer",
                                 "tourist", "collaborator", "created_from", "created_to", "current",
-                                "user_active", "stock", "resolved", "category", "availability", "price_mode", "ordering")])
+                                "user_active", "stock", "resolved", "category", "availability", "price_mode", "ordering", "location_pending")])
     def get(self, request, pk=None):
         if pk is not None:
             obj = get_object_or_404(self.queryset(), pk=pk)
@@ -117,7 +117,7 @@ class ResourceView(generics.GenericAPIView):
             value = request.query_params.get(name)
             if value is None or value == "":
                 continue
-            if name in ("is_active", "email_verified", "enabled", "active", "user_active", "featured"):
+            if name in ("is_active", "email_verified", "enabled", "active", "user_active", "featured", "location_pending"):
                 if value not in ("true", "false"):
                     raise ValidationError({name: "Usá true o false."})
                 value = value == "true"
@@ -296,8 +296,11 @@ class ProvidersView(ResourceView):
     model, read_serializer, write_serializer = Provider, ProviderReadSerializer, ProviderWriteSerializer
     resource, create_allowed, patch_allowed = "providers", True, True
     prefetched = ("memberships", "consumption_credential")
-    filters = {"status": "status"}
-    search_fields = ("name", "slug", "category", "contact")
+    filters = {"status": "status", "location_pending": "latitude__isnull"}
+    search_fields = ("name", "slug", "category", "contact", "address")
+
+    def patch_data(self, obj, data):
+        return obj.location_update(data)
 
 
 class BenefitsView(ResourceView):
@@ -366,7 +369,7 @@ class WalletsView(ResourceView):
 
 class AdjustmentsView(ResourceView):
     model, read_serializer, resource = AdjustmentCase, AdjustmentReadSerializer, "adjustments"
-    joins = ("consumption__tourist",)
+    joins = ("consumption__tourist__wallet", "milestoneaccount__milestone")
     filters = {"tourist": "consumption__tourist_id"}
     search_fields = ("consumption__tourist__email",)
 

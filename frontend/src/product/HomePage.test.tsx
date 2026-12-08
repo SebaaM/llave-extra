@@ -8,6 +8,7 @@ vi.mock('./useFeaturedCatalog', () => ({ useFeaturedCatalog: () => ({ ...catalog
 vi.mock('./useCatalogCategories', () => ({ useCatalogCategories: () => ({ categories: [' Café ', 'Paseos'], error: '', loading: false, retry: vi.fn() }) }))
 vi.mock('./NetworkCanvas', () => ({ NetworkCanvas: () => <section aria-label="Red">Red de negocios</section> }))
 vi.mock('./HomeBenefitPreview', () => ({ HomeBenefitPreview: () => <section aria-label="Propuestas del catálogo"><a href="/beneficios">Ver todos los beneficios</a></section> }))
+vi.mock('./map/HomePlaces', () => ({ HomePlaces: () => <div>Comercios en el mapa</div> }))
 const firstBenefit = catalog.data.results[0]
 afterEach(() => { cleanup(); catalog.enabled = true; catalog.loading = false; catalog.data.results = [firstBenefit] })
 

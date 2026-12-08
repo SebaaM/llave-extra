@@ -49,3 +49,15 @@ def require_admin_resource_version(instance, version):
              and all(char in "0123456789abcdef" for char in version))
     if not valid or not hmac.compare_digest(admin_resource_version(instance), version):
         raise Conflict("El registro cambió o falta su versión. Recargá antes de guardar.")
+
+
+def adjustment_version(case, balance, pending_bonus):
+    return signed_digest("admin-adjustment-version", {
+        "base": resource_version(case), "balance": balance, "pending_bonus": pending_bonus,
+    })
+
+
+def require_adjustment_version(case, balance, pending_bonus, version):
+    expected = adjustment_version(case, balance, pending_bonus)
+    if not isinstance(version, str) or not version.isascii() or not hmac.compare_digest(expected, version):
+        raise Conflict("El ajuste cambió o falta su versión. Recargá antes de resolverlo.")
