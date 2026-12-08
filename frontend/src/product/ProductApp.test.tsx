@@ -190,6 +190,38 @@ describe('Navegación del Cliente', () => {
 })
 
 describe('Sesión y cuenta del Cliente', () => {
+  it('carga Mi viaje una vez al restaurar y vuelve a consultar al regresar', async () => {
+    let finishMe!: (response: Response) => void
+    const reads: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo) => {
+      const url = new URL(String(input), window.location.origin).pathname
+      if (url === '/api/v1/auth/me/') return new Promise<Response>(resolve => { finishMe = resolve })
+      const auth = mockTouristAuth(url)
+      if (auth) return auth
+      if (url === '/api/v1/me/folders/') return json({ folders: [] })
+      if (/^\/api\/v1\/me\/(wallet|progress|consumptions)\/$/.test(url) || url === '/api/v1/auth/profile/') reads.push(url)
+      if (url === '/api/v1/me/wallet/') return json({ balance: 777, redemptions_frozen: false })
+      if (url === '/api/v1/me/progress/') return json({ total: 2, target: 5, completed: false })
+      if (url === '/api/v1/me/consumptions/') return json([])
+      if (url === '/api/v1/auth/profile/') return json({ first_name: 'Ana', last_name: 'López', complete: true })
+      return json({}, 404)
+    }))
+
+    const ProductApp = await prepareApp('/mi-viaje')
+    render(<ProductApp />)
+    await waitFor(() => expect(finishMe).toBeTypeOf('function'))
+    await act(async () => finishMe(json(tourist)))
+    expect(within(await screen.findByRole('region', { name: 'Créditos disponibles' })).getByText('777')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Ana López' })).toBeTruthy()
+    const paths = [...['wallet', 'progress', 'consumptions'].map(resource => `/api/v1/me/${resource}/`), '/api/v1/auth/profile/']
+    expect([...reads].sort()).toEqual([...paths].sort())
+
+    await act(async () => { setUrl('/tienda'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    expect([...reads].sort()).toEqual([...paths].sort())
+    await act(async () => { setUrl('/mi-viaje'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    expect([...reads].sort()).toEqual([...paths, ...paths].sort())
+  })
+
   it('vacía el estado de A al entrar con B y antes de esperar el logout remoto', async () => {
     let accountB = false
     let finishLogin!: (response: Response) => void
@@ -281,10 +313,13 @@ describe('Sesión y cuenta del Cliente', () => {
   it('retira los sellos de A y descarta su historial tardío después de entrar con B', async () => {
     let accountB = false
     let historyReadsA = 0
+    let profileReadsA = 0
+    let profileSignalA: AbortSignal | null | undefined
     let finishHistoryA!: (response: Response) => void
+    let finishProfileA!: (response: Response) => void
     const visitA = { id: 'visit-a', provider_id: 'p-a', provider_name: 'Comercio de la cuenta A', collaborator_id: null, award: 777, state: 'VALID', created_at: '2026-10-18T12:00:00Z' }
     const visitB = { ...visitA, id: 'visit-b', provider_id: 'p-b', provider_name: 'Comercio de la cuenta B', award: 22 }
-    vi.stubGlobal('fetch', vi.fn((input: URL | RequestInfo) => {
+    vi.stubGlobal('fetch', vi.fn((input: URL | RequestInfo, init?: RequestInit) => {
       const url = String(input)
       if (url.endsWith('/auth/csrf/')) return Promise.resolve(json({ csrfToken: 'csrf-producto' }))
       if (url.endsWith('/auth/refresh/')) return Promise.resolve(json({ access: 'access-a' }))
@@ -293,6 +328,13 @@ describe('Sesión y cuenta del Cliente', () => {
       if (url.endsWith('/me/folders/')) return Promise.resolve(json({ folders: [] }))
       if (url.endsWith('/me/wallet/')) return Promise.resolve(json({ balance: accountB ? 22 : 777, redemptions_frozen: false }))
       if (url.endsWith('/me/progress/')) return Promise.resolve(json({ total: accountB ? 1 : 2, target: 5, completed: false }))
+      if (url.endsWith('/auth/profile/')) {
+        if (accountB) return Promise.resolve(json({ first_name: 'Nombre', last_name: 'de B', complete: true }))
+        profileReadsA += 1
+        if (profileReadsA === 1) return Promise.resolve(json({ first_name: 'Nombre', last_name: 'de A', complete: true }))
+        profileSignalA = init?.signal
+        return new Promise<Response>(resolve => { finishProfileA = resolve })
+      }
       if (url.endsWith('/me/consumptions/')) {
         if (accountB) return Promise.resolve(json([visitB]))
         historyReadsA += 1
@@ -303,14 +345,21 @@ describe('Sesión y cuenta del Cliente', () => {
     }))
     const ProductApp = await prepareApp('/mi-viaje')
     render(<ProductApp />)
-    await screen.findByRole('heading', { name: visitA.provider_name })
+    await screen.findByRole('button', { name: new RegExp(visitA.provider_name) })
+    await screen.findByRole('heading', { name: 'Nombre de A' })
     fireEvent.click(screen.getByRole('button', { name: 'Historial' }))
     fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }))
     await waitFor(() => expect(finishHistoryA).toBeTypeOf('function'))
+    await waitFor(() => expect(finishProfileA).toBeTypeOf('function'))
     await act(async () => { setUrl('/ingresar'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    expect(profileSignalA?.aborted).toBe(true)
     await screen.findByRole('heading', { name: 'Qué bueno verte' })
     await submitLogin('b@example.test')
-    await screen.findByRole('heading', { name: visitB.provider_name })
+    await screen.findByRole('button', { name: new RegExp(visitB.provider_name) })
+    await screen.findByRole('heading', { name: 'Nombre de B' })
+    await act(async () => finishProfileA(json({ first_name: 'Nombre tardío', last_name: 'de A', complete: true })))
+    expect(screen.queryByText('Nombre tardío de A')).toBeNull()
+    expect(screen.queryByText('Nombre de A')).toBeNull()
     expect(screen.queryByText(visitA.provider_name)).toBeNull()
     expect(screen.queryByText('777')).toBeNull()
     expect(screen.getByRole('button', { name: 'Pasaporte' }).getAttribute('aria-pressed')).toBe('true')
@@ -320,6 +369,31 @@ describe('Sesión y cuenta del Cliente', () => {
     expect(screen.queryByText('Respuesta tardía privada de A')).toBeNull()
     expect(screen.queryByText(visitA.provider_name)).toBeNull()
     expect(screen.queryByText('777')).toBeNull()
+  })
+
+  it('conserva los sellos propios y el progreso si falla el perfil aunque el catálogo esté cerrado', async () => {
+    let finishProfile!: (response: Response) => void
+    const calls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo) => {
+      const path = new URL(String(input), window.location.origin).pathname
+      calls.push(path)
+      const auth = mockTouristAuth(path)
+      if (auth) return auth
+      if (path === '/api/v1/auth/profile/') return new Promise<Response>(resolve => { finishProfile = resolve })
+      if (path === '/api/v1/me/wallet/') return json({ balance: 17, redemptions_frozen: false })
+      if (path === '/api/v1/me/progress/') return json({ total: 1, target: 5, completed: false })
+      if (path === '/api/v1/me/consumptions/') return json([{ id: 'visit', provider_id: 'shop', provider_name: 'Comercio despublicado', collaborator_id: null, award: 17, state: 'VALID', created_at: '2026-10-18T12:00:00Z' }])
+      if (path.startsWith('/api/v1/catalog/')) return json({ detail: 'Catálogo cerrado' }, 403)
+      return json({}, 404)
+    }))
+    const ProductApp = await prepareApp('/mi-viaje')
+    render(<ProductApp />)
+    const stamp = await screen.findByRole('button', { name: /Comercio despublicado/ })
+    expect(screen.getByRole('progressbar', { name: 'Progreso de visitas válidas' }).getAttribute('value')).toBe('1')
+    await act(async () => finishProfile(json({ detail: 'Error en el perfil' }, 503)))
+    expect(screen.getByText(/No pudimos cargar tu nombre/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Comercio despublicado/ })).toBe(stamp)
+    expect(calls.some(path => path.startsWith('/api/v1/catalog/'))).toBe(false)
   })
 
   it('envía una sola verificación de email con un token de un solo uso bajo StrictMode', async () => {
@@ -591,8 +665,8 @@ describe('Validación de visitas del Cliente', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/mi-viaje'))
     await screen.findByRole('heading', { name: 'Tu pasaporte local.' })
     expect(screen.getByText('450')).toBeTruthy()
-    expect(screen.getByText((_content, element) => element?.tagName === 'SMALL' && element.textContent?.includes('/ 6') === true)).toBeTruthy()
-    expect(screen.getByText('Visita verificada')).toBeTruthy()
+    expect(screen.getByRole('progressbar', { name: 'Progreso de visitas válidas' }).getAttribute('max')).toBe('6')
+    expect(screen.getByRole('button', { name: /Visita verificada/ })).toBeTruthy()
   })
 
   it('acredita en modo directo sin carpeta y muestra historial con colaborador nulo', async () => {

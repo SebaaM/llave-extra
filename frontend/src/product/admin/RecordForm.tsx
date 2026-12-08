@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, currentSessionVersion, privateImage } from '../api'
+import { ProviderLocation } from './ProviderLocation'
 import { ProductLink } from '../navigation'
 import { messageOf } from '../shared'
 import { adminApi } from './api'
@@ -20,7 +21,7 @@ function initial(fields: readonly Field[], data: Row | null) {
 export function RecordForm({ resource, data, back, onSaved, onReload, onCancel }: { resource: Resource; data: Row | null; back: string; onSaved: (row: Row) => void; onReload?: () => Promise<Row>; onCancel?: () => void }) {
   const fields = (resource.fields ?? []).filter(field => data ? !field.createOnly : !field.editOnly)
   const identityFields = ['name', 'category', 'description']
-  const groups: { title: string; fields: readonly Field[]; note?: string }[] | null = resource.key === 'products' ? [
+  const groups: { title: string; fields: readonly Field[]; note?: string; location?: boolean }[] | null = resource.key === 'products' ? [
     { title: 'Datos del producto', fields: identityFields.flatMap(name => fields.filter(field => field.name === name)) },
     { title: 'Imagen', fields: fields.filter(field => field.name === 'image') },
     { title: 'Precios y publicación', fields: fields.filter(field => ['price_money', 'price_credits', 'active'].includes(field.name)) },
@@ -37,7 +38,7 @@ export function RecordForm({ resource, data, back, onSaved, onReload, onCancel }
     { title: 'Acceso de la cuenta', fields: fields.filter(field => field.name === 'is_active'), note: 'Desactivar la cuenta cierra sus sesiones y suspende el acceso.' },
   ] : resource.key === 'providers' ? [
     { title: 'Datos del negocio', fields: fields.filter(field => ['name', 'slug', 'category', 'description'].includes(field.name)) },
-    { title: 'Ubicación y contacto', fields: fields.filter(field => ['address', 'hours', 'contact', 'map_url', 'website'].includes(field.name)) },
+    { title: 'Ubicación y contacto', fields: fields.filter(field => ['address', 'hours', 'contact', 'map_url', 'website'].includes(field.name)), location: true },
     { title: 'Publicación e imagen', fields: fields.filter(field => ['status', 'image'].includes(field.name)) },
   ] : null
   const [values, setValues] = useState(() => initial(fields, data))
@@ -87,7 +88,7 @@ export function RecordForm({ resource, data, back, onSaved, onReload, onCancel }
       if (field.kind === 'file') continue
       if (data && JSON.stringify(values[field.name]) === JSON.stringify(baseline[field.name])) continue
       if (!data && values[field.name] === '' && !field.required) continue
-      body[field.name] = values[field.name] === '' && (field.kind === 'date' || field.kind === 'number' || field.kind === 'lookup') ? null : values[field.name]
+      body[field.name] = values[field.name] === '' && (field.kind === 'date' || field.kind === 'number' || field.kind === 'lookup' || field.kind === 'coordinate') ? null : values[field.name]
     }
     if (file) body.image = file
     else if (removeImage) body.image = null
@@ -125,12 +126,21 @@ export function RecordForm({ resource, data, back, onSaved, onReload, onCancel }
       {field.kind === 'textarea' ? <textarea {...accessibility} id={`${prefix}-${field.name}`} disabled={saving} rows={4} value={String(values[field.name] ?? '')} onChange={event => setValues(current => ({ ...current, [field.name]: event.target.value }))} />
         : field.kind === 'select' ? <select {...accessibility} id={`${prefix}-${field.name}`} disabled={saving} value={String(values[field.name] ?? field.options?.[0]?.[0] ?? '')} onChange={event => setValues(current => ({ ...current, [field.name]: event.target.value }))}>{field.options?.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select>
           : field.kind === 'boolean' ? <span className="admin-check"><input {...accessibility} id={`${prefix}-${field.name}`} disabled={saving} type="checkbox" checked={Boolean(values[field.name])} onChange={event => setValues(current => ({ ...current, [field.name]: event.target.checked }))} />{values[field.name] ? 'Sí' : 'No'}</span>
-            : <input {...accessibility} id={`${prefix}-${field.name}`} disabled={saving} type={field.kind ?? 'text'} step={field.kind === 'number' ? field.precision === 2 ? '0.01' : '1' : undefined} min={field.kind === 'number' ? 0 : undefined} required={field.required} value={String(values[field.name] ?? '')} onChange={event => setValues(current => ({ ...current, [field.name]: field.kind === 'number' && field.precision !== 2 ? (event.target.value === '' ? '' : Number(event.target.value)) : event.target.value }))} />}{feedback}
+            : <input {...accessibility} id={`${prefix}-${field.name}`} disabled={saving} type={field.kind === 'coordinate' ? 'text' : field.kind ?? 'text'} inputMode={field.kind === 'coordinate' ? 'decimal' : undefined} step={field.kind === 'number' ? field.precision === 2 ? '0.01' : '1' : undefined} min={field.kind === 'number' ? 0 : undefined} required={field.required} value={String(values[field.name] ?? '')} onChange={event => setValues(current => ({ ...current, [field.name]: field.kind === 'number' && field.precision !== 2 ? (event.target.value === '' ? '' : Number(event.target.value)) : event.target.value }))} />}{feedback}
     </div>})}</div>
   const title = data ? `Editar ${resource.singular.toLowerCase()}` : resource.key === 'product-categories' ? 'Nueva categoría' : `Nuevo ${resource.singular.toLowerCase()}`
   return <form className="admin-panel admin-form" onSubmit={submit}>
     <div className="admin-form-heading"><div>{resource.key !== 'benefits' && !isInventoryResource(resource.key) && !isDirectoryResource(resource.key) && <p className="eyebrow">{data ? 'EDITAR REGISTRO' : 'NUEVO REGISTRO'}</p>}<h2>{title}</h2></div>{onCancel ? <button type="button" className="button button-ghost" disabled={saving} onClick={onCancel}>Cancelar</button> : <ProductLink href={back}>Cancelar</ProductLink>}</div>
-    {groups ? groups.map(group => <fieldset className={`admin-form-section${group.note ? ' admin-sensitive-fieldset' : ''}`} key={group.title}><legend>{group.title}</legend>{group.note && <p>{group.note}</p>}{renderFields(group.fields)}</fieldset>) : renderFields(fields)}
+    {groups ? groups.map(group => <fieldset className={`admin-form-section${group.note ? ' admin-sensitive-fieldset' : ''}`} key={group.title}>
+      <legend>{group.title}</legend>
+      {group.note && <p>{group.note}</p>}
+      {renderFields(group.fields)}
+      {group.location && <ProviderLocation latitude={String(values.latitude ?? '')} longitude={String(values.longitude ?? '')}
+        address={String(values.address ?? '')} addressChanged={Boolean(data && values.address !== baseline.address)} disabled={saving}
+        onChange={(latitude, longitude) => setValues(current => ({ ...current, latitude, longitude }))}>
+        {renderFields(fields.filter(field => field.kind === 'coordinate'))}
+      </ProviderLocation>}
+    </fieldset>) : renderFields(fields)}
     {stale && <Status error>La ficha cambió mientras editabas. Tus datos siguen aquí; compará con la versión actual antes de guardar.</Status>}{stale && <button type="button" disabled={saving} className="button button-ghost" onClick={() => void reloadCurrent()}>Descartar cambios y cargar ficha actual</button>}
     <ErrorSummary errors={errors} />{error && <Status error>{error}</Status>}{conflict && !stale && <button type="button" disabled={saving} className="button button-ghost" onClick={() => void reloadCurrent()}>Descartar cambios y cargar ficha actual</button>}{saved && <Status>Los cambios se guardaron.</Status>}
     <div className="admin-actions"><button className="button button-orange" disabled={saving || stale || (Boolean(data) && !dirty)}>{saving ? 'Guardando…' : 'Guardar cambios'}</button>{data && !dirty && <span className="admin-muted">No hay cambios sin guardar.</span>}</div>

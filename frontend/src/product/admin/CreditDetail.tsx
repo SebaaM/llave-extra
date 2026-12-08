@@ -97,6 +97,7 @@ export function CreditDetail({ kind, data, base, search, editing, refreshing, re
         {wallet && <div><dt>Saldo actual</dt><dd><CreditAmount value={data.balance} /></dd></div>}
         {adjustment && <>
           <div><dt>Faltante inicial</dt><dd><CreditAmount value={data.shortfall} /></dd></div>
+          {pending && typeof data.available_balance === 'number' && <div><dt>Saldo actual</dt><dd><CreditAmount value={data.available_balance} /></dd></div>}
           <div><dt>Fecha de apertura</dt><dd>{formatValue(data.created_at)}</dd></div>
           {!pending && <div><dt>Resolución</dt><dd>{formatValue(data.resolution)}</dd></div>}
         </>}
@@ -129,7 +130,10 @@ export function CreditDetail({ kind, data, base, search, editing, refreshing, re
     </section>}
     {adjustment && <section className="admin-panel admin-order-actions" id="acciones" tabIndex={-1} aria-labelledby="credit-adjustment-title">
       <h2 id="credit-adjustment-title">{pending ? 'Resolución del ajuste' : 'Detalle de la resolución'}</h2>
-      {pending ? <p>El faltante corresponde a la fecha de apertura. Al resolver se comprueba el saldo vigente del Cliente.</p> : <DetailFields data={data} names={['resolved_at', 'funded_amount', 'forgiven_amount', 'resolution_reason', 'resolved_by']} />}
+      {pending && <p>El faltante corresponde a la fecha de apertura. Al resolver se comprueba el saldo vigente del Cliente.</p>}
+      <DetailFields data={data} names={pending
+        ? ['base_amount', 'bonus_amount', 'pending_bonus']
+        : ['base_amount', 'bonus_amount', 'resolved_at', 'funded_amount', 'forgiven_amount', 'resolution_reason', 'resolved_by']} />
       <RecordActions resource={kind} data={data} onSuccess={onAction} separateSensitive />
     </section>}
     {(rule || consumption) && <RecordActions resource={kind} data={data} onSuccess={onAction} separateSensitive />}

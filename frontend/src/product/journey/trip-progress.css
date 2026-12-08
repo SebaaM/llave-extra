@@ -1,0 +1,83 @@
+.product-shell .trip-milestone-progress h2 {
+  margin: 0;
+  color: var(--client-ink);
+  font: 750 1.1rem/1.35 Montserrat, sans-serif;
+}
+
+.product-shell .trip-milestone-progress .trip-milestone-count {
+  margin: 14px 0 0;
+  color: var(--client-ink);
+  font: 700 1.05rem/1.35 Montserrat, sans-serif;
+}
+
+.trip-milestone-count b { font-size: 2.2rem; }
+.product-shell .trip-milestone-progress .trip-milestone-next { margin: 3px 0 13px; font-size: .9rem; font-weight: 700; }
+.trip-milestone-track { position: relative; margin: 0 7px; }
+
+.product-shell .trip-milestone-track progress {
+  appearance: none;
+  display: block;
+  height: 9px;
+  border: 0;
+  border-radius: 9px;
+  background: #e6e9e2;
+  color: var(--client-petrol);
+  overflow: hidden;
+}
+
+.trip-milestone-track progress::-webkit-progress-bar { background: #e6e9e2; }
+.trip-milestone-track progress::-webkit-progress-value { background: var(--client-petrol); }
+.trip-milestone-track progress::-moz-progress-bar { background: var(--client-petrol); }
+
+.trip-milestone-mark {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--client-petrol);
+  border-radius: 50%;
+  background: white;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.trip-milestone-mark[data-state="awarded"] { background: var(--client-petrol); border-color: white; }
+.trip-milestone-mark:is([data-state="pending"], [data-state="review"]) { background: #f7b16b; }
+.trip-milestone-mark button {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+@media (min-width: 900px) {
+  .trip-milestone-mark button { display: block; }
+  .trip-milestone-mark button:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 2px var(--client-petrol); }
+}
+
+.product-shell .trip-milestone-progress .trip-milestone-notice { margin: 13px 0 0; color: #72402a; }
+.product-shell .trip-milestone-progress .trip-milestone-note { margin: 11px 0 0; color: var(--client-muted); }
+.trip-milestone-detail { margin-top: 12px; }
+.trip-milestone-detail summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--client-petrol); font-weight: 700; }
+.trip-milestone-detail summary:focus-visible { outline: 3px solid var(--client-petrol); outline-offset: 4px; }
+.trip-milestone-detail ul { margin: 0; padding: 0; list-style: none; }
+.trip-milestone-detail li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-top: 1px solid var(--client-border);
+  font-size: .82rem;
+}
+.trip-milestone-detail li span:first-child { font-weight: 700; }
+.trip-milestone-detail li span:last-child { margin-inline-start: auto; color: var(--client-muted); }

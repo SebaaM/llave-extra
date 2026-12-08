@@ -2,6 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import Q
 
@@ -27,6 +28,10 @@ class Provider(models.Model):
     hours = models.CharField("Horario", max_length=250, blank=True)
     contact = models.CharField("Contacto", max_length=150, blank=True)
     map_url = models.URLField("Enlace al mapa", blank=True)
+    latitude = models.DecimalField("Latitud", max_digits=8, decimal_places=5, null=True, blank=True,
+                                   validators=[MinValueValidator(-90), MaxValueValidator(90)])
+    longitude = models.DecimalField("Longitud", max_digits=8, decimal_places=5, null=True, blank=True,
+                                    validators=[MinValueValidator(-180), MaxValueValidator(180)])
     website = models.URLField("Sitio web", blank=True)
     image = models.ImageField("Imagen", upload_to=private_image_path, storage=private_storage, validators=[validate_private_image], blank=True)
     status = models.CharField("Estado", max_length=12, choices=Publication.choices, default=Publication.DRAFT)
@@ -36,9 +41,24 @@ class Provider(models.Model):
     class Meta:
         verbose_name = "Prestador"
         verbose_name_plural = "Prestadores"
+        constraints = [
+            models.CheckConstraint(
+                condition=(Q(latitude__isnull=True, longitude__isnull=True)
+                           | Q(latitude__isnull=False, longitude__isnull=False,
+                               latitude__gte=-90, latitude__lte=90, longitude__gte=-180, longitude__lte=180)),
+                name="provider_coordinates_pair_in_range",
+                violation_error_message="Indicá latitud y longitud válidas juntas.",
+            ),
+        ]
 
     def __str__(self):
         return self.name
+
+    def location_update(self, data):
+        if (self.latitude is not None and "address" in data and data["address"] != self.address
+                and "latitude" not in data and "longitude" not in data):
+            return {**data, "latitude": None, "longitude": None}
+        return data
 
     def save(self, *args, **kwargs):
         with transaction.atomic():

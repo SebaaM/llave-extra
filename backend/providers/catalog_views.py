@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import permissions, serializers
@@ -10,7 +10,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .catalog import catalog_benefits, catalog_enabled
-from .catalog_serializers import PublicBenefitSerializer
+from .catalog_serializers import PublicBenefitSerializer, PublicMapPlaceSerializer
+from .models import Provider
 from .views import PRIVATE_IMAGE_RESPONSES, private_file
 
 PublicBenefitPageSerializer = inline_serializer(
@@ -118,6 +119,23 @@ class CatalogCategoriesView(APIView):
             if category and category.strip()
         )
         return Response({"results": sorted(categories, key=lambda value: (value.casefold(), value))})
+
+
+class CatalogMapPlacesView(APIView):
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(
+        operation_id="catalog_map_places_list",
+        description="Todos los prestadores con ubicación confirmada y beneficios públicos vigentes.",
+        responses=inline_serializer("PublicMapPlaces", fields={"results": PublicMapPlaceSerializer(many=True)}),
+    )
+    def get(self, request):
+        active_benefits = catalog_benefits().filter(provider_id=OuterRef("pk"))
+        places = Provider.objects.filter(
+            Exists(active_benefits), latitude__isnull=False, longitude__isnull=False,
+        ).order_by("name", "pk") if catalog_enabled() else Provider.objects.none()
+        return Response({"results": PublicMapPlaceSerializer(places, many=True).data})
 
 
 class CatalogBenefitView(APIView):

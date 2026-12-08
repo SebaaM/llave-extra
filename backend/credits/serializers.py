@@ -55,10 +55,17 @@ class WalletResponseSerializer(serializers.Serializer):
     redemptions_frozen = serializers.BooleanField()
 
 
+class MilestoneProgressSerializer(serializers.Serializer):
+    visits = serializers.IntegerField()
+    credits = serializers.IntegerField()
+    status = serializers.ChoiceField(choices=("upcoming", "pending", "awarded", "review"))
+
+
 class ProgressResponseSerializer(serializers.Serializer):
     total = serializers.IntegerField()
     target = serializers.IntegerField()
     completed = serializers.BooleanField()
+    milestones = MilestoneProgressSerializer(many=True)
 
 
 class ProviderCredentialResponseSerializer(serializers.Serializer):

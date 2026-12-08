@@ -9,6 +9,7 @@ export function formatValue(value: unknown, field?: string): ReactNode {
     return <dl className="admin-nested">{names.filter(name => name in data).map(name => <div key={name}><dt>{fieldLabels[name]}</dt><dd>{formatValue(data[name], name)}</dd></div>)}</dl>
   }
   if (field === 'changed_fields' && Array.isArray(value)) return value.map(name => fieldLabels[String(name)] ?? 'Otro campo').join(', ')
+  if (field === 'location_pending' && typeof value === 'boolean') return value ? 'Ubicación pendiente' : 'Ubicación confirmada'
   if (typeof value === 'boolean') return value ? 'Sí' : 'No'
   if (typeof value === 'string') {
     if (stateLabels[value]) return stateLabels[value]

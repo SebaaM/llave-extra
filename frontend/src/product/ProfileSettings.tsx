@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { api, currentSessionVersion } from './api'
-import type { User } from './api'
+import { api, currentSessionVersion, profilePath } from './api'
+import type { PersonalDetails, User } from './api'
 import { messageOf } from './shared'
 import './profile-settings.css'
 
 type Props = { user: User; notice: string; onResend: () => Promise<void> }
-type PersonalDetails = { first_name: string; last_name: string; complete: boolean }
 type BankDetails = { configured: boolean; cbu_masked: string | null; alias_masked: string | null }
 type LoadResult<T> = { data: T; error?: never } | { data?: never; error: string }
-const profilePath = '/api/v1/auth/profile/'
 const bankPath = '/api/v1/auth/bank-details/'
 
 function useAccountRequest() {

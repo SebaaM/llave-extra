@@ -1,0 +1,306 @@
+.passport-reader {
+  --passport-paper: #fffaf0;
+  --passport-cover: #17484b;
+  --passport-rule: #cabda7;
+  --passport-muted: #615747;
+  color: #302b22;
+}
+
+.passport-binding {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  isolation: isolate;
+  border: 7px solid var(--passport-cover);
+  border-bottom-width: 11px;
+  border-radius: 13px 13px 19px 19px;
+  background: var(--passport-paper);
+  box-shadow: 0 9px 19px #31241926;
+}
+
+.passport-binding::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 50%;
+  width: 27px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, #4a351b33 48%, #fffcf7a0 51%, transparent);
+  pointer-events: none;
+  content: '';
+}
+
+.passport-folio {
+  display: flex;
+  min-width: 0;
+  min-height: 24rem;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(1.2rem, 3.5vw, 3rem);
+  padding-bottom: 0.8rem;
+  background:
+    radial-gradient(ellipse at 5% 0%, #e9d5b237, transparent 78%),
+    radial-gradient(circle at center, #83715122 .45px, transparent .55px) 0 0 / 5px 5px,
+    var(--passport-paper);
+  overflow-wrap: anywhere;
+}
+
+.passport-folio:focus-visible,
+.passport-visit-detail h3:focus-visible,
+.passport-binding:focus-visible {
+  outline: 2px solid var(--passport-cover);
+  outline-offset: -3px;
+}
+
+.passport-identity {
+  width: 100%;
+  padding-block: 1rem;
+  border-block: 1px solid var(--passport-rule);
+}
+
+.passport-identity-title {
+  margin: 0;
+  color: var(--passport-cover);
+  font: 750 .94rem/1.5 Montserrat, sans-serif;
+}
+
+.passport-identity h3 {
+  margin: .5rem 0;
+  color: var(--passport-cover);
+  font: 800 clamp(1.8rem, 4.6vw, 3.85rem)/1.05 Montserrat, sans-serif;
+  letter-spacing: -.035em;
+}
+
+.passport-identity p:not(.passport-identity-title),
+.passport-first-stamp p {
+  margin: .65rem 0 0;
+  color: var(--passport-muted);
+  font-size: .9rem;
+  line-height: 1.55;
+}
+
+.passport-identity .inline-link,
+.passport-first-stamp .inline-link {
+  color: var(--passport-cover);
+}
+
+.passport-identity-count {
+  font-weight: 700;
+}
+
+.passport-first-stamp {
+  margin-top: 1.25rem;
+}
+
+.passport-first-stamp h3 {
+  margin: 0;
+  font: 750 1.13rem/1.3 Montserrat, sans-serif;
+}
+
+.passport-folio > .button {
+  margin-top: 1.25rem;
+}
+
+.passport-folio-title {
+  width: 100%;
+  border-bottom: 1px solid var(--passport-rule);
+  margin: 0;
+  padding-bottom: .7rem;
+  color: var(--passport-cover);
+  font: 750 1rem/1.3 Montserrat, sans-serif;
+}
+
+.passport-stamps {
+  display: grid;
+  width: 100%;
+  gap: .125rem;
+  margin: .5rem 0 .8rem;
+  padding: 0;
+  list-style: none;
+}
+
+.passport-stamp {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: .15rem .8rem;
+  align-items: center;
+  padding: .58rem .25rem;
+  border: 0;
+  border-bottom: 1px dashed var(--passport-rule);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.passport-stamp:hover,
+.passport-stamp[aria-expanded="true"] {
+  background: #e8d9bc62;
+}
+
+.passport-stamp-caption {
+  display: grid;
+  min-width: 0;
+  gap: .15rem;
+  overflow-wrap: anywhere;
+}
+
+.passport-stamp-caption strong {
+  font: 750 1rem/1.35 Montserrat, sans-serif;
+}
+
+.passport-stamp-caption > span {
+  color: var(--passport-muted);
+  font-size: .82rem;
+  line-height: 1.4;
+}
+
+.passport-impression {
+  display: grid;
+  width: 3.6rem;
+  min-height: 3.45rem;
+  grid-row: span 2;
+  place-content: center;
+  justify-items: center;
+  border: 3px double currentColor;
+  border-radius: 50%;
+  color: #285952;
+  font: 800 1.12rem/1 Montserrat, sans-serif;
+  transform: rotate(-7deg);
+}
+
+.passport-impression svg {
+  width: 1.3rem;
+  height: .82rem;
+}
+
+.passport-impression-shield {
+  border-radius: 25% 25% 45% 45%;
+  color: #325971;
+  transform: rotate(5deg);
+}
+
+.passport-impression-ticket {
+  border-radius: .3rem;
+  color: #805017;
+  transform: rotate(-4deg);
+}
+
+.passport-stamp-annulled .passport-impression,
+.passport-overprint {
+  color: #8b3c2f;
+}
+
+.passport-overprint {
+  grid-column: 2;
+  justify-self: start;
+  border: 1px solid currentColor;
+  border-radius: .14rem;
+  padding: .17rem .32rem;
+  font-size: .69rem;
+  font-weight: 800;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+}
+
+.passport-folio-number {
+  align-self: flex-end;
+  margin-top: auto;
+  color: var(--passport-muted);
+  font-size: .77rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.passport-folio:nth-child(even) .passport-folio-number {
+  align-self: flex-start;
+}
+
+.passport-folio-reverse {
+  background: #f7edde;
+}
+
+.passport-pagination {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .6rem;
+  margin-top: 1rem;
+}
+
+.passport-pagination p {
+  margin: 0;
+  color: var(--passport-muted);
+  font-size: .84rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.passport-pagination .button {
+  min-height: 44px;
+  padding-inline: clamp(.6rem, 2vw, 1.2rem);
+}
+
+.passport-pagination button[aria-disabled="true"] {
+  color: var(--passport-muted);
+  border-color: var(--passport-rule);
+  cursor: default;
+}
+
+.passport-visit-detail {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: .75rem 1.5rem;
+  margin-top: 1rem;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  border-top: 1px solid var(--passport-rule);
+  background: var(--passport-paper);
+  overflow-wrap: anywhere;
+}
+
+.passport-visit-detail h3 {
+  margin: 0;
+  color: var(--passport-cover);
+}
+
+.passport-visit-detail dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.5rem;
+  margin: .7rem 0 0;
+}
+
+.passport-visit-detail dt {
+  color: var(--passport-muted);
+  font-size: .79rem;
+}
+
+.passport-visit-detail dd {
+  margin: .1rem 0 0;
+  font-weight: 700;
+}
+
+.passport-visit-detail p {
+  margin-bottom: 0;
+}
+
+.passport-binding[data-spread="false"] {
+  grid-template-columns: minmax(0, 1fr);
+  border-width: 5px;
+  border-bottom-width: 9px;
+}
+
+.passport-binding[data-spread="false"]::after {
+  inset-inline-start: 0;
+  width: 9px;
+  transform: none;
+  background: linear-gradient(90deg, #4a351b2e, transparent);
+}
+
+.passport-binding[data-spread="false"] .passport-folio {
+  min-height: 21rem;
+}

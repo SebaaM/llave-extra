@@ -21,6 +21,7 @@ from .models import (
     Consumption,
     ConsumptionIdempotency,
     CreditPolicy,
+    MilestoneAccount,
     ProviderConsumptionCredential,
     ProviderCreditRule,
     Wallet,
@@ -161,6 +162,8 @@ def award_consumption(user: User, folder_id, qr_token: str, pin: str, key: str, 
                       benefit_id=None):
     from commissions.services import record_referral
 
+    from .milestones import grant_eligible, valid_visits
+
     digest = _fingerprint(folder_id, qr_token, pin, benefit_id)
     with transaction.atomic():
         actor = User.objects.select_for_update().get(pk=user.pk)
@@ -211,6 +214,8 @@ def award_consumption(user: User, folder_id, qr_token: str, pin: str, key: str, 
             if award:
                 credit_wallet(actor.pk, award, f"consumption:{consumption.pk}:earn")
             wallet = _wallet_locked(actor.pk)
+            if policy.revision:
+                grant_eligible(wallet, valid_visits(actor.pk))
             response = {"id": str(consumption.pk), "provider_id": str(provider.pk),
                         "collaborator_id": str(profile.pk) if profile is not None else None, "award": award,
                         "balance": wallet.balance, "state": consumption.state,
@@ -228,6 +233,8 @@ def _require_admin(actor: User):
 def annul_consumption(consumption_id, actor: User, reason: str) -> AdjustmentCase | None:
     from commissions.services import record_annulment
 
+    from .milestones import reverse_visit
+
     _require_admin(actor)
     if not reason.strip():
         raise ValidationError({"reason": "Indicá el motivo"})
@@ -244,18 +251,12 @@ def annul_consumption(consumption_id, actor: User, reason: str) -> AdjustmentCas
         consumption.annul_reason = reason.strip()
         consumption.save(update_fields=["state", "annulled_at", "annulled_by", "annul_reason"])
         record_annulment(consumption, actor, reason.strip())
-        if wallet.balance >= consumption.award:
-            _entry(wallet, WalletEntry.Kind.REVERSAL, -consumption.award,
-                   f"consumption:{consumption.pk}:reversal")
-            return None
-        case = AdjustmentCase.objects.create(consumption=consumption,
-                                             shortfall=consumption.award - wallet.balance)
-        wallet.redemptions_frozen = True
-        wallet.save(update_fields=["redemptions_frozen"])
-        return case
+        return reverse_visit(wallet, consumption)
 
 
-def resolve_adjustment(case_id, actor: User, resolution: str, reason: str) -> AdjustmentCase:
+def resolve_adjustment(case_id, actor: User, resolution: str, reason: str, *, check_version=None) -> AdjustmentCase:
+    from .milestones import adjustment_entitlement, close_bonus, settle_bonus
+
     _require_admin(actor)
     if not reason.strip() or resolution not in AdjustmentCase.Resolution.values:
         raise ValidationError("Resolución y motivo obligatorios")
@@ -266,7 +267,18 @@ def resolve_adjustment(case_id, actor: User, resolution: str, reason: str) -> Ad
         case = AdjustmentCase.objects.select_for_update().select_related("consumption").get(pk=case_id)
         if case.resolved_at:
             raise Conflict("El ajuste ya fue resuelto")
-        award = case.consumption.award
+        account = None
+        if case.bonus_amount:
+            if not case.pending_bonus:
+                CreditPolicy.objects.select_for_update().get(singleton=1)
+            account = MilestoneAccount.objects.select_related("milestone").get(review=case)
+        pending_bonus = adjustment_entitlement(case, account)
+        if check_version is not None:
+            check_version(case, wallet.balance, pending_bonus)
+        case.pending_bonus = pending_bonus
+        if account:
+            settle_bonus(wallet, case, account)
+        award = case.consumption.award + case.bonus_amount
         shortfall = max(award - wallet.balance, 0)
         if resolution == AdjustmentCase.Resolution.REVERSAL:
             if shortfall:
@@ -276,18 +288,16 @@ def resolve_adjustment(case_id, actor: User, resolution: str, reason: str) -> Ad
                    f"adjustment:{case.pk}:funding")
             case.funded_amount = shortfall
         if resolution == AdjustmentCase.Resolution.FORGIVEN:
-            if wallet.balance:
-                _entry(wallet, WalletEntry.Kind.REVERSAL, -min(wallet.balance, award),
-                       f"consumption:{case.consumption_id}:reversal")
             case.forgiven_amount = shortfall
-        else:
-            _entry(wallet, WalletEntry.Kind.REVERSAL, -award,
-                   f"consumption:{case.consumption_id}:reversal")
+        _entry(wallet, WalletEntry.Kind.REVERSAL, -min(wallet.balance, case.consumption.award),
+               f"consumption:{case.consumption_id}:reversal")
+        if account:
+            close_bonus(wallet, account, case)
         case.resolution = resolution
         case.resolution_reason = reason.strip()
         case.resolved_at = timezone.now()
         case.resolved_by = actor
-        case.save(update_fields=["funded_amount", "forgiven_amount", "resolution",
+        case.save(update_fields=["funded_amount", "forgiven_amount", "pending_bonus", "resolution",
                                  "resolution_reason", "resolved_at", "resolved_by"])
         wallet.redemptions_frozen = AdjustmentCase.objects.filter(
             consumption__tourist_id=tourist_id, resolved_at__isnull=True).exclude(pk=case.pk).exists()

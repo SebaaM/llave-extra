@@ -1,5 +1,7 @@
 # E4: consumos, progreso y créditos
 
+El [plan de pasaporte e hitos](../superpowers/plans/2026-12-04-pasaporte-hitos-y-mapa.md) amplía la meta y el libro de E4 con bonos configurables, acreditación retroactiva y ajustes de cada ciclo. Las reglas a continuación describen la entrega original.
+
 ## Regla de negocio
 
 Cliente es el nombre de producto del rol técnico `TOURIST`. Solo un Cliente activo y con email verificado puede acreditar el consumo de un Prestador publicado que tenga al menos un beneficio publicado y vigente. El consumo directo no requiere carpeta y conserva `collaborator_id=null`. Si el Cliente aporta `folder_id`, la referencia debe seguir vigente y el Prestador debe pertenecer a esa carpeta; una referencia inválida nunca se convierte en consumo directo. El QR del Colaborador concede acceso a la carpeta; el QR del Prestador identifica el comercio para un consumo y exige además su PIN fijo. Ninguno de los dos reemplaza el inicio de sesión. El interruptor del catálogo público solo controla su visibilidad y no bloquea consumos presenciales.

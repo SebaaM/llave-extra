@@ -1,5 +1,11 @@
 # Contexto y decisiones
 
+## Pasaporte, hitos y mapa · 07/12/2026
+
+«Mi viaje» muestra el nombre del perfil y los sellos en hojas de tres. El historial sigue disponible como vista compacta. La barra usa la meta y los estados de cada hito de la API privada.
+
+El Administrador publica umbrales y bonos desde la configuración de créditos. Los clientes que ya califican reciben el bono por un lote durable. Cada ciclo queda en el libro de movimientos, y caer por debajo del hito al anular una visita lo revierte o abre un ajuste. Recuperar el umbral puede acreditar un nuevo ciclo. El mapa del inicio muestra negocios con ubicación confirmada que cumplen la política pública del catálogo. [Plan](docs/superpowers/plans/2026-12-04-pasaporte-hitos-y-mapa.md) · [Guía de gestión](docs/panel-administracion.md) · [Verificación](docs/verification/23-pasaporte-hitos-y-mapa.md).
+
 ## Rediseño de Administración — 04/12/2026
 
 Comisiones incorpora una bandeja operativa, ficha con historial y gráfico de importes aprobados pendientes por etapa. La ficha contiene una conversación compartida por Prestador, Colaborador y Administrador, y un seguimiento exclusivo de Administración con notas y próxima revisión. Los avisos dentro del panel funcionan con independencia del correo. El correo requiere la preferencia personal y el interruptor global habilitados, y se procesa desde una cola separada de la operación financiera. [Guía](docs/panel-administracion.md#comisiones-por-consumos-referidos) · [API](docs/api.md#acreditación-referida-y-comisiones).

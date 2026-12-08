@@ -18,6 +18,7 @@ from referrals.access import active_folder_access
 from referrals.models import CollaboratorProfile
 from referrals.views import private
 
+from .milestones import progress, valid_visits
 from .models import Consumption, CreditPolicy, ProviderConsumptionCredential, Wallet
 from .serializers import (
     ConsumptionHistorySerializer,
@@ -122,7 +123,7 @@ class MyConsumptionsView(APIView):
     @extend_schema(responses={200: ConsumptionHistorySerializer(many=True)})
     def get(self, request):
         customer(request.user)
-        items = Consumption.objects.filter(tourist=request.user).select_related("provider").order_by("-created_at")
+        items = Consumption.objects.filter(tourist=request.user).select_related("provider").order_by("-created_at", "-pk")
         return private_response([{"id": str(item.pk), "provider_id": str(item.provider_id),
                                   "provider_name": item.provider.name,
                                   "collaborator_id": str(item.collaborator_id) if item.collaborator_id else None,
@@ -137,9 +138,10 @@ class ProgressView(APIView):
     @extend_schema(responses={200: ProgressResponseSerializer})
     def get(self, request):
         customer(request.user)
-        policy, _ = CreditPolicy.objects.get_or_create(singleton=1)
-        total = Consumption.objects.filter(tourist=request.user, state=Consumption.State.VALID).count()
+        policy = CreditPolicy.objects.filter(pk=1).first() or CreditPolicy()
+        total = valid_visits(request.user.pk)
         return private_response({"total": total, "target": policy.target_visits,
+                                 "milestones": progress(request.user.pk, total),
                                  "completed": total >= policy.target_visits})
 
 

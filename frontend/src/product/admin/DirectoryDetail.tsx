@@ -5,7 +5,7 @@ import { PrivateQr, RecordActions } from './Actions'
 import { adminApi } from './api'
 import { clientIsActive, onboardingLink, personName } from './directory'
 import type { DirectoryResource } from './directory'
-import { DirectoryState } from './DirectoryTable'
+import { DirectoryState, ProviderLocationState } from './DirectoryTable'
 import { formatValue } from './formatValue'
 import { useAdminLoad } from './hooks'
 import type { Row } from './types'
@@ -78,7 +78,11 @@ export function DirectoryDetail({ kind, id, data, search, editor, media, editing
       </div>
       <dl className="admin-directory-summary">
         {user && <><div><dt>Rol</dt><dd>{formatValue(data.role)}</dd></div><div><dt>Email</dt><dd><DirectoryState value={data.email_verified} positive="Verificado" neutral="Pendiente de verificación" inactive="attention" /></dd></div></>}
-        {provider && <><div><dt>Categoría</dt><dd>{formatValue(data.category)}</dd></div><div><dt>Usuarios asignados</dt><dd>{formatValue(assigned?.length)}</dd></div></>}
+        {provider && <>
+          <div><dt>Categoría</dt><dd>{formatValue(data.category)}</dd></div>
+          <div><dt>Ubicación en el mapa</dt><dd><ProviderLocationState pending={data.location_pending} /></dd></div>
+          <div><dt>Usuarios asignados</dt><dd>{formatValue(assigned?.length)}</dd></div>
+        </>}
         {collaborator && <><div><dt>Título de la red</dt><dd>{formatValue(data.network_title)}</dd></div><div><dt>Beneficios seleccionados</dt><dd>{formatValue(benefits)}</dd></div></>}
       </dl>
       {!user && <nav className="admin-related-links admin-directory-index" aria-label="Partes de la ficha">
@@ -107,7 +111,7 @@ export function DirectoryDetail({ kind, id, data, search, editor, media, editing
     {!user && <section className="admin-panel admin-directory-information" aria-labelledby="directory-information-title">
       <h2 id="directory-information-title">{provider ? 'Datos del negocio' : 'Presentación de la red'}</h2>
       {typeof data.description === 'string' && data.description && <p>{data.description}</p>}
-      <DetailFields data={data} names={provider ? ['address', 'hours', 'contact', 'map_url', 'website', 'provenance', 'demo'] : ['network_layout', 'network_theme', 'network_background', 'network_page_size', 'network_interval_seconds']} />
+      <DetailFields data={data} names={provider ? ['address', 'latitude', 'longitude', 'hours', 'contact', 'map_url', 'website', 'provenance', 'demo'] : ['network_layout', 'network_theme', 'network_background', 'network_page_size', 'network_interval_seconds']} />
       {media}
     </section>}
   </>

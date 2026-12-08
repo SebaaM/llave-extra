@@ -5,8 +5,15 @@ export type Benefit = { id: string; title: string; description: string; conditio
 // Nombre actual del comercio en lectura propia; puede faltar en respuestas anteriores.
 export type Consumption = { id: string; provider_id: string; provider_name?: string | null; collaborator_id: string | null; award: number; state: string; created_at: string }
 export type ConsumptionResult = Consumption & { balance: number }
+export type PersonalDetails = { first_name: string; last_name: string; complete: boolean }
+export const profilePath = '/api/v1/auth/profile/'
 export type Wallet = { balance: number; redemptions_frozen: boolean }
-export type Progress = { total: number; target: number; completed: boolean }
+export type ProgressMilestone = {
+  visits: number
+  credits: number
+  status: 'upcoming' | 'pending' | 'awarded' | 'review'
+}
+export type Progress = { total: number; target: number; completed: boolean; milestones?: ProgressMilestone[] }
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly payload?: unknown) { super(message); this.name = 'ApiError' }

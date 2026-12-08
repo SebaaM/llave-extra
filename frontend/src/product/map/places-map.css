@@ -1,0 +1,134 @@
+.home-explore:has(.home-places) {
+  display: block;
+}
+.home-explore:has(.home-places) h2 {
+  margin: 0 0 .65rem;
+  letter-spacing: -.04em;
+}
+.home-places {
+  margin-top: 1.75rem;
+  border: 1px solid #b8c9c4;
+  background: #f8fbf9;
+}
+.home-places > p,
+.places-empty {
+  padding: 1rem 1.25rem;
+}
+.home-places-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.places-canvas {
+  min-width: 0;
+  background: #dbe7e2;
+}
+.places-map {
+  min-height: 22rem;
+  isolation: isolate;
+}
+.places-map-note {
+  margin: 0;
+  padding: .65rem 1rem;
+  color: #294d48;
+}
+.places-detail {
+  padding: clamp(1rem, 3vw, 2rem);
+  border-inline-start: 1px solid #b8c9c4;
+  overflow-wrap: anywhere;
+}
+.places-detail h3 {
+  margin: 0 0 .25rem;
+  font: 750 clamp(1.25rem, 2vw, 1.65rem)/1.2 Montserrat, sans-serif;
+}
+.places-detail p {
+  margin: .55rem 0;
+}
+.places-detail .places-category {
+  color: #245d5b;
+  font-weight: 700;
+}
+.places-detail .button {
+  margin-top: .85rem;
+}
+.places-list {
+  padding: 0 1rem;
+  border-top: 1px solid #b8c9c4;
+}
+.places-list summary {
+  padding-block: .75rem;
+  min-height: 44px;
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 750;
+}
+.places-list ul {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .5rem 1rem;
+}
+.places-list button,
+.places-marker-choices button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: .5rem .75rem;
+  background: #fff;
+  border: 1px solid #b8c9c4;
+  color: #173d40;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.places-list button[aria-pressed='true'] {
+  background: #dcebe5;
+  border-color: #245d5b;
+}
+.places-list button span {
+  display: block;
+  font-size: .8rem;
+}
+.places-marker {
+  display: grid;
+  place-items: center;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #165453;
+  color: white;
+  font-size: .9rem;
+  font-weight: 750;
+  box-shadow: 0 2px 5px #173d4066;
+}
+.places-marker:focus-visible,
+.places-list :focus-visible,
+.places-marker-choices :focus-visible {
+  outline: 3px solid #a84800;
+  outline-offset: 2px;
+}
+.places-marker-choices {
+  display: grid;
+  gap: .25rem;
+}
+.admin-location {
+  margin-block: 1rem;
+}
+.admin-location .places-map {
+  min-height: 18rem;
+}
+.admin-location .places-canvas {
+  margin-top: .75rem;
+}
+@media (max-width: 680px) {
+  .home-places-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .places-detail {
+    border-inline-start: 0;
+    border-top: 1px solid #b8c9c4;
+  }
+  .places-map {
+    min-height: 17rem;
+  }
+}

@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from accounts.models import User
+from credits.milestones import adjustment_entitlement
 from credits.models import AdjustmentCase, Consumption, ProviderCreditRule, Wallet, WalletEntry
 from providers.models import Benefit, Provider
 from referrals.models import CollaboratorProfile
@@ -15,7 +16,7 @@ from shop.models import (
     StockAdjustment,
 )
 
-from .resource_versions import admin_resource_version
+from .resource_versions import adjustment_version, admin_resource_version
 from .serializers import StrictModelSerializer, StrictSerializer
 
 
@@ -53,15 +54,20 @@ class UserPatchRequestSerializer(UserPatchSerializer):
 class ProviderReadSerializer(VersionedReadSerializer):
     image_url = serializers.SerializerMethodField()
     user_ids = serializers.SerializerMethodField()
+    location_pending = serializers.SerializerMethodField()
 
     class Meta:
         model = Provider
         ref_name = "AdminProviderRead"
         fields = ("id", "slug", "name", "category", "description", "address", "hours", "contact", "map_url",
-                  "website", "image_url", "status", "demo", "provenance", "user_ids", "version")
+                  "latitude", "longitude", "website", "image_url", "status", "demo", "provenance",
+                  "user_ids", "location_pending", "version")
 
     def get_image_url(self, obj) -> str | None:
         return f"/api/v1/admin/providers/{obj.pk}/image/" if obj.image else None
+
+    def get_location_pending(self, obj) -> bool:
+        return obj.latitude is None
 
     def get_user_ids(self, obj) -> list[int]:
         return [membership.user_id for membership in obj.memberships.all()]
@@ -74,7 +80,15 @@ class ProviderWriteSerializer(StrictModelSerializer):
         model = Provider
         ref_name = "AdminProviderWrite"
         fields = ("slug", "name", "category", "description", "address", "hours", "contact", "map_url",
-                  "website", "image", "status")
+                  "latitude", "longitude", "website", "image", "status")
+
+    def validate(self, attrs):
+        latitude = attrs.get("latitude", getattr(self.instance, "latitude", None))
+        longitude = attrs.get("longitude", getattr(self.instance, "longitude", None))
+        if (latitude is None) != (longitude is None):
+            field = "latitude" if latitude is None else "longitude"
+            raise serializers.ValidationError({field: "Indicá latitud y longitud juntas."})
+        return attrs
 
 
 class ProviderPatchRequestSerializer(ProviderWriteSerializer):
@@ -207,10 +221,22 @@ class WalletDetailSerializer(WalletReadSerializer):
 
 class AdjustmentReadSerializer(serializers.ModelSerializer):
     tourist_email = serializers.EmailField(source="consumption.tourist.email", read_only=True)
+    base_amount = serializers.IntegerField(source="consumption.award", read_only=True)
+    available_balance = serializers.IntegerField(read_only=True)
+    version = serializers.CharField(read_only=True)
+
+    def to_representation(self, instance):
+        wallet = getattr(instance.consumption.tourist, "wallet", None)
+        account = getattr(instance, "milestoneaccount", None)
+        pending_bonus = adjustment_entitlement(instance, account)
+        instance.available_balance = wallet.balance if wallet else 0
+        instance.version = adjustment_version(instance, instance.available_balance, pending_bonus)
+        return {**super().to_representation(instance), "pending_bonus": pending_bonus}
 
     class Meta:
         model = AdjustmentCase
         fields = ("id", "consumption", "tourist_email", "shortfall", "funded_amount", "forgiven_amount",
+                  "base_amount", "bonus_amount", "pending_bonus", "available_balance", "version",
                   "created_at", "resolved_at", "resolved_by", "resolution", "resolution_reason")
 
 

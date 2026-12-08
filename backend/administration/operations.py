@@ -29,7 +29,7 @@ from shop.services import (
 
 from .commands import CommandResult, record_audit, run_command
 from .permissions import IsProgramAdmin
-from .resource_versions import require_admin_resource_version
+from .resource_versions import require_adjustment_version, require_admin_resource_version
 from .serializers import StrictSerializer
 
 
@@ -64,6 +64,11 @@ class ReasonAction(StrictSerializer):
 
 class ResolveAction(ReasonAction):
     resolution = serializers.ChoiceField(choices=AdjustmentCase.Resolution.choices)
+    version = serializers.CharField(required=False, max_length=64)
+
+
+class ResolveActionRequest(ResolveAction):
+    version = serializers.CharField(min_length=64, max_length=64)
 
 
 class StockAction(ReasonAction):
@@ -124,6 +129,7 @@ ACTION_REQUEST = {
     PinAction: PinActionRequest,
     BenefitAction: BenefitActionRequest,
     StockAction: StockActionRequest,
+    ResolveAction: ResolveActionRequest,
     EmptyAction: VersionAction,
 }
 
@@ -286,7 +292,12 @@ def execute_action(actor, resource, pk, action, data):
         return CommandResult({"id": str(pk), "state": "ANNULLED", "adjustment_id": str(case.pk) if case else None})
     if resource == "adjustments":
         get_object_or_404(AdjustmentCase, pk=pk)
-        case = resolve_adjustment(pk, actor, data["resolution"], reason)
+        case = resolve_adjustment(
+            pk, actor, data["resolution"], reason,
+            check_version=lambda case, balance, pending_bonus: require_adjustment_version(
+                case, balance, pending_bonus, version,
+            ),
+        )
         record_audit(actor, "adjustments.resolve", resource, pk, ("resolution",), reason)
         return CommandResult({"id": str(pk), "resolution": case.resolution})
     if resource == "products":

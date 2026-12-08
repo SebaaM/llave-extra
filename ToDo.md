@@ -1,5 +1,8 @@
 # Pendientes
 
+- [x] Implementar el pasaporte paginado, la meta con bonos y el mapa de comercios. [Verificación](docs/verification/23-pasaporte-hitos-y-mapa.md).
+- [x] Revisar visualmente la libreta, el mapa y el editor de hitos en escritorio y móvil. [Verificación](docs/verification/23-pasaporte-hitos-y-mapa.md).
+- [ ] Completar y verificar las ubicaciones comerciales existentes en Gestión antes de publicar el mapa en el piloto. [Guía](docs/panel-administracion.md#ubicar-prestadores-en-el-mapa).
 - [x] Incorporar bandeja, gráfico, historial, conversación, seguimiento y preferencias de avisos en Comisiones. [Guía](docs/panel-administracion.md#comisiones-por-consumos-referidos).
 
 - [x] Implementar el inicio operativo de Administración, los gráficos de visitas, las ayudas y la incorporación de Clientes a la red. [Plan](docs/superpowers/plans/2026-12-04-rediseno-dashboard-administrador.md).

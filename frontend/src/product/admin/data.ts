@@ -16,6 +16,8 @@ const providerFields: Field[] = [
   { name: 'slug', label: 'Identificador para la URL', help: 'Usá un identificador breve y reconocible. Se usa en el enlace público del negocio.', required: true }, { name: 'name', label: 'Nombre', required: true },
   { name: 'category', label: 'Categoría', required: true }, { name: 'description', label: 'Descripción', kind: 'textarea' },
   { name: 'address', label: 'Dirección' }, { name: 'hours', label: 'Horarios' }, { name: 'contact', label: 'Contacto' },
+  { name: 'latitude', label: 'Latitud', kind: 'coordinate', help: 'Ingresá un valor entre −90 y 90 en grados decimales. Completá también la longitud.' },
+  { name: 'longitude', label: 'Longitud', kind: 'coordinate', help: 'Ingresá un valor entre −180 y 180 en grados decimales. Completá también la latitud.' },
   { name: 'map_url', label: 'Enlace al mapa', kind: 'url' }, { name: 'website', label: 'Sitio web', kind: 'url' }, media,
   { name: 'status', label: 'Publicación', help: 'Publicado puede aparecer en el catálogo cuando cumple las condiciones de vigencia y visibilidad.', kind: 'select', options: statusOptions },
 ]
@@ -33,12 +35,12 @@ export const resources: Resource[] = [
     { name: 'last_name', label: 'Apellido' }, { name: 'role', label: 'Rol', kind: 'select', options: roleOptions.slice(0, 3), createOnly: true },
     { name: 'is_active', label: 'Cuenta activa', kind: 'boolean', editOnly: true },
   ], filters: [{ name: 'role', label: 'Rol', options: roleOptions }, { name: 'is_active', label: 'Cuenta activa', options: yesNo }, { name: 'email_verified', label: 'Email verificado', options: yesNo }] },
-  { key: 'providers', title: 'Prestadores', singular: 'Prestador', columns: ['name', 'category', 'status', 'user_ids'], fields: providerFields, filters: [{ name: 'status', label: 'Estado', options: statusOptions }], detail: ['description', 'address', 'hours', 'contact', 'website', 'demo', 'provenance', 'user_ids', 'image_url'] },
+  { key: 'providers', title: 'Prestadores', singular: 'Prestador', columns: ['name', 'category', 'status', 'location_pending', 'user_ids'], fields: providerFields, filters: [{ name: 'status', label: 'Estado', options: statusOptions }, { name: 'location_pending', label: 'Ubicación', options: [['true', 'Ubicación pendiente'], ['false', 'Ubicación confirmada']] }], detail: ['description', 'address', 'location_pending', 'latitude', 'longitude', 'hours', 'contact', 'website', 'demo', 'provenance', 'user_ids', 'image_url'] },
   { key: 'benefits', title: 'Beneficios', singular: 'Beneficio', columns: ['title', 'provider_name', 'status', 'featured', 'valid_until'], fields: benefitFields, filters: [{ name: 'status', label: 'Estado', options: statusOptions }, { name: 'current', label: 'Vigencia', options: [['true', 'Vigente']] }], detail: ['description', 'conditions', 'valid_from', 'valid_until', 'featured', 'demo', 'provenance', 'image_url'] },
   { key: 'collaborators', title: 'Colaboradores', singular: 'Colaborador', columns: ['user_email', 'enabled', 'benefit_ids'], fields: [{ name: 'user', label: 'Usuario Colaborador', kind: 'lookup', lookup: 'users', lookupQuery: 'role=COLLABORATOR&is_active=true', createOnly: true, required: true }, ...networkFields], filters: [{ name: 'enabled', label: 'Habilitado', options: yesNo }, { name: 'user_active', label: 'Usuario activo', options: yesNo }], detail: ['benefit_ids', ...networkFields.map(field => field.name)] },
   { key: 'consumptions', title: 'Consumos', singular: 'Consumo', columns: ['tourist_email', 'provider_name', 'award', 'state', 'created_at'], filters: [{ name: 'state', label: 'Estado', options: [['VALID', 'Válido'], ['ANNULLED', 'Anulado']] }], detail: ['collaborator_email', 'rule_snapshot', 'annulled_at', 'annul_reason'] },
   { key: 'wallets', title: 'Billeteras', singular: 'Billetera', columns: ['tourist_email', 'balance', 'redemptions_frozen'], detail: ['movements'] },
-  { key: 'adjustments', title: 'Ajustes de créditos', singular: 'Ajuste', columns: ['tourist_email', 'shortfall', 'resolved_at', 'resolution'], filters: [{ name: 'resolved', label: 'Resolución', options: [['false', 'Pendiente'], ['true', 'Resuelto']] }], detail: ['consumption', 'funded_amount', 'forgiven_amount', 'resolution_reason'] },
+  { key: 'adjustments', title: 'Ajustes de créditos', singular: 'Ajuste', columns: ['tourist_email', 'shortfall', 'resolved_at', 'resolution'], filters: [{ name: 'resolved', label: 'Resolución', options: [['false', 'Pendiente'], ['true', 'Resuelto']] }], detail: ['consumption', 'base_amount', 'bonus_amount', 'pending_bonus', 'available_balance', 'funded_amount', 'forgiven_amount', 'resolution_reason'] },
   { key: 'products', title: 'Productos', singular: 'Producto', columns: ['name', 'category_name', 'active', 'stock', 'price_money', 'price_credits'], fields: [
     { name: 'name', label: 'Nombre', required: true }, { name: 'description', label: 'Descripción', kind: 'textarea' }, { name: 'category', label: 'Categoría', kind: 'lookup', lookup: 'product-categories' }, media,
     { name: 'active', label: 'Publicado', kind: 'boolean', editOnly: true }, { name: 'price_money', label: 'Precio en pesos', help: 'Importe de compra en pesos argentinos. Completalo si ofrecés ese medio de pago.', kind: 'number', precision: 2 },
@@ -59,6 +61,8 @@ export const orderHistories: Record<string, readonly string[]> = {
   audit: ['created_at', 'actor_email', 'action', 'reason'],
 }
 export const fieldLabels: Record<string, string> = Object.assign(Object.fromEntries(resources.flatMap(resource => (resource.fields ?? []).map(field => [field.name, field.label]))), {
+  location_pending: 'Ubicación',
+  base_amount: 'Créditos de la visita', bonus_amount: 'Bono por revertir', pending_bonus: 'Bono por recuperar', available_balance: 'Saldo actual',
   category_name: 'Categoría', published_products_count: 'Productos publicados afectados',
   email: 'Email', role: 'Rol', is_active: 'Activo', email_verified: 'Email verificado', name: 'Nombre', category: 'Categoría', status: 'Estado', user_ids: 'Usuarios asignados',
   title: 'Título', provider_name: 'Prestador', valid_until: 'Válido hasta', enabled: 'Habilitado', benefit_ids: 'Beneficios elegidos', user_email: 'Usuario',
@@ -88,6 +92,7 @@ const auditActions: Record<string, string> = {
   'collaborators.rotate-qr': 'QR del colaborador renovado', 'collaborators.add-benefit': 'Beneficio agregado a carpeta',
   'collaborators.remove-benefit': 'Beneficio quitado de carpeta', 'consumptions.annul': 'Consumo anulado',
   'adjustments.resolve': 'Ajuste de créditos resuelto', 'products.adjust-stock': 'Stock ajustado',
+  'credits.retry': 'Acreditación de bonos reanudada',
   'orders.prepare': 'Pedido preparado', 'orders.deliver': 'Pedido entregado', 'orders.refund': 'Reintegro solicitado',
   'cancellations.approve': 'Cancelación aprobada', 'cancellations.reject': 'Cancelación rechazada',
   'payment-operations.retry': 'Operación de pago reprogramada', 'credit-rules.remove': 'Regla de créditos eliminada',

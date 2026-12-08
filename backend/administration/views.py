@@ -15,7 +15,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from config.query_params import reject_null_filters
-from credits.models import CreditPolicy
 from providers.models import CatalogConfig
 from shop.models import OrderAudit, ShopSettings
 from shop.services import require_admin
@@ -27,7 +26,6 @@ from .permissions import IsProgramAdmin
 from .serializers import (
     AdminAuditSerializer,
     CatalogSettingsSerializer,
-    CreditSettingsSerializer,
     GeneralSettingsSerializer,
     PublicSiteSettingsSerializer,
     ShopSettingsSerializer,
@@ -92,10 +90,6 @@ class GeneralSettingsView(SettingsView):
 
 class CatalogSettingsView(SettingsView):
     model, serializer_class, group = CatalogConfig, CatalogSettingsSerializer, "catalog"
-
-
-class CreditSettingsView(SettingsView):
-    model, serializer_class, group = CreditPolicy, CreditSettingsSerializer, "credits"
 
 
 class ShopSettingsView(SettingsView):

@@ -86,8 +86,20 @@ Cada pestaña agrupa los campos por tarea y se guarda de manera independiente. A
 
 - **General:** nombre, título y descripción de portada, texto del pie y contactos públicos. El logo gráfico conserva la identidad actual.
 - **Catálogo y red:** visibilidad del catálogo público y presentación de la red, con vista previa local. Cerrar el catálogo no revoca las carpetas privadas ni los consumos elegibles.
-- **Créditos:** recompensa base y meta de visitas. Las excepciones se administran en **Reglas de créditos**. Los valores históricos de consumos se conservan.
+- En **Créditos** se editan la recompensa base, la meta de visitas y los hitos con créditos extra. Las excepciones por negocio se administran en **Reglas de créditos**.
 - **Tienda y retiro:** nombre, dirección, horarios y habilitación del punto de retiro para pedidos nuevos. Los pedidos anteriores conservan su información. El proveedor de pagos se consulta y no se cambia desde este panel.
+
+### Publicar hitos de créditos
+
+1. En **Gestión → Configuración → Créditos**, agregá un hito con la cantidad de visitas válidas y el importe extra. Los umbrales tienen que ser distintos y quedar dentro de la meta.
+2. Elegí **Revisar publicación**. La vista previa muestra las marcas del pasaporte y estima cuántos clientes ya califican y cuántos créditos les corresponden.
+3. Elegí **Publicar configuración**. El servicio `credit-worker` procesa a los clientes anteriores por lotes. La sección **Acreditación de bonos** muestra el avance. Si falla, elegí **Reanudar acreditación** dentro de la ficha vigente. En instalaciones sin Compose, ejecutar `python manage.py process_milestones --watch` bajo el supervisor de procesos local.
+
+Los bonos ya acreditados guardan su importe. Si una anulación reduce el total por debajo de un hito, el sistema revierte el bono. Si el saldo resulta insuficiente, **Ajustes de créditos** muestra por separado el importe de la visita, el bono por revertir y el nuevo bono a conciliar cuando el cliente recupera el hito. Los canjes quedan en revisión mientras haya un ajuste pendiente.
+
+### Ubicar prestadores en el mapa
+
+En **Gestión → Prestadores**, el filtro **Ubicación pendiente** ayuda a completar la carga inicial. Abrí la ficha de un comercio, marcá el punto en el mapa o ingresá latitud y longitud, verificá la dirección y guardá el formulario. Un cambio de dirección sin un punto actualizado devuelve el comercio a **Ubicación pendiente**. Revisá el campo **Contacto** antes de publicar. El mapa del inicio muestra la ubicación y los datos comerciales cuando el prestador publicado tiene al menos un beneficio público vigente y el catálogo está habilitado.
 
 ## Comisiones por consumos referidos
 

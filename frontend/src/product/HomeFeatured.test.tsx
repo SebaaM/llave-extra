@@ -18,6 +18,7 @@ function api(handler: (url: URL, init?: RequestInit) => Response | Promise<Respo
     if (url.pathname.endsWith('/config/')) return Promise.resolve(json({ enabled: true }))
     if (url.pathname.endsWith('/categories/')) return Promise.resolve(json({ results: ['Café'] }))
     if (url.pathname.endsWith('/home-proposals/')) return Promise.resolve(json({ results: [ordinaryOffer] }))
+    if (url.pathname.endsWith('/map/places/')) return Promise.resolve(json({ results: [] }))
     return Promise.resolve(handler(url, init))
   }))
   return calls
@@ -70,6 +71,7 @@ describe('hero público conectado a destacados', () => {
       if (url.pathname.endsWith('/config/')) return Promise.resolve(json({ enabled }))
       if (url.pathname.endsWith('/categories/')) return Promise.resolve(json({ results: [] }))
       if (url.pathname.endsWith('/home-proposals/')) return Promise.resolve(json({ results: [ordinaryOffer] }))
+      if (url.pathname.endsWith('/map/places/')) return Promise.resolve(json({ results: [] }))
       if (url.searchParams.get('page') === '2') { signal = init?.signal as AbortSignal; return new Promise<Response>(resolve => { finish = resolve }) }
       return Promise.resolve(json(page(offers)))
     }))

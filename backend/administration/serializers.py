@@ -2,7 +2,7 @@ from collections.abc import Mapping
 
 from rest_framework import serializers
 
-from credits.models import MAX_CREDITS, CreditPolicy
+from credits.models import MAX_CREDITS, CreditMilestone, CreditPolicy, MilestoneJob
 from providers.models import CatalogConfig
 from shop.models import ShopSettings
 
@@ -54,13 +54,60 @@ class CatalogSettingsSerializer(VersionedSettingsSerializer):
         fields = ("enabled", "network_title", "network_layout", "network_theme", "network_background", "network_page_size", "network_interval_seconds", "version")
 
 
+class CreditIntegerField(serializers.IntegerField):
+    def to_internal_value(self, data):
+        if type(data) is not int:
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
+class MilestoneRuleSerializer(StrictSerializer):
+    visits = CreditIntegerField(min_value=1, max_value=1000)
+    credits = CreditIntegerField(min_value=1, max_value=MAX_CREDITS)
+
+
+class MilestoneJobSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = MilestoneJob
+        fields = ("id", "status", "processed", "grants", "credits")
+
+
 class CreditSettingsSerializer(VersionedSettingsSerializer):
-    base_reward = serializers.IntegerField(min_value=0, max_value=MAX_CREDITS)
-    target_visits = serializers.IntegerField(min_value=1, max_value=1000)
+    base_reward = CreditIntegerField(min_value=0, max_value=MAX_CREDITS)
+    target_visits = CreditIntegerField(min_value=1, max_value=1000)
+    milestones = MilestoneRuleSerializer(many=True, max_length=1000)
+    job = MilestoneJobSerializer(read_only=True, allow_null=True)
+
+    def to_representation(self, instance):
+        instance.milestones = list(CreditMilestone.objects.filter(active=True).values("visits", "credits"))
+        instance.job = MilestoneJob.objects.filter(revision=instance.revision).first()
+        return super().to_representation(instance)
+
+    def validate(self, attrs):
+        target = attrs.get("target_visits", self.instance.target_visits)
+        rows = attrs.get("milestones")
+        if rows is None:
+            rows = list(CreditMilestone.objects.filter(active=True).values("visits", "credits"))
+        seen = set()
+        errors = {}
+        for index, row in enumerate(rows):
+            if set(row) != {"visits", "credits"}:
+                errors[index] = "Ingresá las visitas y los créditos del hito."
+            elif row["visits"] > target:
+                errors[index] = "Las visitas del hito superan la meta."
+            elif row["visits"] in seen:
+                errors[index] = "Ya hay un hito con esa cantidad de visitas."
+            else:
+                seen.add(row["visits"])
+        if errors:
+            raise serializers.ValidationError({"milestones": errors})
+        if "milestones" in attrs:
+            attrs["milestones"] = sorted(rows, key=lambda row: row["visits"])
+        return attrs
 
     class Meta:
         model = CreditPolicy
-        fields = ("base_reward", "target_visits", "version")
+        fields = ("base_reward", "target_visits", "version", "milestones", "job")
 
 
 class ShopSettingsSerializer(VersionedSettingsSerializer):

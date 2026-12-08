@@ -31,3 +31,12 @@ class PublicBenefitSerializer(serializers.ModelSerializer):
 
     def get_image_url(self, obj) -> str | None:
         return reverse("catalog-benefit-media", kwargs={"benefit_id": obj.pk}) if obj.image else None
+
+
+class PublicMapPlaceSerializer(serializers.ModelSerializer):
+    latitude = serializers.FloatField()
+    longitude = serializers.FloatField()
+
+    class Meta:
+        model = Provider
+        fields = ("id", "name", "category", "address", "hours", "contact", "website", "latitude", "longitude")

@@ -340,10 +340,24 @@ def test_financial_action_wrappers_and_readonly_history(admin_client, settings):
     assert annul.status_code == 200 and annul.data["state"] == "ANNULLED"
     assert client.post(path, {"reason": "Consumo inválido"}, format="json", HTTP_IDEMPOTENCY_KEY="annul-1").data == annul.data
     case = AdjustmentCase.objects.get(consumption=consumption)
-    resolved = client.post(f"/api/v1/admin/adjustments/{case.pk}/actions/resolve/",
-                           {"reason": "Pérdida aceptada", "resolution": "FORGIVEN"}, format="json",
-                           HTTP_IDEMPOTENCY_KEY="resolve-1")
+    detail = f"/api/v1/admin/adjustments/{case.pk}/"
+    action = detail + "actions/resolve/"
+    version = client.get(detail).data["version"]
+    payload = {"reason": "Pérdida aceptada", "resolution": "FORGIVEN"}
+    assert client.post(action, payload, format="json", HTTP_IDEMPOTENCY_KEY="no-version").status_code == 409
+    with transaction.atomic():
+        credit_wallet(tourist.pk, 25, "fixture:adjustment-recovery")
+    stale = client.post(action, {**payload, "version": version}, format="json", HTTP_IDEMPOTENCY_KEY="stale")
+    assert stale.status_code == 409
+    assert Wallet.objects.get(tourist=tourist).balance == 25
+    updated = client.get(detail).data
+    assert updated["available_balance"] == 25 and updated["version"] != version
+    payload["version"] = updated["version"]
+    resolved = client.post(action, payload, format="json", HTTP_IDEMPOTENCY_KEY="resolve-1")
     assert resolved.status_code == 200 and resolved.data["resolution"] == "FORGIVEN"
+    assert client.post(action, payload, format="json", HTTP_IDEMPOTENCY_KEY="resolve-1").data == resolved.data
+    case.refresh_from_db()
+    assert case.forgiven_amount == 75
     assert Wallet.objects.get(tourist=tourist).redemptions_frozen is False
 
     with transaction.atomic():

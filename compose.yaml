@@ -49,6 +49,16 @@ services:
       - ./backend:/app
     depends_on:
       backend: {condition: service_healthy}
+  credit-worker:
+    build: ./backend
+    restart: unless-stopped
+    command: ["python", "manage.py", "process_milestones", "--watch"]
+    env_file: .env
+    environment: *local_django
+    volumes:
+      - ./backend:/app
+    depends_on:
+      backend: {condition: service_healthy}
   redis:
     image: redis:7.4.2-alpine
     command: ["redis-server", "--appendonly", "yes"]
