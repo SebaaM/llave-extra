@@ -1,6 +1,6 @@
 from django.urls import path
 
-from analytics.provider_views import ProviderVisitsAnalyticsView
+from analytics.provider_views import ProviderPendingCountsView, ProviderVisitsAnalyticsView
 
 from .catalog_views import (
     CatalogBenefitMediaView,
@@ -39,6 +39,7 @@ from .views import (
 )
 
 urlpatterns = [
+    path("provider/analytics/pending/", ProviderPendingCountsView.as_view(), name="provider-analytics-pending"),
     path("provider/analytics/visits/", ProviderVisitsAnalyticsView.as_view(), name="provider-analytics-visits"),
     path("collaborator/catalog/benefits/", CollaboratorCatalogView.as_view()),
     path("collaborator/recommendations/", CollaboratorRecommendationsView.as_view()),

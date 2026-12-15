@@ -1,5 +1,7 @@
 # Contexto y decisiones
 
+Los resúmenes de Prestador y Colaborador muestran tendencias, comparación de días cerrados, desglose y un período seleccionable con fechas de Ushuaia. El Prestador consulta sus pendientes actuales por separado. Las series usan el alcance autenticado y conservan las exclusiones DEMO y la confidencialidad del Cliente.
+
 ## Pasaporte, hitos y mapa · 07/12/2026
 
 «Mi viaje» muestra el nombre del perfil y los sellos en hojas de tres. El historial sigue disponible como vista compacta. La barra usa la meta y los estados de cada hito de la API privada.

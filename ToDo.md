@@ -1,5 +1,7 @@
 # Pendientes
 
+- [x] Portar los tableros operativos de Prestador y Colaborador al flujo de integración de develop.
+
 - [x] Implementar el pasaporte paginado, la meta con bonos y el mapa de comercios. [Verificación](docs/verification/23-pasaporte-hitos-y-mapa.md).
 - [x] Revisar visualmente la libreta, el mapa y el editor de hitos en escritorio y móvil. [Verificación](docs/verification/23-pasaporte-hitos-y-mapa.md).
 - [ ] Completar y verificar las ubicaciones comerciales existentes en Gestión antes de publicar el mapa en el piloto. [Guía](docs/panel-administracion.md#ubicar-prestadores-en-el-mapa).

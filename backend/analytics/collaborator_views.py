@@ -1,3 +1,4 @@
+from datetime import datetime
 from math import ceil
 
 from django.contrib.postgres.expressions import ArraySubquery
@@ -16,8 +17,14 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import User
-from analytics.periods import BUSINESSES_PAGE_SIZE, parse_page, parse_period
+from analytics.periods import ANALYTICS_TIMEZONE, BUSINESSES_PAGE_SIZE, parse_page, parse_period
 from analytics.provenance import LEGACY_ACCESS_SEED_KEY, exclude_activity_demo_tourists
+from analytics.visit_series import (
+    VisitSeriesSerializer,
+    daily_visit_rows,
+    preceding_period,
+    visit_series,
+)
 from credits.models import Consumption
 from providers.access import selected_providers
 from providers.models import DemoSeedState
@@ -46,7 +53,7 @@ class CollaboratorBusinessVisitSerializer(serializers.Serializer):
     visits = serializers.IntegerField()
 
 
-class CollaboratorVisitsReportSerializer(serializers.Serializer):
+class CollaboratorVisitsReportSerializer(VisitSeriesSerializer):
     period = inline_serializer(
         name="CollaboratorAnalyticsPeriod",
         fields={
@@ -70,18 +77,20 @@ class CollaboratorVisitsReportSerializer(serializers.Serializer):
     other_business_visits = serializers.IntegerField()
 
 
-def collaborator_visit_report(profile, period, *, page):
+def collaborator_visit_report(profile, period, *, page, today=None):
+    today = today or datetime.now(ANALYTICS_TIMEZONE).date()
+    previous = preceding_period(period)
     offset = (page - 1) * BUSINESSES_PAGE_SIZE
     if offset > POSTGRES_BIGINT_MAX:
         raise ValueError("El parámetro page excede el límite de paginación.")
     visible_provider_ids = selected_providers(profile.pk).order_by().values("pk")
-    visits = exclude_activity_demo_tourists(Consumption.objects.filter(
+    scoped_visits = exclude_activity_demo_tourists(Consumption.objects.filter(
         collaborator_id=profile.pk,
         state=Consumption.State.VALID,
         benefit_demo=False,
         provider__demo=False,
-        **period.datetime_filters(),
     ))
+    visits = scoped_visits.filter(**period.datetime_filters())
     visible_visits = visits.filter(provider_id__in=Subquery(visible_provider_ids))
 
     total_visits = (
@@ -149,6 +158,7 @@ def collaborator_visit_report(profile, period, *, page):
             report_business_count=Coalesce(Subquery(business_count), Value(0)),
             report_businesses=ArraySubquery(business_rows[offset:offset + BUSINESSES_PAGE_SIZE]),
             report_linked_metrics=Subquery(linked_metrics),
+            report_days=ArraySubquery(daily_visit_rows(scoped_visits, period, previous)),
         )
         .values(
             "report_total",
@@ -156,6 +166,7 @@ def collaborator_visit_report(profile, period, *, page):
             "report_business_count",
             "report_businesses",
             "report_linked_metrics",
+            "report_days",
         )
         .first()
     )
@@ -170,6 +181,7 @@ def collaborator_visit_report(profile, period, *, page):
     linked_metrics_value = report["report_linked_metrics"] or {"value": 0, "legacy_overlap": None}
     linked_is_unavailable = linked_metrics_value["legacy_overlap"] is not None
     return {
+        **visit_series(report["report_days"], period, previous, today),
         "period": period.as_dict(),
         "linked_clients": {
             "status": "unavailable" if linked_is_unavailable else "available",

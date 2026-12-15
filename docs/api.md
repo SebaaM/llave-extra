@@ -308,3 +308,9 @@ Filtros de tarjetas/bandeja: `active_users → users/?is_active=true`; `publishe
 Validación administrativa: las respuestas 400 asocian listas de mensajes seguros a los campos permitidos y usan `non_field_errors` para errores globales. Publicar un beneficio requiere condiciones; las fechas invertidas identifican `valid_from` y `valid_until`, también en PATCH parcial. Los errores internos de modelos se sanean sin devolver valores privados, SQL ni mensajes arbitrarios de `full_clean`. Un 409 conserva la semántica de versión/idempotencia y no es validación de campos.
 
 Deuda de escala explícita: la lista de pedidos usa un DTO resumido y no precarga historias. Las historias del detalle de pedido y las recomendaciones del espacio propio del Colaborador conservan el contrato completo actual, sin paginación independiente; fichas o carpetas muy grandes pueden ser costosas. La lista plana de selección contextual del Cliente sí pagina, con un máximo de 48 beneficios. No se ha validado carga ni se define un umbral operativo en esta etapa.
+
+### Tableros operativos de Prestador y Colaborador
+
+Las lecturas privadas `GET /api/v1/provider/analytics/visits/` y `GET /api/v1/collaborator/analytics/visits/` conservan sus totales y desgloses y devuelven `granularity` (`day`, `week` o `month`), `includes_today`, `series` (`from`, `to`, `direct_visits`, `referred_visits`, `partial`) y `comparison` (`null` o `current` y `previous`). La comparación usa días cerrados de igual duración. La lectura del Prestador incluye el UUID de su negocio en `provider_id`.
+
+`GET /api/v1/provider/analytics/pending/` devuelve `provider_id`, `awaiting_provider` y `to_pay` para el negocio asignado. Es una lectura del estado actual, sin parámetros. Las rutas usan el alcance de la cuenta autenticada, responden con `Cache-Control: private, no-store` y no incluyen identidades de Clientes.
