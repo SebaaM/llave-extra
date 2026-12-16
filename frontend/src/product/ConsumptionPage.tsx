@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, currentSessionVersion } from './api'
+import type { ConsumptionResult } from './api'
 import type { QrContext } from './qr-context'
 import { consumptionToken } from './qr-intent'
 import { ProductLink } from './navigation'
@@ -34,9 +35,14 @@ function useBenefitOptions(qr: string | null, folder: string | undefined) {
   }
 }
 
-export function ConsumePage({ context, command, onComplete, onReferenceDenied, onDirect }: { context: QrContext; command?: VisitCommand; onComplete: () => void; onReferenceDenied: () => void; onDirect: () => void }) {
+export function ConsumePage({ context, command, onComplete, onReferenceDenied, onDirect }: { context: QrContext; command?: VisitCommand; onComplete: (receipt: ConsumptionResult | null) => void; onReferenceDenied: () => void; onDirect: () => void }) {
   const localCommand = useVisitCommand()
   const visit = command ?? localCommand
+  const mounted = useRef(true)
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   const [pin, setPin] = useState(() => visit.pending?.body.pin ?? '')
   const [error, setError] = useState('')
   const [selection, setSelection] = useState<{ qr: string; folder: string; id: string } | null>(null)
@@ -62,7 +68,11 @@ export function ConsumePage({ context, command, onComplete, onReferenceDenied, o
     setError('')
     const result = await visit.submit({ qr_token: qr, pin: displayedPin, ...(boundFolder ? { folder_id: boundFolder, benefit_id: benefitId } : {}) })
     if (result.denied) onReferenceDenied()
-    if (result.completed) { setPin(''); onComplete() }
+    if (result.completed) {
+      setPin('')
+      // Actualizar Mi viaje aunque el Cliente haya salido mientras se confirmaba.
+      onComplete(mounted.current ? result.completed : null)
+    }
   }
   return <main id="contenido" className="qr-page page-container client-qr-page">
     <div className="qr-copy">

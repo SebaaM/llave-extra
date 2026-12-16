@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from referrals.access import active_folder_access
+from referrals.views import private
 
 from .catalog import catalog_benefits, catalog_enabled
 from .catalog_serializers import PublicProviderSerializer
@@ -38,18 +39,22 @@ class FolderNetworkResultSerializer(serializers.Serializer):
     benefit_title = serializers.CharField()
 
 
-def network_page_serializer(name, result_serializer):
+def network_page_serializer(name, result_serializer, **extra_fields):
     return inline_serializer(name, fields={
         "count": serializers.IntegerField(),
         "next": serializers.URLField(allow_null=True),
         "previous": serializers.URLField(allow_null=True),
         "presentation": NetworkPresentationSerializer(),
         "results": result_serializer(many=True),
+        **extra_fields,
     })
 
 
 PublicNetworkPageSerializer = network_page_serializer("PublicNetworkPage", PublicNetworkResultSerializer)
-FolderNetworkPageSerializer = network_page_serializer("FolderNetworkPage", FolderNetworkResultSerializer)
+FolderNetworkPageSerializer = network_page_serializer(
+    "FolderNetworkPage", FolderNetworkResultSerializer,
+    centers=FolderNetworkResultSerializer(many=True, max_length=2),
+)
 
 
 class NetworkPagination(PageNumberPagination):
@@ -121,11 +126,23 @@ class NetworkView(APIView):
         return Response(data)
 
 
+def folder_item(provider, folder_id):
+    return {
+        "provider": ProviderReadSerializer(provider, context={"folder_id": folder_id}).data,
+        "benefit_id": provider.network_benefit_id,
+        "benefit_title": provider.network_benefit_title,
+    }
+
+
 class FolderNetworkView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         operation_id="folder_network_list",
+        description=(
+            "Cada página incluye los centros vigentes en el orden elegido. "
+            "count incluye los centros. Solo los demás negocios se paginan en results."
+        ),
         parameters=[OpenApiParameter("folder_id", OpenApiTypes.UUID, OpenApiParameter.PATH), OpenApiParameter("page", OpenApiTypes.INT)],
         responses=FolderNetworkPageSerializer,
     )
@@ -134,15 +151,15 @@ class FolderNetworkView(APIView):
         profile = folder_profile(request, folder_id)
         self.network_config = profile
         paginator = NetworkPagination()
-        page = paginator.paginate_queryset(network_providers(profile, folder_id), request, view=self)
+        providers = network_providers(profile, folder_id)
+        centers = list(providers.filter(network_centers__collaborator=profile).order_by("network_centers__position"))
+        periphery = providers.exclude(pk__in=[provider.pk for provider in centers])
+        page = paginator.paginate_queryset(periphery, request, view=self)
         # Recheck current access before serializing media URLs and response data.
         if not active_folder_access(request.user, profile):
             raise NotFound()
-        results = [{
-            "provider": ProviderReadSerializer(provider, context={"folder_id": folder_id}).data,
-            "benefit_id": provider.network_benefit_id,
-            "benefit_title": provider.network_benefit_title,
-        } for provider in page]
-        data = paginator.get_paginated_response(results).data
+        data = paginator.get_paginated_response([folder_item(p, folder_id) for p in page]).data
+        data["centers"] = [folder_item(p, folder_id) for p in centers]
+        data["count"] += len(centers)
         data["presentation"] = presentation(profile)
-        return Response(data)
+        return private(Response(data))

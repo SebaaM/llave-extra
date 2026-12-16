@@ -22,7 +22,7 @@ from referrals.views import current_profile, private
 from .access import selected_benefits
 from .catalog import catalog_benefits
 from .catalog_views import CatalogPagination
-from .models import Benefit, FolderBenefit
+from .models import Benefit, FolderBenefit, FolderNetworkCenter, Provider
 from .serializers import BenefitReadSerializer, ProviderReadSerializer
 from .views import PRIVATE_IMAGE_RESPONSES, private_file
 
@@ -55,7 +55,28 @@ class RecommendationSerializer(serializers.Serializer):
     benefit = RecommendedBenefitSerializer(allow_null=True)
 
 
-class RecommendationsSerializer(serializers.Serializer):
+class NetworkCentersSerializer(serializers.Serializer):
+    center_provider_ids = serializers.ListField(child=serializers.UUIDField(), max_length=2)
+
+
+class NetworkCentersUpdateSerializer(serializers.Serializer):
+    provider_ids = serializers.ListField(child=serializers.UUIDField(), max_length=2)
+
+    def to_internal_value(self, data):
+        if not isinstance(data, dict) or set(data) != {"provider_ids"}:
+            raise serializers.ValidationError({"provider_ids": "Enviá solo la lista de comercios."})
+        ids = data["provider_ids"]
+        if not isinstance(ids, list) or not all(isinstance(pk, str) for pk in ids):
+            raise serializers.ValidationError({"provider_ids": "Se requiere una lista de identificadores."})
+        return super().to_internal_value(data)
+
+    def validate_provider_ids(self, ids):
+        if len(set(ids)) != len(ids):
+            raise serializers.ValidationError("Elegí negocios distintos.")
+        return ids
+
+
+class RecommendationsSerializer(NetworkCentersSerializer):
     recommendations = RecommendationSerializer(many=True)
 
 
@@ -108,7 +129,49 @@ class CollaboratorRecommendationsView(PrivateCollaboratorView):
         rows = [{"benefit_id": selection.benefit_id, "available": selection.benefit_id in eligible,
                  "benefit": eligible.get(selection.benefit_id)}
                 for selection in FolderBenefit.objects.filter(collaborator=profile).order_by("created_at", "pk")]
-        return Response(RecommendationsSerializer({"recommendations": rows}, context={"collaborator": True}).data)
+        providers = {benefit.provider_id for benefit in eligible.values()}
+        centers = [pk for pk in profile.network_centers.values_list("provider_id", flat=True) if pk in providers]
+        payload = {"recommendations": rows, "center_provider_ids": centers}
+        return Response(RecommendationsSerializer(payload, context={"collaborator": True}).data)
+
+
+def locked_profile(user):
+    # All User locks precede the profile, as in referred E4.
+    user = User.objects.select_for_update().get(pk=user.pk)
+    profile = current_profile(user)
+    CollaboratorProfile.objects.select_for_update(of=("self",)).get(pk=profile.pk)
+    return current_profile(user)
+
+
+class CollaboratorNetworkCentersView(PrivateCollaboratorView):
+    @extend_schema(
+        request=NetworkCentersUpdateSerializer,
+        responses={
+            200: NetworkCentersSerializer,
+            400: OpenApiResponse(description="Elegí hasta dos negocios distintos."),
+            403: OpenApiResponse(description="Se requiere un Colaborador habilitado."),
+            404: OpenApiResponse(description="Negocio sin beneficio vigente en la carpeta."),
+        },
+    )
+    @transaction.atomic
+    def put(self, request):
+        profile = locked_profile(request.user)
+        serializer = NetworkCentersUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ids = serializer.validated_data["provider_ids"]
+        # Lock providers before benefits, in the same order as bulk removal.
+        selected = profile.folder_benefits.values("benefit__provider_id")
+        providers = Provider.objects.filter(pk__in=ids).filter(pk__in=selected)
+        list(providers.select_for_update().order_by("pk"))
+        benefits = selected_benefits(profile.pk).filter(provider_id__in=ids).order_by("pk")
+        if {b.provider_id for b in benefits.select_for_update(of=("self",))} != set(ids):
+            raise NotFound()
+        profile.network_centers.all().delete()
+        FolderNetworkCenter.objects.bulk_create([
+            FolderNetworkCenter(collaborator=profile, provider_id=pk, position=position)
+            for position, pk in enumerate(ids, start=1)
+        ])
+        return Response(NetworkCentersSerializer({"center_provider_ids": ids}).data)
 
 
 class CollaboratorRecommendationView(PrivateCollaboratorView):
@@ -117,12 +180,7 @@ class CollaboratorRecommendationView(PrivateCollaboratorView):
         serializer = EmptySelectionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
-            # All User locks precede the profile. Joined User rows must never be
-            # locked implicitly after a profile (same order as referred E4).
-            user = User.objects.select_for_update().get(pk=request.user.pk)
-            profile = current_profile(user)
-            CollaboratorProfile.objects.select_for_update(of=("self",)).get(pk=profile.pk)
-            profile = current_profile(user)
+            profile = locked_profile(request.user)
             try:
                 FolderBenefit.lock_target(profile.pk, benefit_id)
             except Benefit.DoesNotExist:
@@ -135,10 +193,7 @@ class CollaboratorRecommendationView(PrivateCollaboratorView):
     @extend_schema(responses={204: None})
     def delete(self, request, benefit_id):
         with transaction.atomic():
-            user = User.objects.select_for_update().get(pk=request.user.pk)
-            profile = current_profile(user)
-            CollaboratorProfile.objects.select_for_update(of=("self",)).get(pk=profile.pk)
-            profile = current_profile(user)
+            profile = locked_profile(request.user)
             if FolderBenefit.objects.filter(collaborator=profile, benefit_id=benefit_id).exists():
                 FolderBenefit.remove(profile.pk, benefit_id)
         return Response(status=status.HTTP_204_NO_CONTENT)

@@ -1,5 +1,7 @@
 # Pendientes
 
+- [x] Implementar Red Llave Extra en el menú, con red general en inicio, selección vigente por QR, dos centros configurables y retorno tras una visita válida. [Verificación](docs/verification/2026-12-16-red-llave-extra.md).
+
 - [x] Portar los tableros operativos de Prestador y Colaborador al flujo de integración de develop.
 
 - [x] Implementar el pasaporte paginado, la meta con bonos y el mapa de comercios. [Verificación](docs/verification/23-pasaporte-hitos-y-mapa.md).

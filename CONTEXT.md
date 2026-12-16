@@ -1,5 +1,13 @@
 # Contexto y decisiones
 
+## Red Llave Extra · 16/12/2026
+
+El inicio siempre usa la red pública del catálogo habilitado. El enlace «Red Llave Extra» del menú abre `/red`. Sin QR activo, allí se ve la red general. Tras iniciar sesión y validar el QR de un Colaborador se abre la selección privada de ese perfil. Un nuevo QR válido cambia la selección de esa pestaña sin combinar carpetas. La ruta histórica `/recomendaciones` conserva su destino `/beneficios`.
+
+En Mis recomendaciones el Colaborador habilitado puede fijar hasta dos negocios de su selección como centros. El servidor devuelve solo los que tengan beneficios elegidos vigentes. Los demás comercios forman un perímetro irregular paginado. Al retirar la última selección del negocio se elimina su posición. Sin centros se muestra el logo. En móvil se inicia en lista y puede elegirse la vista de red.
+
+La visita válida vuelve a `/red` con créditos, saldo y folio si corresponde. Se conserva la atribución y la actualización de Mi viaje. [Verificación](docs/verification/2026-12-16-red-llave-extra.md).
+
 Los resúmenes de Prestador y Colaborador muestran tendencias, comparación de días cerrados, desglose y un período seleccionable con fechas de Ushuaia. El Prestador consulta sus pendientes actuales por separado. Las series usan el alcance autenticado y conservan las exclusiones DEMO y la confidencialidad del Cliente.
 
 ## Pasaporte, hitos y mapa · 07/12/2026

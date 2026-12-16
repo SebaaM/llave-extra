@@ -148,7 +148,10 @@ def test_unavailable_selection_retained_without_draft_content_and_revokes_all_ro
         d.a.save()
     client = authorized(d.collaborator)
     response = client.get("/api/v1/collaborator/recommendations/")
-    assert response.data == {"recommendations": [{"benefit_id": str(d.a.pk), "available": False, "benefit": None}]}
+    assert response.data == {
+        "recommendations": [{"benefit_id": str(d.a.pk), "available": False, "benefit": None}],
+        "center_provider_ids": [],
+    }
     assert client.get("/api/v1/collaborator/folder/").data["providers"] == []
     assert client.get(f"{selection_url(d.a)}media/").status_code == 404
     assert client.put(selection_url(d.a), {}, format="json").status_code == 404

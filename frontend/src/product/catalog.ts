@@ -18,7 +18,7 @@ export type Presentation = {
   background: 'HARBOR' | 'BEAGLE'; page_size: number; interval_seconds: number; city: string
 }
 export type NetworkItem = { provider: PublicProvider; benefit_id: string; benefit_title: string }
-export type NetworkPage = Page<NetworkItem> & { presentation: Presentation }
+export type NetworkPage = Page<NetworkItem> & { presentation: Presentation; centers?: NetworkItem[] }
 
 export const catalogConfig = (signal?: AbortSignal) => api<{ enabled: boolean }>('/api/v1/catalog/config/', { auth: false, signal })
 export const catalogCategories = (signal?: AbortSignal) => api<{ results: string[] }>('/api/v1/catalog/categories/', { auth: false, signal })

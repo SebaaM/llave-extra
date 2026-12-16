@@ -81,6 +81,7 @@ export function ClientNavigation({ user, path }: { user: User | null; path: stri
 
   if (!isMobile) return <><nav ref={desktopNav} className="client-navigation-desktop" aria-label="Navegación principal">
     <ProductLink href="/beneficios" aria-current={active('/beneficios')}>Beneficios</ProductLink>
+    <ProductLink href="/red" aria-current={active('/red')} onClick={navigateFromMenu}>Red Llave Extra</ProductLink>
     <ProductLink href="/tienda" aria-current={active('/tienda')}>Tienda</ProductLink>
     <a href="/#como-funciona">Cómo funciona</a>
     <ProductLink href="/mi-viaje" aria-current={active('/mi-viaje')}>Mi viaje</ProductLink>
@@ -105,6 +106,7 @@ export function ClientNavigation({ user, path }: { user: User | null; path: stri
         {hideBar && destinations.map(({ href, label }) => <ProductLink key={href} href={href} aria-current={active(href)} onClick={navigateFromMenu}>{label}</ProductLink>)}
         <ProductLink href="/tienda" aria-current={active('/tienda')} onClick={navigateFromMenu}>Tienda</ProductLink>
         <ProductLink href="/perfil" aria-current={active('/perfil')} onClick={navigateFromMenu}>Cuenta</ProductLink>
+        <ProductLink href="/red" aria-current={active('/red')} onClick={navigateFromMenu}>Red Llave Extra</ProductLink>
         <a href="/#como-funciona" onClick={event => { if (isCurrentTabNavigation(event)) closeMenu() }}>Cómo funciona</a>
       </nav>
     </details>

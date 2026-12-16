@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type { NetworkItem } from './catalog'
 import { PublicPhoto } from './CatalogPages'
 import { PrivatePhoto } from './PrivatePhoto'
+import { api, ApiError, currentSessionVersion } from './api'
 import { ProductLink } from './navigation'
 import './ui/network-preview-dialog.css'
 
@@ -54,9 +55,51 @@ export function PublicNetworkPreview({ id, item, onClose }: { id: string; item: 
   </dialog>
 }
 
-export function NetworkPreview({ item, folderId, onOpenProvider, onClose, onDenied, onMissing }: {
+type PrivateBenefit = { id: string; title: string; description: string; conditions: string }
+
+function PrivateBenefits({ folderId, providerId, onDenied, onSelectionChanged }: { folderId: string; providerId: string; onSelectionChanged?: () => void; onDenied?: () => void }) {
+  const [benefits, setBenefits] = useState<PrivateBenefit[] | null>(null)
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
+
+  async function load() {
+    const version = currentSessionVersion()
+    const controller = new AbortController()
+    request.current = controller
+    const current = () => !controller.signal.aborted && version === currentSessionVersion()
+    setStatus('loading')
+    try {
+      const results = await api<PrivateBenefit[]>(
+        `/api/v1/folders/${encodeURIComponent(folderId)}/providers/${encodeURIComponent(providerId)}/benefits/`,
+        { signal: controller.signal },
+      )
+      if (current()) setBenefits(results)
+    } catch (error) {
+      if (!current()) return
+      if (error instanceof ApiError && error.status === 404) onSelectionChanged?.()
+      else if (error instanceof ApiError && [401, 403].includes(error.status)) onDenied?.()
+      else setStatus('error')
+    }
+  }
+
+  return benefits ? <div aria-live="polite">
+    {benefits.length ? benefits.map(benefit => <div key={benefit.id}>
+      <strong>{benefit.title}</strong>
+      {benefit.description && <p>{benefit.description}</p>}
+      {benefit.conditions && <p>{benefit.conditions}</p>}
+    </div>) : <p>Este negocio ya no tiene beneficios vigentes en la selección.</p>}
+  </div> : <>
+    {status === 'error' && <p role="alert">No pudimos cargar los beneficios. Volvé a intentarlo.</p>}
+    <button className="button button-dark" disabled={status === 'loading'} onClick={load}>
+      {status === 'loading' ? 'Consultando beneficios…' : 'Ver beneficios de este negocio'}
+    </button>
+  </>
+}
+
+export function NetworkPreview({ item, folderId, onOpenProvider, onClose, onDenied, onMissing, onSelectionChanged }: {
   item: NetworkItem; folderId?: string; onOpenProvider?: (id: string) => void; onClose: () => void
-  onDenied?: () => void; onMissing?: (path: string) => void
+  onSelectionChanged?: () => void; onDenied?: () => void; onMissing?: (path: string) => void
 }) {
   const titleId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -73,7 +116,9 @@ export function NetworkPreview({ item, folderId, onOpenProvider, onClose, onDeni
       <p>{item.benefit_title}</p>
       <div className="client-network-preview-actions">
         {folderId
-          ? <button className="button button-dark" disabled={!onOpenProvider} onClick={() => onOpenProvider?.(item.provider.id)}>Ver beneficios de este negocio</button>
+          ? onOpenProvider
+            ? <button className="button button-dark" onClick={() => onOpenProvider(item.provider.id)}>Ver beneficios de este negocio</button>
+            : <PrivateBenefits folderId={folderId} providerId={item.provider.id} onDenied={onDenied} onSelectionChanged={onSelectionChanged} />
           : <PublicBenefitLink id={item.benefit_id} />}
         <button onClick={onClose}>Cerrar vista previa</button>
       </div>

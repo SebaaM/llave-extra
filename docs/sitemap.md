@@ -6,7 +6,8 @@ Estado de la interfaz disponible; las rutas privadas requieren sesión y control
 - `/beneficios`, `/beneficios/<id>`: catálogo y detalle públicos, si están habilitados.
 - `/tienda`, `/tienda/<slug>`: catálogo visual de ejemplo; compra y canje en interfaz pendientes.
 - `/registro`, `/ingresar`, `/recuperar`, `/restablecer-clave`, `/verificar-email`: cuenta.
-- `/referencia`: ingreso de QR de colaborador; `/recomendaciones`: carpeta autorizada del Cliente.
+- `/red` abre Red Llave Extra. Muestra la red general o la selección privada del QR activo. Una visita válida vuelve aquí con su comprobante.
+- `/referencia` recibe el QR del colaborador y abre `/red` tras la validación. La ruta histórica `/recomendaciones` dirige a `/beneficios`.
 - `/consumo`: acreditación directa o referida; `/mi-viaje`: saldo, historial y progreso; `/perfil`: cuenta del Cliente.
 - `/espacio`: deriva al panel correspondiente.
 - `/prestador`: resumen con analítica del negocio asignado; `/prestador/negocio`, `/prestador/beneficios`, `/prestador/consumos-referidos`, `/prestador/qr`, `/prestador/cuenta`.

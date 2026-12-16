@@ -16,6 +16,7 @@ from .home_proposals import CatalogHomeProposalsView
 from .network import FolderNetworkView, NetworkView
 from .recommendations import (
     CollaboratorCatalogView,
+    CollaboratorNetworkCentersView,
     CollaboratorRecommendationMediaView,
     CollaboratorRecommendationsView,
     CollaboratorRecommendationView,
@@ -42,6 +43,7 @@ urlpatterns = [
     path("provider/analytics/pending/", ProviderPendingCountsView.as_view(), name="provider-analytics-pending"),
     path("provider/analytics/visits/", ProviderVisitsAnalyticsView.as_view(), name="provider-analytics-visits"),
     path("collaborator/catalog/benefits/", CollaboratorCatalogView.as_view()),
+    path("collaborator/network-centers/", CollaboratorNetworkCentersView.as_view()),
     path("collaborator/recommendations/", CollaboratorRecommendationsView.as_view()),
     path("collaborator/recommendations/<uuid:benefit_id>/", CollaboratorRecommendationView.as_view()),
     path("collaborator/recommendations/<uuid:benefit_id>/media/", CollaboratorRecommendationMediaView.as_view(), name="collaborator-recommendation-media"),
