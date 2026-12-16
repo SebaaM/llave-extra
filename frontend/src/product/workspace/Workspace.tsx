@@ -20,7 +20,8 @@ export function Workspace({ user, path, notice, onResend }: { user: User; path: 
   const thread = participantMessageRoute(path, user.role)
   const links = provider ? [['', 'Resumen', '◫'], ['/negocio', 'Mi negocio', '⌂'], ['/beneficios', 'Mis beneficios', '✳'], ['/consumos-referidos', 'Consumos referidos', '◫'], ['/qr', 'QR y PIN', '▦'], ['/cuenta', 'Mi cuenta', '○']] : [['', 'Resumen', '◫'], ['/recomendaciones', 'Mis recomendaciones', '♡'], ['/catalogo', 'Explorar catálogo', '✳'], ['/comisiones', 'Mis comisiones', '◎'], ['/qr', 'Mi QR', '▦'], ['/cuenta', 'Mi cuenta', '○']]
   const selected = links.find(([suffix]) => `${base}${suffix}` === (thread?.base ?? path))
-  const title = thread ? 'Mensajes de la comisión' : selected?.[1] ?? 'Sección no disponible'
+  const summary = selected?.[0] === ''
+  const title = summary ? (provider ? 'Resultados del prestador' : 'Resultados del colaborador') : thread ? 'Mensajes de la comisión' : selected?.[1] ?? 'Sección no disponible'
   let content
   if (!selected) content = <Empty title="Esta sección no está disponible" text="Usá el menú para volver a tu panel." />
   else if (thread) content = <>
@@ -34,7 +35,7 @@ export function Workspace({ user, path, notice, onResend }: { user: User; path: 
   else if (selected[0] === '/consumos-referidos') content = <ReferredConsumptions />
   else if (selected[0] === '/comisiones') content = <CollaboratorCommissions />
   else content = provider ? <ProviderWorkspace section={selected[0]} /> : <CollaboratorWorkspace section={selected[0]} />
-  return <div className="workspace">
+  return <div className={summary ? 'workspace workspace-operational' : 'workspace'}>
     <a className="skip-link" href="#contenido">Saltar al contenido</a>
     <aside className="workspace-sidebar">
       <a className="workspace-brand" href="/"><img src="/logo-llave-extra.png" width="145" height="81" alt="Llave Extra" /></a>
@@ -44,8 +45,8 @@ export function Workspace({ user, path, notice, onResend }: { user: User; path: 
       <div className="workspace-sidebar-bottom"><p>Tu lugar en la red.<br /><strong>Más experiencias locales.</strong></p><a href="/">↗ Volver al sitio</a></div>
     </aside>
     <div className="workspace-body"><header className="workspace-header"><span>USHUAIA · RED LOCAL</span><div><span className="workspace-email">{user.email}</span><button className="button button-ghost" onClick={() => window.dispatchEvent(new Event('llave:logout'))}>Salir</button></div></header>
-      <main id="contenido" className="workspace-main"><div className="workspace-heading"><p className="eyebrow">TU ESPACIO, TU COMUNIDAD</p><h1>{title}</h1></div>
-        {!provider && !thread && selected?.[0] !== '/qr' && <ProductLink className="button button-dark workspace-quick-qr" href={`${base}/qr`}><QRIcon /> Mostrar mi QR</ProductLink>}
+      <main id="contenido" className={summary ? 'workspace-main workspace-summary' : 'workspace-main'}><div className="workspace-heading">{!summary && <p className="eyebrow">TU ESPACIO, TU COMUNIDAD</p>}<h1>{title}</h1></div>
+        {!provider && !summary && !thread && selected?.[0] !== '/qr' && <ProductLink className="button button-dark workspace-quick-qr" href={`${base}/qr`}><QRIcon /> Mostrar mi QR</ProductLink>}
         {content}
         <footer className="workspace-footer">LLAVE EXTRA <span>Conectamos lo mejor de Ushuaia.</span></footer>
       </main>

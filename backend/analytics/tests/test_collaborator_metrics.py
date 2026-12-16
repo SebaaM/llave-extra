@@ -106,6 +106,8 @@ def test_removed_or_unpublished_business_is_aggregated_without_name(collaborator
     }
     assert response.data["linked_clients"] == {"status": "available", "value": 1}
     assert response.data["valid_attributed_visits"] == 3
+    assert sum(bucket["referred_visits"] for bucket in response.data["series"]) == 3
+    assert all(bucket["direct_visits"] == 0 for bucket in response.data["series"])
     assert response.data["businesses"] == {
         "count": 1,
         "page": 1,

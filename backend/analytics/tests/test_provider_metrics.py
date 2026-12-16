@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from accounts.security import issue_session
 from administration.models import AdminAudit
+from commissions.models import Commission, CommissionEvent, CommissionState
 from credits.models import Consumption
 from providers.models import Benefit, Provider, ProviderMembership
 from referrals.models import CollaboratorProfile
@@ -103,7 +104,8 @@ def test_assigned_business_changes_scope_without_exposing_previous_data(provider
     )
 
     assert response.status_code == 200
-    assert response.data == {
+    assert {key: response.data[key] for key in ("period", "direct_visits", "referred_visits",
+                                                "benefits", "other_benefit_visits")} == {
         "period": {
             "from": "2026-11-01",
             "to": "2026-11-30",
@@ -114,6 +116,9 @@ def test_assigned_business_changes_scope_without_exposing_previous_data(provider
         "benefits": [],
         "other_benefit_visits": 0,
     }
+    assert response.data["provider_id"] == str(assigned_provider.pk)
+    assert response.data["granularity"] == "day"
+    assert sum(bucket["direct_visits"] for bucket in response.data["series"]) == 1
     assert str(former_provider.pk) not in str(response.data)
     assert "analytics-former" not in str(response.data)
     assert "example.test" not in str(response.data)
@@ -381,3 +386,75 @@ def test_report_query_rechecks_current_membership_and_provider_role(
     assert response.status_code == expected_status
     assert b"direct_visits" not in response.content
     assert b"referred_visits" not in response.content
+
+@pytest.mark.django_db
+def test_visit_series_uses_local_midnight_and_compares_closed_days(provider_account):
+    client, user = provider_account
+    provider = create_provider("analytics-series")
+    ProviderMembership.objects.create(user=user, provider=provider)
+    create_consumption("analytics-series-prior", provider, local_time("2026-11-02", 23, 59))
+    create_consumption("analytics-series-prior-partial", provider, local_time("2026-11-03"))
+    create_consumption("analytics-series-closed", provider, local_time("2026-11-04", 23, 59))
+    create_consumption("analytics-series-today", provider, local_time("2026-11-05"), collaborator=create_collaborator(
+        "analytics-series-collaborator",
+    ))
+
+    with patch("analytics.provider_views.datetime") as clock:
+        clock.now.return_value = local_time("2026-11-05", 8)
+        response = client.get(VISITS_URL, {"from": "2026-11-04", "to": "2026-11-05"})
+        weekly = client.get(VISITS_URL, {"from": "2026-10-06", "to": "2026-11-05"})
+        monthly = client.get(VISITS_URL, {"from": "2026-08-07", "to": "2026-11-05"})
+
+    assert response.status_code == 200
+    assert response.data["includes_today"] is True
+    assert response.data["comparison"] == {"current": 1, "previous": 1}
+    assert response.data["series"] == [
+        {"from": "2026-11-04", "to": "2026-11-04", "direct_visits": 1, "referred_visits": 0, "partial": False},
+        {"from": "2026-11-05", "to": "2026-11-05", "direct_visits": 0, "referred_visits": 1, "partial": True},
+    ]
+    for report, granularity in ((weekly, "week"), (monthly, "month")):
+        assert report.status_code == 200
+        assert report.data["granularity"] == granularity
+        assert report.data["series"][0]["partial"] is True
+        assert report.data["series"][-1]["partial"] is True
+
+
+@pytest.mark.django_db
+def test_pending_counts_follow_business_and_ignore_period_filters(provider_account):
+    client, user = provider_account
+    original = create_provider("analytics-pending-original")
+    current = create_provider("analytics-pending-current")
+    membership = ProviderMembership.objects.create(user=user, provider=original)
+    collaborator = create_collaborator("analytics-pending-collaborator")
+
+    for alias, provider, state in (
+        ("original", original, CommissionState.AWAITING_PROVIDER),
+        ("current", current, CommissionState.TO_PAY),
+    ):
+        benefit = Benefit.objects.create(provider=provider, title="Oferta referida de prueba")
+        consumption = create_consumption(
+            f"analytics-pending-{alias}", provider, local_time("2026-11-01"),
+            collaborator=collaborator, benefit=benefit,
+        )
+        commission = Commission.objects.create(consumption=consumption)
+        if state == CommissionState.TO_PAY:
+            commission.declaration = CommissionEvent.objects.create(
+                commission=commission, actor=user, actor_name="Prestador", kind="DECLARED",
+                created_at=local_time("2026-11-02"), outcome="CONSUMED", amount="100.00",
+            )
+            commission.state = state
+            commission.save(update_fields=("declaration", "state"))
+
+    url = "/api/v1/provider/analytics/pending/"
+    result = client.get(url)
+    assert result.status_code == 200
+    assert result.data == {"provider_id": str(original.pk), "awaiting_provider": 1, "to_pay": 0}
+    assert client.get(url, PERIOD).status_code == 400
+
+    membership.provider = current
+    membership.save(update_fields=("provider",))
+    result = client.get(url)
+    assert result.status_code == 200
+    assert result.data == {"provider_id": str(current.pk), "awaiting_provider": 0, "to_pay": 1}
+    User.objects.filter(pk=user.pk).update(is_active=False)
+    assert client.get(url).status_code in (401, 403)
