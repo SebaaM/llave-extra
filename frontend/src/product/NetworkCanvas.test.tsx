@@ -37,6 +37,69 @@ afterEach(() => {
 })
 
 describe('vista previa de la red', () => {
+  it('abre la oferta exacta desde el título, la acción principal y otras ofertas privadas del comercio', async () => {
+    const paths: string[] = []
+    const base = '/api/v1/folders/guia/providers/p1/benefits/'
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo) => {
+      const path = new URL(String(input)).pathname
+      paths.push(path)
+      if (path.endsWith('/network/')) return json(page())
+      if (path === base) return json([{ id: 'b2', title: 'Otra oferta' }])
+      const id = path === base + 'b1/' ? 'b1' : 'b2'
+      return json({ id, title: 'Ficha ' + id, conditions: 'Reserva previa', valid_until: '2027-01-31' })
+    }))
+    render(<NetworkCanvas folderId="guia" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ver beneficios de este negocio' }))
+    await screen.findByText('Otra oferta')
+    for (const [name, id] of [['Paseo vigente', 'b1'], ['Ver beneficio completo', 'b1'], ['Otra oferta', 'b2']]) {
+      const trigger = screen.getByRole('button', { name })
+      fireEvent.click(trigger)
+      const dialog = screen.getByRole('dialog')
+      await within(dialog).findByText('Ficha ' + id)
+      expect(paths.at(-1)).toBe(base + id + '/')
+      expect(within(dialog).getByText(/31 de enero de 2027/)).toBeTruthy()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar detalle' }))
+      expect(document.activeElement).toBe(trigger)
+    }
+    expect(paths.every(path => path.startsWith('/api/v1/folders/guia/'))).toBe(true)
+  })
+
+  it('cancela la ficha de la lista móvil al cambiar de colaborador y descarta una respuesta tardía', async () => {
+    viewport(true)
+    let finish!: (value: Response) => void
+    let signal: AbortSignal | null | undefined
+    const revoke = vi.fn()
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo, init?: RequestInit) => {
+      if (String(input).includes('/network/')) return json(page())
+      signal = init?.signal
+      return new Promise<Response>(resolve => { finish = resolve })
+    }))
+    const view = render(<NetworkCanvas folderId="guia" onAccessRevoked={revoke} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Paseo vigente' }))
+    await screen.findByText('Consultando beneficio…')
+    await waitFor(() => expect(finish).toBeTypeOf('function'))
+    view.rerender(<NetworkCanvas folderId="nuevo" onAccessRevoked={revoke} />)
+    await screen.findByRole('button', { name: 'Paseo vigente' })
+    expect(signal?.aborted).toBe(true)
+    await act(async () => finish(json({}, 403)))
+    expect(revoke).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it.each([403, 404])('descarta la ficha privada si el detalle devuelve %s', async status => {
+    const revoke = vi.fn()
+    const change = vi.fn()
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo) =>
+      String(input).includes('/network/') ? json(page()) : json({}, status)))
+    render(<NetworkCanvas folderId="guia" onAccessRevoked={revoke} onSelectionChanged={change} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ver beneficio completo' }))
+    await waitFor(() => expect(status === 403 ? revoke : change).toHaveBeenCalledOnce())
+    expect(status === 403 ? change : revoke).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('abre el negocio público por teclado, enlaza la ficha y devuelve foco al cerrar', async () => {
     const user = userEvent.setup()
     const fetcher = vi.fn(async () => json(page()))
@@ -49,8 +112,8 @@ describe('vista previa de la red', () => {
     expect(node.getAttribute('aria-haspopup')).toBe('dialog')
     expect(within(preview).getByRole('heading', { name: 'Local seguro' })).toBe(document.activeElement)
     expect(within(preview).getByText(/Paseos/)).toBeTruthy()
-    expect(within(preview).getByText('Paseo vigente')).toBeTruthy()
-    expect(within(preview).getByRole('link', { name: 'Ver beneficio y condiciones' }).getAttribute('href')).toBe('/beneficios/b1')
+    expect(within(preview).getByRole('link', { name: 'Paseo vigente' }).getAttribute('href')).toBe('/beneficios/b1')
+    expect(within(preview).getByRole('link', { name: 'Ver beneficio completo' }).getAttribute('href')).toBe('/beneficios/b1')
     expect(fetcher).toHaveBeenCalledTimes(1)
     await user.click(within(preview).getByRole('button', { name: 'Cerrar vista previa' }))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -79,6 +142,7 @@ describe('vista previa de la red', () => {
     render(<NetworkCanvas />)
     const list = screen.getByRole('list', { name: 'Negocios de esta página' })
     const node = await within(list).findByRole('button', { name: 'Local seguro: Paseo vigente' })
+    expect(within(list).getByRole('link', { name: 'Paseo vigente' }).getAttribute('href')).toBe('/beneficios/b1')
     fireEvent.click(node)
     const preview = screen.getByRole('dialog', { name: 'Local seguro' })
     // Native Escape dispatches cancel; jsdom does not implement that default action.
@@ -135,7 +199,7 @@ describe('vista previa de la red', () => {
     render(<NetworkCanvas />)
     fireEvent.click(await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' }))
     const preview = screen.getByRole('region', { name: 'Vista previa de Local seguro' })
-    expect(within(preview).getByRole('link', { name: 'Ver beneficio y condiciones' }).getAttribute('href')).toBe('/beneficios/b1')
+    expect(within(preview).getByRole('link', { name: 'Ver beneficio completo' }).getAttribute('href')).toBe('/beneficios/b1')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 

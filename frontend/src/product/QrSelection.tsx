@@ -3,6 +3,7 @@ import type { QrCoordinator } from './useQrContext'
 import { privateSelectionMedia, selectionPageNumber } from './qr-context'
 import { PrivatePhoto } from './PrivatePhoto'
 import { ProductLink } from './navigation'
+import { BenefitAction } from './BenefitAction'
 import { NetworkCanvas } from './NetworkCanvas'
 import { VisitResult } from './VisitResult'
 import type { ConsumptionResult } from './api'
@@ -59,7 +60,9 @@ function QrSelection({ coordinator }: { coordinator: QrCoordinator }) {
           <div><p className="eyebrow">{benefit.provider.name}</p><h2>{benefit.title}</h2>
             {benefit.description && <p>{benefit.description}</p>}{benefit.conditions && <p><strong>Condiciones:</strong> {benefit.conditions}</p>}
             {benefit.provider.address && <p><strong>Dirección:</strong> {benefit.provider.address}</p>}
-            <p className="form-help">En el negocio, escaneá su QR e ingresá el PIN para validar tu visita.</p>
+            <BenefitAction folderId={collaborator.id} className="button button-dark benefit-card-action"
+              item={{ provider: benefit.provider, benefit_id: benefit.id, benefit_title: benefit.title }}
+              onDenied={coordinator.block} onSelectionChanged={() => coordinator.loadPage(state.pageNumber)} />
           </div>
         </article>
       })}</div> : <p role="status">Por ahora no hay beneficios disponibles en esta selección.</p>}

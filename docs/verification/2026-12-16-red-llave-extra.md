@@ -23,3 +23,18 @@ Pasaron las 281 pruebas de los 12 archivos. Se verificaron el reemplazo del QR y
 - En navegador se revisó el componente con datos sintéticos en escritorio y a 360 px, con dos centros, cambio de lista a red y hasta 15 comercios en la vista general.
 - En la instancia aislada se ejecutaron `seed_demo` y `seed_demo_media`. Se configuraron los centros por la API de Colaborador. Con una sesión de Cliente de prueba se verificaron por HTTP dos enlaces de QR en el mismo orden. La primera red devolvió seis comercios y la segunda cuatro, cada una con dos centros distintos. La red pública continuó con seis negocios y sin el campo privado de centros.
 - La visita y el regreso automático se verificaron con respuestas simuladas en Vitest. No se registraron consumos manuales adicionales. Los enlaces de QR, claves y accesos de demostración quedan fuera de Git.
+
+## Fichas completas de beneficios
+
+```sh
+pnpm exec vitest run --configLoader runner src/product/HomeBenefitCard.test.tsx src/product/HomeFeatured.test.tsx src/product/HomeBenefitPreview.test.tsx src/product/CatalogPages.test.tsx src/product/NetworkCanvas.test.tsx src/product/QrFlow.test.tsx --testTimeout 15000
+pnpm run typecheck
+pnpm run lint
+pnpm run build
+```
+
+Pasaron las 119 pruebas en seis archivos y los tres controles de frontend. Vite mantiene el aviso de tamaño del paquete principal. Se cubren los enlaces de las tarjetas y del título en lista móvil, el botón principal y otras ofertas del mismo negocio, el cierre de la ficha, las respuestas 403 y 404 y el cambio de QR con una solicitud pendiente.
+
+En el navegador local se comprobó la ficha pública de Kuar desde «Ver beneficio completo» y la de Alakush al pulsar las iniciales de la tarjeta. Con la cuenta demo de Cliente y el QR de Bahía Ushuaia, las seis consultas HTTP de detalle privado coincidieron por identificador y título con la red y pertenecían a la selección del perfil. La interacción del diálogo privado se verificó con Vitest. El contrato OpenAPI sigue vigente.
+
+La auditoría de la ejecución anterior del PR detectó avisos de semver y Vite. Esta modificación conserva las dependencias y los controles de auditoría.

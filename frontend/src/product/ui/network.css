@@ -143,7 +143,7 @@
 .network-board .network-hub button > span { max-width: 17cqw; font-size: clamp(.75rem, 1.25cqw, .96rem); }
 .network-board :is(.network-slot, .network-hub):is(:hover, :focus-within) { z-index: 2; }
 .network-board button:is(:hover, :focus-visible) > span { background: #963900; -webkit-line-clamp: unset; }
-.network-section .client-network-list li[data-center=true] button { border: 2px solid var(--thread); }
+.network-section .client-network-list li[data-center=true] { border: 2px solid var(--thread); }
 .network-section .client-network-list .network-node-photo {
   border-radius: 50%;
   display: grid;

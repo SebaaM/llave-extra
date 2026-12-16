@@ -2,6 +2,8 @@
 
 ## Red Llave Extra · 16/12/2026
 
+Las tarjetas del inicio y del catálogo abren directamente la ficha pública. En la red, el nombre del comercio conserva su vista previa y el título de la oferta o «Ver beneficio completo» abre la ficha. En la selección por QR, el detalle se abre sobre la red con los mismos campos de información y una nueva lectura autorizada de la oferta exacta. Al cerrar se recupera el foco en la red. Se reutilizan los endpoints existentes sin cambios de OpenAPI.
+
 El inicio siempre usa la red pública del catálogo habilitado. El enlace «Red Llave Extra» del menú abre `/red`. Sin QR activo, allí se ve la red general. Tras iniciar sesión y validar el QR de un Colaborador se abre la selección privada de ese perfil. Un nuevo QR válido cambia la selección de esa pestaña sin combinar carpetas. La ruta histórica `/recomendaciones` conserva su destino `/beneficios`.
 
 En Mis recomendaciones el Colaborador habilitado puede fijar hasta dos negocios de su selección como centros. El servidor devuelve solo los que tengan beneficios elegidos vigentes. Los demás comercios forman un perímetro irregular paginado. Al retirar la última selección del negocio se elimina su posición. Sin centros se muestra el logo. En móvil se inicia en lista y puede elegirse la vista de red.

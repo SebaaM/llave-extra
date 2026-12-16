@@ -55,6 +55,22 @@ async function mount(path = '/referencia', token: string | null = 'synthetic-gui
 }
 
 describe('selección contextual del QR', () => {
+  it('consulta la ficha privada desde la tarjeta y conserva la red al cerrarla', async () => {
+    const { fetcher } = await mount('/referencia', 'synthetic-guide-qr', url => {
+      if (url.endsWith('/folders/guide-a/providers/shop-a/benefits/benefit-a/')) return json({ ...benefit, description: 'Reservá con anticipación' })
+    })
+    const card = (await screen.findByRole('heading', { name: benefit.title })).closest('article')!
+    fireEvent.click(within(card).getByRole('button', { name: /Ver beneficio completo/ }))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByText('Reservá con anticipación')
+    expect(within(dialog).getByText('Cómo usarlo')).toBeTruthy()
+    expect(within(dialog).getByText('Dónde encontrarlo')).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar detalle' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(window.location.pathname).toBe('/red')
+    expect(fetcher.mock.calls.some(([url]) => String(url).includes('/catalog/'))).toBe(false)
+  })
+
   it('redime una vez y presenta nombre y beneficios privados sin descubrir grants', async () => {
     const { fetcher } = await mount('/referencia', 'synthetic-guide-qr', undefined, true)
     await screen.findByRole('heading', { name: 'Recomendaciones de Ana del Sur' })

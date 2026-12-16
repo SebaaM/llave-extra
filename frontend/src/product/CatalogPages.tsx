@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError } from './api'
 import { ButtonLink } from './Layout'
@@ -41,14 +42,16 @@ export function BenefitCard({ benefit }: { benefit: PublicBenefit }) {
   // Historical demo imports have a source label instead of an offer title.
   // Show the complete published conditions, never an inferred discount.
   const useConditions = benefit.demo && benefit.title === 'Beneficio informado en fuente pública' && Boolean(benefit.conditions.trim())
-  return <article className="catalog-card client-benefit-card">
-    <PublicPhoto path={benefit.image_url ?? benefit.provider.image_url} alt={`Imagen de ${benefit.provider.name}`} name={benefit.provider.name} />
-    <div className="catalog-card-copy">
-      <span>{benefit.provider.category || 'Beneficio local'} {benefit.demo && '· Ejemplo'}</span>
-      <h3>{useConditions ? benefit.conditions : benefit.title}</h3><p className="client-benefit-provider">{benefit.provider.name}</p>
-      {benefit.conditions && <p className="catalog-card-conditions">{useConditions ? benefit.title : benefit.conditions}</p>}
-      <ProductLink className="catalog-card-link" href={`/beneficios/${benefit.id}`}>Ver beneficio y condiciones <span aria-hidden="true">↗</span></ProductLink>
-    </div>
+  return <article className="benefit-tile">
+    <ProductLink className="catalog-card client-benefit-card" href={`/beneficios/${benefit.id}`} aria-label={`Ver beneficio: ${useConditions ? benefit.conditions : benefit.title}`}>
+      <PublicPhoto path={benefit.image_url ?? benefit.provider.image_url} alt={`Imagen de ${benefit.provider.name}`} name={benefit.provider.name} />
+      <div className="catalog-card-copy">
+        <span>{benefit.provider.category || 'Beneficio local'} {benefit.demo && '· Ejemplo'}</span>
+        <h3>{useConditions ? benefit.conditions : benefit.title}</h3><p className="client-benefit-provider">{benefit.provider.name}</p>
+        {benefit.conditions && <p className="catalog-card-conditions">{useConditions ? benefit.title : benefit.conditions}</p>}
+        <strong className="catalog-card-link">Ver beneficio completo <span aria-hidden="true">↗</span></strong>
+      </div>
+    </ProductLink>
   </article>
 }
 
@@ -161,9 +164,14 @@ export function BenefitDetail({ id }: { id: string }) {
     {state.key !== key && <p role="status">Consultando beneficio…</p>}
     {current.disabled && <div className="catalog-state"><h1>Este beneficio no está disponible.</h1><p>El catálogo puede estar pausado o la propuesta ya no estar vigente.</p><ButtonLink href="/referencia">Tengo un QR</ButtonLink></div>}
     {current.error && <div role="alert" className="catalog-state"><h1>No pudimos cargar el beneficio.</h1><p>{current.error}</p><button className="button button-orange" onClick={() => setRevision(value => value + 1)}>Volver a intentar</button></div>}
-    {benefit && <article className="client-benefit-detail">
+    {benefit && <BenefitSheet benefit={benefit} photo={<PublicPhoto path={benefit.image_url ?? benefit.provider.image_url} alt={`Imagen de ${benefit.provider.name}`} name={benefit.provider.name} className="client-detail-photo" />} />}
+  </div></main>
+}
+
+export function BenefitSheet({ benefit, photo }: { benefit: PublicBenefit; photo: ReactNode }) {
+  return <article className="client-benefit-detail">
       <div className="client-detail-main">
-        <PublicPhoto path={benefit.image_url ?? benefit.provider.image_url} alt={`Imagen de ${benefit.provider.name}`} name={benefit.provider.name} className="client-detail-photo" />
+        {photo}
         <div><p className="eyebrow">{benefit.provider.category || 'BENEFICIO LOCAL'} {benefit.demo && '· DATO DEMO'}</p>
           <h1>{benefit.title}</h1><p className="client-detail-provider">{benefit.provider.name}</p>
           <section aria-labelledby="benefit-offer"><h2 id="benefit-offer">Qué obtenés</h2>
@@ -180,6 +188,7 @@ export function BenefitDetail({ id }: { id: string }) {
         </section>
         <section aria-labelledby="benefit-location"><span className="client-detail-number" aria-hidden="true">02</span><h2 id="benefit-location">Dónde encontrarlo</h2>
           <p><strong>{benefit.provider.name}</strong></p>
+          {benefit.provider.description && benefit.provider.description !== benefit.description && <p>{benefit.provider.description}</p>}
           {benefit.provider.address ? <CopyAddress address={benefit.provider.address} /> : <p>La dirección no fue informada.</p>}
           {benefit.provider.hours && <p><strong>Horarios:</strong> {benefit.provider.hours}</p>}
           {benefit.provider.contact && <p><strong>Contacto:</strong> {benefit.provider.contact}</p>}
@@ -189,6 +198,5 @@ export function BenefitDetail({ id }: { id: string }) {
           </div>
         </section>
       </div>
-    </article>}
-  </div></main>
+  </article>
 }

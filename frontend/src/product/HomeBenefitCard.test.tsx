@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, expect, it } from 'vitest'
 import { HomeBenefitCard } from './HomeBenefitCard'
 import type { PublicBenefit } from './catalog'
 
@@ -9,36 +9,16 @@ const benefit: PublicBenefit = {
   provider: { id: 'p1', slug: 'local', name: 'Mesa del Canal', category: 'Gastronomía', description: '', address: '', hours: '', contact: '', map_url: '', website: '', demo: true, image_url: null },
 }
 
-const dialogPrototype = HTMLDialogElement.prototype
-const originalMethods = ['showModal', 'close'].map(name => [name, Object.getOwnPropertyDescriptor(dialogPrototype, name)] as const)
-beforeEach(() => {
-  Object.defineProperties(dialogPrototype, {
-    showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true; this.querySelector('button')?.focus() } },
-    close: { configurable: true, value(this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event('close')) } },
-  })
-})
-afterEach(() => {
-  cleanup()
-  for (const [name, descriptor] of originalMethods) {
-    if (descriptor) Object.defineProperty(dialogPrototype, name, descriptor)
-    else Reflect.deleteProperty(dialogPrototype, name)
-  }
-})
+afterEach(cleanup)
 
-it('resalta el descuento explícito sin perder el límite y conserva las condiciones completas al abrir la tarjeta', () => {
+it('abre la ficha completa desde toda la tarjeta y conserva el límite del descuento', () => {
   render(<HomeBenefitCard benefit={benefit} />)
-  expect(screen.getByText('10%')).toBeTruthy()
-  expect(screen.getByText('Hasta')).toBeTruthy()
-  const trigger = screen.getByRole('button', { name: 'Ver beneficio: Una pausa en el canal' })
-  fireEvent.click(trigger)
-  const dialog = screen.getByRole('dialog', { name: benefit.title })
-  expect(within(dialog).getByText(benefit.description)).toBeTruthy()
-  expect(within(dialog).getByText(benefit.conditions)).toBeTruthy()
-  expect(within(dialog).getByText(/Vigencia/)).toBeTruthy()
-  expect(within(dialog).getByRole('link', { name: 'Ver ficha completa' }).getAttribute('href')).toBe('/beneficios/local-1')
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar detalle' }))
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(document.activeElement).toBe(trigger)
+  const link = screen.getByRole('link', { name: 'Ver beneficio: Una pausa en el canal' })
+  expect(link.getAttribute('href')).toBe('/beneficios/local-1')
+  for (const text of ['10%', 'Hasta', benefit.title, benefit.conditions, 'Ver beneficio completo']) {
+    expect(screen.getByText(text).closest('a')).toBe(link)
+  }
+  expect(link.querySelector('.catalog-photo')).toBeTruthy()
 })
 
 it.each([
@@ -51,5 +31,5 @@ it.each([
 ])('no anuncia porcentajes ambiguos: %s', (conditions, description) => {
   const { container } = render(<HomeBenefitCard benefit={{ ...benefit, conditions, description }} />)
   expect(container.querySelector('.home-benefit-saving')).toBeNull()
-  expect(screen.getByRole('button', { name: /Ver beneficio/ })).toBeTruthy()
+  expect(screen.getByRole('link', { name: /Ver beneficio/ })).toBeTruthy()
 })

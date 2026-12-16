@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { ApiError, api, currentSessionVersion } from './api'
 import { publicNetwork } from './catalog'
 import type { NetworkItem, NetworkPage, Presentation } from './catalog'
+import { BenefitAction } from './BenefitAction'
 import { PublicPhoto } from './CatalogPages'
 import { PrivatePhoto } from './PrivatePhoto'
 import { NetworkPreview, PublicNetworkPreview } from './NetworkPreview'
@@ -168,12 +169,13 @@ export function NetworkCanvas({ heading, folderId, onSelectionChanged, onOpenPro
     if (trigger?.isConnected) trigger.focus(usePublicDialog ? { preventScroll: true } : undefined)
     else if (usePublicDialog) networkHeading.current?.focus()
   }
+  const refreshSelection = () => { setRevision(value => value + 1); onSelectionChanged?.() }
   const nodeButton = (item: NetworkItem) => {
     const isSelected = selected?.provider.id === item.provider.id
     return <button disabled={loading} data-network-id={item.provider.id}
       onMouseEnter={() => setHighlight(item.provider.id)} onMouseLeave={() => setHighlight(null)}
       onFocus={() => setHighlight(item.provider.id)} onBlur={() => setHighlight(null)} ref={button => { if (button && isSelected) selectedButton.current = button }} onClick={event => selectItem(item, event.currentTarget)} aria-label={`${item.provider.name}: ${item.benefit_title}`} aria-pressed={usePublicDialog ? undefined : isSelected} aria-haspopup={usePublicDialog ? 'dialog' : undefined} aria-controls={!usePublicDialog || isSelected ? previewId : undefined}>
-      <NetworkPhoto key={`${key}:${item.provider.id}`} item={item} folderId={folderId} onDenied={denyMedia} onMissing={missingMedia} /><span>{item.provider.name}</span>{view === 'list' && <span>{item.benefit_title}</span>}
+      <NetworkPhoto key={`${key}:${item.provider.id}`} item={item} folderId={folderId} onDenied={denyMedia} onMissing={missingMedia} /><span>{item.provider.name}</span>
     </button>
   }
   return <section ref={section} className={`network-section network-${presentation.theme.toLowerCase()}`} aria-label={presentation.title} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocusWithin(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(false) }}>
@@ -217,13 +219,17 @@ export function NetworkCanvas({ heading, folderId, onSelectionChanged, onOpenPro
       </div>
     </div>
     {view === 'list' && <ul className="content-width client-network-list" aria-label="Negocios de esta página">
-      {nodes.map((item, index) => <li key={item.provider.id} data-center={index < centers.length}>{nodeButton(item)}</li>)}
+      {nodes.map((item, index) => <li key={`${key}:${item.provider.id}`} data-center={index < centers.length}>
+        {nodeButton(item)}
+        {!loading && <BenefitAction item={item} folderId={folderId} className="benefit-title-link"
+          onDenied={denyMedia} onSelectionChanged={refreshSelection}>{item.benefit_title}</BenefitAction>}
+      </li>)}
     </ul>}
     <div className="content-width network-controls"><div>{loading ? <span role="status">Cargando red…</span> : error ? <span role="alert">{error} <button onClick={() => setRevision(value => value + 1)}>Reintentar</button></span> : data?.count === 0 ? <span>Pronto habrá negocios con beneficios para mostrar.</span> : <span>Página {page} de {totalPages} · {data?.count ?? 0} negocios</span>}</div><div hidden={!loading && totalPages <= 1}><button disabled={loading || page <= 1} onClick={() => setPage(value => value - 1)} aria-label="Página anterior">←</button><button onClick={() => setPaused(value => !value)} aria-pressed={paused}>{paused ? 'Reanudar' : 'Pausar'}</button><button disabled={loading || !data?.next} onClick={() => setPage(value => value + 1)} aria-label="Página siguiente">→</button></div></div>
     {usePublicDialog
       ? selected && <PublicNetworkPreview key={`${key}:${selected.provider.id}`} id={previewId} item={selected} onClose={closePreview} />
       : <div className="content-width" id={previewId}>{selected && <NetworkPreview key={`${key}:${selected.provider.id}`} item={selected} folderId={folderId}
-        onSelectionChanged={() => { setRevision(value => value + 1); onSelectionChanged?.() }}
+        onSelectionChanged={refreshSelection}
         onOpenProvider={onOpenProvider ? id => { setSelection(null); onOpenProvider(id) } : undefined} onClose={closePreview} onDenied={denyMedia} onMissing={missingMedia} />}</div>}
   </section>
 }

@@ -10,6 +10,8 @@ Leer `CONTEXT.md` y la etapa correspondiente de `docs/plans/00-roadmap.md` antes
 
 ## Red Llave Extra
 
+Cada tarjeta pública y cada título de beneficio en la red general abren la ficha de ese beneficio. En la red por QR se consulta el detalle exacto de la carpeta del colaborador, el prestador y el beneficio. Mantener privados el detalle y sus medios al cambiar de selección, cerrar la ficha o perder el acceso.
+
 El menú incluye «Red Llave Extra» en `/red`. Sin QR muestra la red general, igual que el inicio. El QR de colaborador validado reemplaza la red de esa vista para la pestaña y cuenta actuales. No mezclar perfiles ni reconstruirlos a partir del historial. Un consumo VALID redirige a `/red` con el comprobante en memoria si el Cliente sigue en la pantalla de validación.
 
 Solo el Colaborador habilitado configura los dos centros opcionales entre los negocios de su selección vigente. FolderNetworkCenter ordena la presentación. El acceso depende siempre de FolderBenefit y del QR activo. Se eliminan posiciones al quitar la última selección del comercio. La red privada pagina la periferia y devuelve los centros aparte en cada página. El total incluye ambos grupos. La red pública nunca devuelve centros privados.
