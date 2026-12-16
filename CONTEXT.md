@@ -1,5 +1,7 @@
 # Contexto y decisiones
 
+El formulario de ingreso distingue el rechazo de credenciales de una sesión inválida posterior al ingreso.
+
 ## Pasaporte, hitos y mapa · 07/12/2026
 
 «Mi viaje» muestra el nombre del perfil y los sellos en hojas de tres. El historial sigue disponible como vista compacta. La barra usa la meta y los estados de cada hito de la API privada.

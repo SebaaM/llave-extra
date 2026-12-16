@@ -19,6 +19,13 @@ export class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly payload?: unknown) { super(message); this.name = 'ApiError' }
 }
 
+export class InvalidCredentialsError extends Error {
+  constructor() {
+    super('Correo o contraseña incorrectos')
+    this.name = 'InvalidCredentialsError'
+  }
+}
+
 export class AuthCoordinationError extends Error {
   constructor() {
     super('Para proteger tu sesión, usá un navegador actualizado en una conexión segura (HTTPS).')
@@ -283,7 +290,12 @@ export async function authenticate(email: string, password: string) {
   const version = sessionVersion
   await serializeAuthMutation(async () => {
     if (version !== sessionVersion) throw new DOMException('Sesión reemplazada', 'AbortError')
-    const body = await api<{ access: string }>('/api/v1/auth/login/', { method: 'POST', body: { email, password }, auth: false })
+    const body = await api<{ access: string }>('/api/v1/auth/login/', {
+      method: 'POST', body: { email, password }, auth: false,
+    }).catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 401) throw new InvalidCredentialsError()
+      throw error
+    })
     if (version !== sessionVersion) throw new DOMException('Sesión reemplazada', 'AbortError')
     markPendingLogout(false)
     setAccessToken(body.access)
