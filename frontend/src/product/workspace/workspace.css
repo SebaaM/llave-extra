@@ -96,3 +96,30 @@
 @media(max-width:1100px) { .workspace { grid-template-columns: 210px minmax(0,1fr); } .workspace-sidebar { padding: 24px 14px; } .workspace-welcome { padding: 28px; } .workspace-welcome-symbol { font-size: 120px; } .workspace-header { padding: 18px 24px; } }
 @media(max-width:800px) { .workspace { grid-template-columns: 1fr; } .workspace-sidebar { padding: 16px 22px; display: grid; grid-template-columns: 1fr auto; gap: 14px; } .workspace-brand { padding: 1px 8px; } .workspace-brand img { width: 96px; } .workspace-role { grid-column: 1; font-size: 11px; padding: 0; } .workspace-menu { display: flex; align-items: center; gap: 22px; grid-column: 2; grid-row: 1/3; background: none; border: 1px solid #708e7f; border-radius: 7px; color: white; padding: 10px 16px; min-height: 44px; align-self: center; } .workspace-sidebar nav { display: none; grid-column: 1/-1; } .workspace-sidebar nav.is-open { display: grid; } .workspace-sidebar-bottom { display: none; } .workspace-header { min-height: 66px; padding: 12px 22px; } .workspace-header>span { display: none; } .workspace-header>div { width: 100%; justify-content: space-between; } .workspace-main { padding-top: 28px; } .workspace-qr-layout { grid-template-columns: 1fr; } }
 @media(max-width:540px) { .workspace-main { padding: 25px 16px 20px; } .workspace-heading { margin-bottom: 22px; } .workspace-welcome { padding: 26px 22px; } .workspace-welcome-symbol { display: none; } .workspace-stats { gap: 8px; } .workspace-stats>div { padding: 16px 10px; gap: 10px; } .workspace-stats span { font-size: 10px; line-height: 1.5; } .workspace-stats strong { font-size: 27px; } .workspace-panel { padding: 21px; } .workspace-business { grid-template-columns: 1fr; gap: 20px; } .workspace-business .product-provider-image { height: 180px; } .workspace-next,.workspace-section-heading { align-items: flex-start; flex-direction: column; gap: 18px; } .workspace-card-grid { grid-template-columns: 1fr; gap: 18px; } .workspace-benefit { padding: 0; } .workspace-card-content { padding: 21px; } .workspace-form-grid,.workspace-filters { grid-template-columns: 1fr; gap: 18px; } .workspace-details { grid-template-columns: 1fr; gap: 7px; } .workspace-details dd { margin-bottom: 14px; } .workspace-email { font-size: 11px; } .workspace-header .button { padding: 10px 12px; } .workspace-sidebar { padding: 16px; } .workspace-footer { line-height: 1.6; } }
+
+.workspace.workspace-operational {
+  --workspace-paper: #f8f6f0;
+  --workspace-porcelain: #fffdf8;
+  --workspace-ink: #272720;
+  --workspace-ember: #ae4308;
+  --workspace-peel: #ff802d;
+  --workspace-line: #d5d1c6;
+  background: var(--workspace-paper);
+}
+.workspace-operational .workspace-sidebar,
+.workspace-operational .workspace-header { color: var(--workspace-ink); background: var(--workspace-porcelain); border-color: var(--workspace-line); }
+.workspace-operational .workspace-sidebar { border-inline-end: 1px solid var(--workspace-line); }
+.workspace-operational .workspace-brand { background: transparent; }
+.workspace-operational .workspace-role,
+.workspace-operational .workspace-sidebar-bottom { color: #5b594f; }
+.workspace-operational .workspace-dot { background: var(--workspace-ember); }
+.workspace-operational .workspace-sidebar nav a,
+.workspace-operational .workspace-menu { color: var(--workspace-ink); }
+.workspace-operational .workspace-sidebar nav a:hover { color: var(--workspace-ink); background: #f1ede3; }
+.workspace-operational .workspace-sidebar nav a[aria-current=page] { color: var(--workspace-ink); background: #ffe7d4; box-shadow: inset 3px 0 var(--workspace-ember); }
+.workspace-operational .workspace-sidebar-bottom a { color: var(--workspace-ember); }
+.workspace-operational .workspace-menu { border-color: #887d6b; }
+.workspace-operational .workspace-summary { font-family: Arial, Helvetica, sans-serif; color: var(--workspace-ink); }
+.workspace-operational .workspace-summary h1 { font: 750 clamp(1.85rem,4vw,3rem)/1.05 Arial, Helvetica, sans-serif; letter-spacing: -.048em; text-wrap: balance; }
+.workspace-operational .workspace-summary .workspace-heading { margin-bottom: 10px; }
+.workspace-operational .workspace-summary .operational-dashboard + .workspace-business { margin-top: 20px; }

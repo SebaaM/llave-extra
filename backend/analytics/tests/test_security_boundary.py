@@ -208,7 +208,7 @@ def test_provider_analytics_uses_only_the_current_membership_after_reassignment(
     assert current_report.status_code == 200
     assert current_report.data["direct_visits"] == 2
     assert current_report.data["referred_visits"] == 0
-    assert "provider_id" not in current_report.data
+    assert current_report.data["provider_id"] == str(current_provider.pk)
     assert_private_response_headers(current_report)
 
 
@@ -223,9 +223,11 @@ def test_successful_analytics_reports_have_allowlisted_fields_and_private_cache_
     responses = [
         (authenticated_client(provider_user).get(PROVIDER_URL, PERIOD), {
             "period", "direct_visits", "referred_visits", "benefits", "other_benefit_visits",
+            "provider_id", "granularity", "includes_today", "series", "comparison",
         }),
         (authenticated_client(collaborator_user).get(COLLABORATOR_URL, PERIOD), {
             "period", "linked_clients", "valid_attributed_visits", "businesses", "other_business_visits",
+            "granularity", "includes_today", "series", "comparison",
         }),
         (authenticated_client(admin).get(ADMIN_VISITS_URL, PERIOD), {
             "period", "linked_clients", "valid_attributed_visits", "businesses",
@@ -233,12 +235,16 @@ def test_successful_analytics_reports_have_allowlisted_fields_and_private_cache_
         (authenticated_client(admin).get(ADMIN_FINANCE_URL, PERIOD), {
             "period", "valid_visits", "credits", "shop",
         }),
+        (authenticated_client(provider_user).get("/api/v1/provider/analytics/pending/"), {
+            "provider_id", "awaiting_provider", "to_pay",
+        }),
     ]
 
     for response, expected_fields in responses:
         assert response.status_code == 200, response.data
         assert set(response.data) == expected_fields
-        assert_period_fields(response.data)
+        if "period" in expected_fields:
+            assert_period_fields(response.data)
         assert_private_response_headers(response)
         body = response.content.decode()
         assert "@example.test" not in body
