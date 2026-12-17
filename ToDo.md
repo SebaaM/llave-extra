@@ -1,5 +1,7 @@
 # Pendientes
 
+- [x] Mostrar «Correo o contraseña incorrectos» ante el rechazo del formulario de ingreso.
+
 - [x] Portar los tableros operativos de Prestador y Colaborador al flujo de integración de develop.
 
 - [x] Implementar el pasaporte paginado, la meta con bonos y el mapa de comercios. [Verificación](docs/verification/23-pasaporte-hitos-y-mapa.md).

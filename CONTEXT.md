@@ -1,5 +1,7 @@
 # Contexto y decisiones
 
+El formulario de ingreso distingue el rechazo de credenciales de una sesión inválida posterior al ingreso.
+
 Los resúmenes de Prestador y Colaborador muestran tendencias, comparación de días cerrados, desglose y un período seleccionable con fechas de Ushuaia. El Prestador consulta sus pendientes actuales por separado. Las series usan el alcance autenticado y conservan las exclusiones DEMO y la confidencialidad del Cliente.
 
 ## Pasaporte, hitos y mapa · 07/12/2026
