@@ -64,7 +64,7 @@ def _payload(record, global_record):
 
 
 def _recipients(commission):
-    consumption = commission.consumption
+    consumption = commission.case
     return User.objects.filter(is_active=True, email_verified=True).exclude(email="").filter(
         Q(role=User.Role.PROVIDER, provider_memberships__provider_id=consumption.provider_id)
         | Q(role=User.Role.COLLABORATOR, pk=consumption.collaborator.user_id),
@@ -212,7 +212,7 @@ def _delivery_address(delivery):
     # No message body is loaded for delivery, and the email itself is not stored in the outbox.
     from .models import Commission
 
-    commission = Commission.objects.select_related("consumption__collaborator").get(messages__pk=delivery.message_id)
+    commission = Commission.objects.select_related("case__collaborator").get(messages__pk=delivery.message_id)
     recipient_email = None
     if _enabled(_global_settings()):
         recipient_email = _recipients(commission).filter(pk=delivery.recipient_id, role=delivery.recipient_role).values_list(

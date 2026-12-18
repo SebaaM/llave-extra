@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import User
-from credits.models import Consumption
+from consumptions.models import ConsumptionCase
 
 from .communication_queries import unread_commission_messages
 from .models import CommissionState
@@ -34,6 +34,7 @@ class CollaboratorCommissionItemSerializer(serializers.Serializer):
     provider_name = serializers.CharField()
     benefit_title = serializers.CharField(allow_null=True)
     state = serializers.CharField()
+    rate_fixed_at_origin = serializers.BooleanField()
     rate = serializers.DecimalField(max_digits=5, decimal_places=2, allow_null=True)
     approved_amount = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
     payment_reported = serializers.BooleanField()
@@ -58,17 +59,18 @@ class CollaboratorCommissionView(APIView):
     )
     def get(self, request):
         collaborator_id = request.user.pk
-        rows = Consumption.objects.filter(collaborator__user_id=collaborator_id).select_related(
+        rows = ConsumptionCase.objects.filter(collaborator__user_id=collaborator_id).select_related(
             "provider", "commission__approval",
         ).annotate(
             commission_state=Case(
-                When(commission__isnull=True, annulled_at__isnull=False, then=Value(CommissionState.ANNULLED)),
+                When(commission__isnull=True, legacy_consumption__annulled_at__isnull=False, then=Value(CommissionState.ANNULLED)),
                 When(commission__isnull=True, benefit_demo=True, then=Value(CommissionState.DEMO)),
                 When(commission__isnull=True, then=Value(CommissionState.HISTORICAL)),
                 default=F("commission__state"), output_field=CharField(),
             ),
             applied_rate=Case(
                 When(commission__approval__isnull=False, then=F("commission__approval__rate")),
+                When(origin=ConsumptionCase.Origin.CONTACT, then=F("commercial_rate")),
                 default=F("commission__verified_rate"),
                 output_field=DecimalField(max_digits=5, decimal_places=2),
             ),
@@ -99,6 +101,7 @@ class CollaboratorCommissionView(APIView):
             "benefit_title": row.benefit_title or None,
             "state": row.commission_state,
             "rate": row.applied_rate,
+            "rate_fixed_at_origin": row.origin == ConsumptionCase.Origin.CONTACT,
             "approved_amount": row.approved_amount,
             "payment_reported": row.payment_reported,
             "unread_count": row.unread_count,

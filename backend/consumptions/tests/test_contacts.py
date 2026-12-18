@@ -7,11 +7,12 @@ from django.db import DatabaseError, connection, connections, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from accounts.bank import replace_bank_details
 from accounts.models import User
-from commissions.models import BenefitCommissionRule, CommissionRule
+from commissions.models import BenefitCommissionRule, Commission, CommissionRule
 from consumptions.models import CaseEvent, ConsumptionCase, ContactCommand, ContactInteraction
 from credits.models import Consumption
-from providers.models import Benefit, FolderBenefit, Provider, Publication
+from providers.models import Benefit, FolderBenefit, Provider, ProviderMembership, Publication
 from referrals.models import CollaboratorProfile, FolderAccess
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -216,3 +217,71 @@ def test_demo_contact_is_identifiable_without_new_case(network):
     interaction = ContactInteraction.objects.get()
     assert interaction.benefit_demo and interaction.case_id is None
     assert not ConsumptionCase.objects.exists()
+
+def test_remote_sale_without_visit(network):
+    tourist, provider, benefit, profiles = network
+    owner = User.objects.create_user("owner@example.test", role=User.Role.PROVIDER)
+    ProviderMembership.objects.create(provider=provider, user=owner)
+    admin = User.objects.create_superuser("admin-remote@example.test")
+    replace_bank_details(profiles[0].user_id, cbu="0000000000000000000000", alias="")
+    owner_api, admin_api = APIClient(), APIClient()
+    owner_api.force_authenticate(owner)
+    admin_api.force_authenticate(admin)
+    first = post(network)
+    subsequent = post(network, folder=1)
+    case = ConsumptionCase.objects.get()
+    assert Commission.objects.count() == 1
+    assert not case.commission.events.exists()
+    prefix = "/api/v1/provider/commissions/"
+    admin_prefix = "/api/v1/admin/commissions/"
+    item = owner_api.get(f"{prefix}{case.pk}/").data
+    assert item["events"][0]["kind"] == "CONTACT_STARTED"
+    assert item["rate_fixed_at_origin"] and not item["rate_fixed_at_validation"]
+    assert set(item["contact_references"]) == {first.data["contact_event_id"], subsequent.data["contact_event_id"]}
+    assert owner_api.get(prefix, {"contact_reference": subsequent.data["contact_event_id"]}).data["count"] == 1
+    unrelated = User.objects.create_user("other-owner@example.test", role=User.Role.PROVIDER)
+    other = Provider.objects.create(name="Otro negocio", slug="otro-negocio")
+    ProviderMembership.objects.create(provider=other, user=unrelated)
+    other_api = APIClient()
+    other_api.force_authenticate(unrelated)
+    assert other_api.get(prefix, {"contact_reference": subsequent.data["contact_event_id"]}).data["count"] == 0
+    assert other_api.get(f"{prefix}{case.pk}/").status_code == 404
+
+    def command(api, path, action, **data):
+        detail = api.get(f"{path}{case.pk}/").data
+        return api.post(f"{path}{case.pk}/actions/{action}/", {"version": detail["version"], **data},
+                        format="json", HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()))
+
+    assert command(owner_api, prefix, "declare", outcome="CONSUMED", amount="100000.00", extra=True).status_code == 400
+    assert command(owner_api, prefix, "declare", outcome="CONSUMED", amount="100000.00").status_code == 200
+    case.refresh_from_db()
+    assert not case.contact_open
+    assert post(network, folder=1).status_code == 201
+    assert ConsumptionCase.objects.filter(contact_open=True).count() == 1
+    BenefitCommissionRule.objects.filter(benefit=benefit).update(commercial_rate=3)
+    assert command(admin_api, admin_prefix, "approve", amount="100000.00", reason="").status_code == 200
+    assert Commission.objects.get(pk=case.pk).approval.amount == 7000
+    assert command(owner_api, prefix, "report-payment", date="2026-12-18", amount="7000.00",
+                   reference="transfer-remote").status_code == 200
+    assert command(admin_api, admin_prefix, "reconcile", receipt_checked=True, receipt_confirmed=True).status_code == 200
+    assert not Consumption.objects.filter(tourist=tourist).exists()
+    assert Commission.objects.get(pk=case.pk).state == "COMPLETED"
+
+
+@pytest.mark.parametrize("outcome", ["NOT_CONSUMED", "NOT_RECEIVED", "NO_RESPONSE"])
+def test_contact_terminal_outcomes(network, outcome):
+    _, provider, _, _ = network
+    owner = User.objects.create_user("owner-closed@example.test", role=User.Role.PROVIDER)
+    ProviderMembership.objects.create(provider=provider, user=owner)
+    client = APIClient()
+    client.force_authenticate(owner)
+    assert post(network).status_code == 201
+    case = ConsumptionCase.objects.get()
+    prefix = f"/api/v1/provider/commissions/{case.pk}/"
+    version = client.get(prefix).data["version"]
+    response = client.post(prefix + "actions/declare/", {"version": version, "outcome": outcome, "amount": None},
+                           format="json", HTTP_IDEMPOTENCY_KEY="declared")
+    assert response.status_code == 200
+    case.refresh_from_db()
+    assert not case.contact_open
+    assert case.commission.state == "NO_COMMISSION"

@@ -436,7 +436,7 @@ def test_pending_counts_follow_business_and_ignore_period_filters(provider_accou
             f"analytics-pending-{alias}", provider, local_time("2026-11-01"),
             collaborator=collaborator, benefit=benefit,
         )
-        commission = Commission.objects.create(consumption=consumption)
+        commission = Commission.objects.create(case_id=consumption.pk)
         if state == CommissionState.TO_PAY:
             commission.declaration = CommissionEvent.objects.create(
                 commission=commission, actor=user, actor_name="Prestador", kind="DECLARED",

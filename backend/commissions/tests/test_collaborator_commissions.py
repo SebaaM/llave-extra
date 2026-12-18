@@ -37,7 +37,7 @@ def history():
     historical = consume(profile, title="", with_commission=False)
     pending = consume(profile, title="Oferta histórica", with_commission=False)
     consume(other_profile, title="Privado ajeno")
-    commission = Commission.objects.create(consumption=pending, verified_rate="7.00", verified_source="BENEFIT")
+    commission = Commission.objects.create(case_id=pending.pk, verified_rate="7.00", verified_source="BENEFIT")
     declared = CommissionEvent.objects.create(
         commission=commission, actor=collaborator, actor_name="Prestador", kind="DECLARED",
         created_at=datetime.now(UTC), outcome="CONSUMED", amount="100.00",
@@ -74,7 +74,7 @@ def test_collaborator_history_is_scoped_and_contains_only_read_fields(history):
     assert first == {
         "id": str(pending.pk), "created_at": first["created_at"], "provider_name": "Negocio de prueba",
         "benefit_title": "Oferta histórica", "state": "TO_PAY", "rate": "7.00",
-        "approved_amount": "7.00", "payment_reported": True,
+        "approved_amount": "7.00", "payment_reported": True, "rate_fixed_at_origin": False,
         "unread_count": 0, "can_message": True,
     }
     assert "cliente" not in str(response.data).lower()

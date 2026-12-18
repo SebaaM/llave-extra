@@ -309,3 +309,6 @@ Los Prestadores y el panel administrativo pueden configurar WhatsApp internacion
 ## Preparación de contactos comerciales — T2 (17/12/2026)
 
 Cada acreditación referida anterior tiene una ficha LEGACY del mismo UUID, con estado físico consultado en la acreditación original. La migración incluye históricos sin beneficio, DEMO y anulados. El trigger SQL y el servicio E4 preservan esa relación durante la transición. El contacto nuevo usa una interacción opaca e idempotente que puede asociarse a una ficha CONTACT abierta por Cliente, negocio y beneficio. Conserva la primera atribución, tasa comercial y origen de tasa. El segundo colaborador no recibe información de la primera ficha. La UI privada prepara el mensaje después de confirmar el contacto. El modo de producción continúa LEGACY hasta integrar verificación, comisión y corte.
+
+
+T3 incorpora la comisión en la ficha CONTACT dentro de la transacción de contacto y permite declarar ventas sin QR. Los consumos históricos conservan su identidad y reglas. Las visitas y créditos siguen en E4 hasta T4.

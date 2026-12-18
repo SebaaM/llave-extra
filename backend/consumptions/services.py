@@ -10,7 +10,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from accounts.models import User
 from commissions.models import BenefitCommissionRule
-from commissions.services import _rule_lock, commercial_rate
+from commissions.services import _rule_lock, commercial_rate, record_referral_case
 from credits.services import Conflict
 from providers.access import locked_provider_eligibility
 from providers.models import Benefit
@@ -107,5 +107,7 @@ def record_contact(user, *, folder_id, benefit_id, channel, contact_version, key
                 kind=CaseEvent.Kind.CONTACT_STARTED if started else CaseEvent.Kind.CONTACT_REPEATED,
                 interaction=interaction,
             )
+        if started:
+            record_referral_case(case, rate=rate, source=source)
         ContactCommand.objects.create(actor=actor, key=key, fingerprint=fingerprint, interaction=interaction)
         return _result(interaction.pk)

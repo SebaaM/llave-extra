@@ -98,13 +98,13 @@ class FollowUpSerializer(serializers.Serializer):
 
 def _commission_for(user, pk):
     cases = Commission.objects.filter(
-        pk=pk, consumption__benefit_demo=False, consumption__collaborator__isnull=False,
+        pk=pk, case__benefit_demo=False, case__collaborator__isnull=False,
     )
     if user.role == User.Role.PROVIDER:
-        cases = cases.filter(consumption__provider__memberships__user=user)
+        cases = cases.filter(case__provider__memberships__user=user)
     if user.role == User.Role.COLLABORATOR:
-        cases = cases.filter(consumption__collaborator__user=user)
-    return get_object_or_404(cases.select_related("consumption"))
+        cases = cases.filter(case__collaborator__user=user)
+    return get_object_or_404(cases.select_related("case"))
 
 
 def _locked_commission_for(user, role, pk):
@@ -115,7 +115,7 @@ def _locked_commission_for(user, role, pk):
     provider = None
     collaborator_id = None
     if role == User.Role.PROVIDER:
-        provider = locked_owned_provider(actor, current.consumption.provider_id)
+        provider = locked_owned_provider(actor, current.case.provider_id)
     if role == User.Role.COLLABORATOR:
         profile = get_object_or_404(CollaboratorProfile.objects.select_for_update(of=("self",)), user_id=actor.pk)
         collaborator_id = profile.pk

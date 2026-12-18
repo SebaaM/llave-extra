@@ -24,7 +24,7 @@ export type CommissionEvent = {
   created_at: string
   actor: string | null
   reason: string | null
-  outcome?: 'CONSUMED' | 'NOT_CONSUMED' | null
+  outcome?: 'CONSUMED' | 'NOT_CONSUMED' | 'NOT_RECEIVED' | 'NO_RESPONSE' | null
   amount?: string | null
   base_amount?: string | null
   rate?: string | null
@@ -46,7 +46,7 @@ export type Commission = {
   state: keyof typeof stateLabels
   next_step: string | null
   version: string
-  declaration: { outcome: 'CONSUMED' | 'NOT_CONSUMED'; amount: string | null; created_at: string } | null
+  declaration: { outcome: 'CONSUMED' | 'NOT_CONSUMED' | 'NOT_RECEIVED' | 'NO_RESPONSE'; amount: string | null; created_at: string } | null
   approval: Approval | null
   payment_approvals: (Approval & { id: string })[]
   payment: { approval_id: string; date: string; reference: string; amount: string; created_at: string } | null
@@ -55,6 +55,9 @@ export type Commission = {
   incident: boolean
   current_rate: string | null
   rate_fixed_at_validation?: boolean
+  rate_fixed_at_origin?: boolean
+  rate_origin?: string | null
+  contact_references?: string[]
   bank_configured?: boolean
   bank_changed?: boolean
   unread_count?: number

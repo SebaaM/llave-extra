@@ -105,3 +105,6 @@ Actualización 24/10/2026: E5 Task 1 `a7a6b59` aprobada por gate independiente s
 T1 implementa canales de contacto estructurados y la política comisionable por beneficio, exclusiva del Administrador, con tasas comerciales independientes y exclusión inicial. El contrato anterior sigue operativo durante la preparación; el inicio comercial y demás etapas siguen pendientes de integración conforme al [plan](../superpowers/plans/2026-12-17-nuevo-circuito-consumos-comisiones.md).
 
 T2 incorpora la ficha comercial, migración de referidos y el comando de contacto con atribución/tasa estables. La entrada comercial está cerrada en modo LEGACY. T3 continúa con la relación de comisión, resultados y sus eventos, preservando UUID históricos. Ver [evidencia T2](../verification/25-contactos-consumos-t2.md).
+
+
+T3 (preparación del nuevo circuito): comisión vinculada a la ficha comercial, venta remota y cierre de intención. El modo LEGACY sigue habilitado hasta el corte de integración.

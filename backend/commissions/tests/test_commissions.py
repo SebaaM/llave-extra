@@ -14,6 +14,7 @@ from accounts.models import User
 from analytics.periods import ANALYTICS_TIMEZONE
 from commissions.models import Commission, CommissionCommand, CommissionEvent, CommissionFollowUp
 from commissions.services import record_referral
+from consumptions.models import ConsumptionCase
 from credits.models import Consumption
 from credits.services import annul_consumption
 from providers.models import Provider, ProviderMembership
@@ -344,6 +345,7 @@ def test_annulment_wins_against_stale_approval_on_the_same_consumption(network):
     with ThreadPoolExecutor(max_workers=1) as pool:
         with transaction.atomic():
             Consumption.objects.select_for_update().get(pk=case.pk)
+            ConsumptionCase.objects.select_for_update().get(pk=case.pk)
             future = pool.submit(approve)
             _wait_for_lock(worker_pid.get(timeout=8))
             annul_consumption(case.pk, admin, "Anulación concurrente")

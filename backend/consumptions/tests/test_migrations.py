@@ -10,7 +10,8 @@ from django.utils import timezone
 def test_backfill_keeps_historical_identity():
     executor = MigrationExecutor(connection)
     latest = executor.loader.graph.leaf_nodes()
-    without_cases = [node for node in latest if node[0] != "consumptions"]
+    without_cases = [node for node in latest if node[0] not in ("consumptions", "commissions")]
+    without_cases.append(("commissions", "0006_alter_benefitcommissionrule_version"))
     before = without_cases + [("consumptions", None)]
     executor.migrate(before)
     old = executor.loader.project_state(without_cases).apps
@@ -38,6 +39,49 @@ def test_backfill_keeps_historical_identity():
             )
             if referred:
                 expected.append(item)
+        Commission = old.get_model("commissions", "Commission")
+        Event = old.get_model("commissions", "CommissionEvent")
+        Command = old.get_model("commissions", "CommissionCommand")
+        PaymentReference = old.get_model("commissions", "PaymentReference")
+        commission = Commission.objects.create(consumption=expected[0], verified_rate="7.00", verified_source="BENEFIT")
+        event = Event.objects.create(commission=commission, actor=tourist, kind="VERIFIED",
+                                     actor_name="Cliente", created_at=expected[0].created_at)
+        declaration = Event.objects.create(commission=commission, actor=admin, kind="DECLARED",
+                                           actor_name="Prestador", created_at=expected[0].created_at,
+                                           outcome="CONSUMED", amount="100000.00")
+        approval = Event.objects.create(commission=commission, actor=admin, kind="APPROVED",
+                                        actor_name="Administrador", created_at=expected[0].created_at,
+                                        basis_id=declaration.pk, rate="7.00", base_amount="100000.00",
+                                        amount="7000.00", rule_source="BENEFIT", bank_version=uuid.uuid4())
+        payment = Event.objects.create(commission=commission, actor=admin, kind="PAYMENT_REPORTED",
+                                       actor_name="Prestador", created_at=expected[0].created_at,
+                                       basis_id=approval.pk, amount="7000.00", date=timezone.localdate(),
+                                       reference="migration-reference")
+        reconciled = Event.objects.create(commission=commission, actor=admin, kind="PAYMENT_RECONCILED",
+                                          actor_name="Administrador", created_at=expected[0].created_at,
+                                          basis_id=payment.pk, receipt_checked=True, receipt_confirmed=True)
+        commission.declaration_id = declaration.pk
+        commission.approval_id = approval.pk
+        commission.payment_id = payment.pk
+        commission.last_event_id = reconciled.pk
+        commission.state = "COMPLETED"
+        commission.save(update_fields=["declaration", "approval", "payment", "last_event", "state"])
+        payment_reference = PaymentReference.objects.create(provider_id=expected[0].provider_id,
+                                                            commission=commission, reference="migration-reference")
+        command = Command.objects.create(actor=admin, key="old-command", fingerprint="a" * 64,
+                                         response={"id": str(commission.pk), "state": "COMPLETED"})
+        Message = old.get_model("commissions", "CommissionMessage")
+        message = Message.objects.create(commission=commission, author=admin, author_role="ADMIN",
+                                         author_name="Administrador", text="Mensaje histórico")
+        read = old.get_model("commissions", "CommissionMessageRead").objects.create(
+            commission=commission, user=collaborator, last_message=message,
+        )
+        follow_up = old.get_model("commissions", "CommissionFollowUp").objects.create(
+            commission=commission, review_on=timezone.localdate(),
+        )
+        delivery = old.get_model("commissions", "CommissionMailDelivery").objects.create(
+            message=message, recipient_id=collaborator.pk, recipient_role="COLLABORATOR",
+        )
         executor = MigrationExecutor(connection)
         executor.migrate(latest)
         new = executor.loader.project_state(latest).apps
@@ -54,6 +98,21 @@ def test_backfill_keeps_historical_identity():
             assert case.first_contact_at is case.commercial_rate is None
             assert case.commercial_source == ""
             assert not case.contact_open
+        migrated = new.get_model("commissions", "Commission").objects.get(pk=commission.pk)
+        assert migrated.case_id == expected[0].pk
+        assert str(migrated.verified_rate) == str(commission.verified_rate)
+        assert migrated.last_event_id == reconciled.pk
+        assert migrated.state == "COMPLETED"
+        assert migrated.approval_id == approval.pk and migrated.payment_id == payment.pk
+        assert migrated.approval.amount == 7000 and migrated.approval.basis_id == declaration.pk
+        assert new.get_model("commissions", "CommissionEvent").objects.get(pk=event.pk).commission_id == commission.pk
+        assert new.get_model("commissions", "PaymentReference").objects.get(pk=payment_reference.pk).commission_id == commission.pk
+        assert new.get_model("commissions", "CommissionCommand").objects.get(pk=command.pk).response == command.response
+        assert new.get_model("commissions", "CommissionMessage").objects.get(pk=message.pk).commission_id == commission.pk
+        assert new.get_model("commissions", "CommissionMessageRead").objects.get(pk=read.pk).last_message_id == message.pk
+        assert new.get_model("commissions", "CommissionFollowUp").objects.get(pk=commission.pk).version == follow_up.version
+        migrated_delivery = new.get_model("commissions", "CommissionMailDelivery").objects.get(pk=delivery.pk)
+        assert migrated_delivery.message_id == message.pk and migrated_delivery.state == "PENDING"
         assert not new.get_model("consumptions", "CaseEvent").objects.exists()
         assert not new.get_model("consumptions", "ContactInteraction").objects.exists()
     finally:
