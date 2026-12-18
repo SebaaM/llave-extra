@@ -301,3 +301,11 @@ En el entorno local se aplicaron solo migraciones, sin seed ni rotación de cuen
 ## Entornos Compose y documentación — 31/10/2026
 
 Se prepara Nginx en desarrollo (`compose.yaml`, puerto 8080) y producción (`compose.prod.yaml`, HTTPS 443), con guía vigente en README y mapa de rutas en `docs/sitemap.md`. Los certificados, SMTP, backups y validación real de producción siguen a cargo de la operación; sandbox de pagos pendiente.
+
+## Preparación de consumos y comisiones — 17/12/2026 (T1)
+
+Los Prestadores y el panel administrativo pueden configurar WhatsApp internacional y correo como canales comerciales explícitos. La política comercial administrativa es independiente de las tasas de la acreditación referida vigente. Todos los beneficios comienzan excluidos de la nueva política. El operador Admin puede elegir elegibilidad y tasa fija o global. Se mantiene vigente el circuito anterior mientras se prepara la migración y activación comercial. Ver [plan de implementación](docs/superpowers/plans/2026-12-17-nuevo-circuito-consumos-comisiones.md).
+
+## Preparación de contactos comerciales — T2 (17/12/2026)
+
+Cada acreditación referida anterior tiene una ficha LEGACY del mismo UUID, con estado físico consultado en la acreditación original. La migración incluye históricos sin beneficio, DEMO y anulados. El trigger SQL y el servicio E4 preservan esa relación durante la transición. El contacto nuevo usa una interacción opaca e idempotente que puede asociarse a una ficha CONTACT abierta por Cliente, negocio y beneficio. Conserva la primera atribución, tasa comercial y origen de tasa. El segundo colaborador no recibe información de la primera ficha. La UI privada prepara el mensaje después de confirmar el contacto. El modo de producción continúa LEGACY hasta integrar verificación, comisión y corte.

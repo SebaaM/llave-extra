@@ -1,0 +1,218 @@
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+import pytest
+from django.db import DatabaseError, connection, connections, transaction
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from accounts.models import User
+from commissions.models import BenefitCommissionRule, CommissionRule
+from consumptions.models import CaseEvent, ConsumptionCase, ContactCommand, ContactInteraction
+from credits.models import Consumption
+from providers.models import Benefit, FolderBenefit, Provider, Publication
+from referrals.models import CollaboratorProfile, FolderAccess
+
+pytestmark = pytest.mark.django_db(transaction=True)
+URL = "/api/v3/consumptions/contacts/"
+
+
+@pytest.fixture
+def network(settings):
+    settings.COMMERCIAL_CONSUMPTIONS_MODE = "ACTIVE"
+    tourist = User.objects.create_user("contact@example.test", email_verified=True)
+    provider = Provider.objects.create(
+        name="Negocio", slug="negocio", status=Publication.PUBLISHED,
+        contact_whatsapp="+5491234567890", contact_email="negocio@example.test",
+    )
+    benefit = Benefit.objects.create(provider=provider, title="Oferta", conditions="Con reserva", status=Publication.PUBLISHED)
+    profiles = []
+    for i in range(2):
+        user = User.objects.create_user(f"collaborator{i}@example.test", role=User.Role.COLLABORATOR)
+        profile = CollaboratorProfile.objects.create(user=user, enabled=True)
+        FolderBenefit.assign(profile.pk, benefit.pk)
+        FolderAccess.objects.create(tourist=tourist, collaborator=profile, qr_version=profile.qr_version)
+        profiles.append(profile)
+    BenefitCommissionRule.objects.create(benefit=benefit, commissionable=True, commercial_rate=7)
+    return tourist, provider, benefit, profiles
+
+
+def post(network, *, folder=0, key=None, channel="WHATSAPP", version=None, **extra):
+    tourist, provider, benefit, profiles = network
+    client = APIClient()
+    client.force_authenticate(tourist)
+    return client.post(URL, {
+        "folder_id": str(profiles[folder].pk), "benefit_id": str(benefit.pk), "channel": channel,
+        "contact_version": version or provider.contact_version, **extra,
+    }, HTTP_IDEMPOTENCY_KEY=key or str(uuid.uuid4()), format="json")
+
+
+def test_retry_lost_response(network):
+    first = post(network, key="contact-1")
+    replay = post(network, key="contact-1")
+    assert first.status_code == replay.status_code == 201
+    assert first.data == replay.data
+    assert set(first.data) == {"recorded", "contact_event_id"}
+    assert first["Cache-Control"] == "private, no-store"
+    assert post(network, key="contact-1", channel="EMAIL").status_code == 409
+    assert post(network, key="contact-1", destination="https://example.test").status_code == 400
+    assert ContactInteraction.objects.count() == ContactCommand.objects.count() == CaseEvent.objects.count() == 1
+
+
+def test_parallel_contacts_open_one_case(network):
+    assert connection.vendor == "postgresql"
+    barrier = Barrier(2)
+
+    def contact(folder):
+        try:
+            barrier.wait(timeout=5)
+            return post(network, folder=folder)
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(contact, [0, 1]))
+    assert [result.status_code for result in results] == [201, 201]
+    assert len({result.data["contact_event_id"] for result in results}) == 2
+    assert ConsumptionCase.objects.count() == 1
+    case = ConsumptionCase.objects.get()
+    assert case.collaborator_id == case.events.get(kind="CONTACT_STARTED").interaction.collaborator_id
+    assert case.events.filter(kind="CONTACT_REPEATED").count() == 1
+
+
+def test_two_collaborators_preserve_first_attribution(network):
+    _, _, benefit, profiles = network
+    first = post(network)
+    BenefitCommissionRule.objects.filter(benefit=benefit).update(commissionable=False, commercial_rate=None)
+    second = post(network, folder=1, channel="EMAIL")
+    assert first.status_code == second.status_code == 201
+    assert set(second.data) == set(first.data)
+    case = ConsumptionCase.objects.get()
+    assert case.collaborator_id == profiles[0].pk
+    assert case.commercial_rate == 7
+    assert case.commercial_source == "BENEFIT"
+    assert case.interactions.get(channel="EMAIL").collaborator_id == profiles[1].pk
+    case.contact_open = False
+    case.save(update_fields=["contact_open"])
+    BenefitCommissionRule.objects.filter(benefit=benefit).update(commissionable=True, commercial_rate=3)
+    assert post(network, folder=1).status_code == 201
+    new = ConsumptionCase.objects.get(contact_open=True)
+    assert new.collaborator_id == profiles[1].pk
+    assert new.pk != case.pk
+    assert new.commercial_rate == 3
+
+
+def test_non_commissionable_records_only_interaction(network):
+    _, _, benefit, _ = network
+    BenefitCommissionRule.objects.filter(benefit=benefit).update(commissionable=False)
+    assert post(network).status_code == 201
+    assert ContactInteraction.objects.get().case_id is None
+    assert not ConsumptionCase.objects.exists()
+    assert not CaseEvent.objects.exists()
+    BenefitCommissionRule.objects.filter(benefit=benefit).update(commissionable=True)
+    assert post(network).status_code == 201
+    assert ContactInteraction.objects.filter(case__isnull=True).count() == 1
+    assert ConsumptionCase.objects.count() == 1
+
+
+def test_zero_rate_opens_case(network):
+    _, _, benefit, _ = network
+    BenefitCommissionRule.objects.filter(benefit=benefit).update(commercial_rate=None)
+    CommissionRule.objects.create(rate=0)
+    assert post(network).status_code == 201
+    assert ConsumptionCase.objects.get().commercial_rate == 0
+    assert ConsumptionCase.objects.get().commercial_source == "GLOBAL"
+
+
+def test_revoked_qr_and_removed_benefit_rejected(network):
+    _, _, benefit, profiles = network
+    assert post(network, key="old-contact").status_code == 201
+    CollaboratorProfile.objects.filter(pk=profiles[0].pk).update(qr_version=profiles[0].qr_version + 1)
+    assert post(network, key="old-contact").status_code == 403
+    assert post(network).status_code == 403
+    FolderBenefit.objects.filter(collaborator=profiles[1], benefit=benefit).delete()
+    assert post(network, folder=1).status_code == 400
+    assert ContactInteraction.objects.count() == 1
+
+
+def test_channel_changed_since_card_read(network):
+    _, provider, _, _ = network
+    version = provider.contact_version
+    Provider.objects.filter(pk=provider.pk).update(contact_whatsapp="")
+    assert post(network, version=version).status_code == 409
+    assert not ContactInteraction.objects.exists()
+    provider.refresh_from_db()
+    assert post(network).status_code == 409
+
+
+def test_legacy_mode_rejects_new_contact(network, settings):
+    settings.COMMERCIAL_CONSUMPTIONS_MODE = "LEGACY"
+    assert post(network).status_code == 409
+    assert not ContactInteraction.objects.exists()
+
+
+def test_append_only_and_immutable_identity(network):
+    assert post(network).status_code == 201
+    for model, updates in [
+        (ConsumptionCase, {"commercial_rate": 3}), (CaseEvent, {"actor_role": "ADMIN"}),
+        (ContactInteraction, {"channel": "EMAIL"}), (ContactCommand, {"key": "new-key"}),
+    ]:
+        with pytest.raises(DatabaseError), transaction.atomic():
+            model.objects.all().update(**updates)
+
+
+def test_legacy_capture_and_live_annulment_projection(network):
+    tourist, provider, benefit, profiles = network
+    admin = User.objects.create_superuser("admin@example.test")
+    visit = Consumption.objects.create(
+        tourist=tourist, provider=provider, collaborator=profiles[0], benefit_id=benefit.pk,
+        benefit_title=benefit.title, award=0, rule_snapshot={},
+    )
+    case = ConsumptionCase.objects.get(pk=visit.pk)
+    assert case.legacy_state == "VALID"
+    assert case.created_at == visit.created_at
+    assert case.first_contact_at is None
+    assert not case.contact_open
+    assert case.origin == "LEGACY"
+    Consumption.objects.filter(pk=visit.pk).update(
+        state="ANNULLED", annulled_at=timezone.now(), annulled_by=admin, annul_reason="Prueba",
+    )
+    case.refresh_from_db()
+    assert case.legacy_state == "ANNULLED"
+    assert not case.events.exists()
+
+def test_contact_observes_policy_committed_under_benefit_lock(network):
+    _, provider, benefit, _ = network
+    gate = Barrier(2)
+
+    def contact():
+        try:
+            gate.wait(timeout=5)
+            return post(network)
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with transaction.atomic():
+            Provider.objects.select_for_update().get(pk=provider.pk)
+            Benefit.objects.select_for_update().get(pk=benefit.pk)
+            future = pool.submit(contact)
+            gate.wait(timeout=5)
+            BenefitCommissionRule.objects.filter(benefit=benefit).update(commercial_rate=3)
+        assert future.result(timeout=10).status_code == 201
+    case = ConsumptionCase.objects.get()
+    assert case.commercial_rate == 3
+    BenefitCommissionRule.objects.filter(benefit=benefit).update(commercial_rate=10)
+    assert post(network).status_code == 201
+    case.refresh_from_db()
+    assert case.commercial_rate == 3
+
+
+def test_demo_contact_is_identifiable_without_new_case(network):
+    _, _, benefit, _ = network
+    Benefit.objects.filter(pk=benefit.pk).update(demo=True)
+    assert post(network).status_code == 201
+    interaction = ContactInteraction.objects.get()
+    assert interaction.benefit_demo and interaction.case_id is None
+    assert not ConsumptionCase.objects.exists()

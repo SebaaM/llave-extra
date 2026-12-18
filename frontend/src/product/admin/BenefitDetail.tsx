@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { BenefitCommissionRate } from '../workspace/BenefitCommissionRate'
 import type { ReactNode } from 'react'
 import { ProductLink } from '../navigation'
 import { featuredPath, proposalsPath } from './benefitRoutes'
@@ -10,6 +11,8 @@ import { Status } from './UI'
 export function BenefitDetail({ row, editing, refreshing, refreshError, editor, media, onEdit, onRefresh }: {
   row: Row; editing: boolean; refreshing: boolean; refreshError: string; editor: ReactNode; media: ReactNode; onEdit: () => void; onRefresh: () => void
 }) {
+  const [showPolicy, setShowPolicy] = useState(false)
+  const denyPolicy = useCallback(() => setShowPolicy(false), [])
   const title = useRef<HTMLHeadingElement>(null)
   const form = useRef<HTMLDivElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
@@ -46,6 +49,11 @@ export function BenefitDetail({ row, editing, refreshing, refreshError, editor, 
     </section>
     {refreshError && <><Status error>{refreshError}</Status><button className="button button-ghost" disabled={refreshing || editing} onClick={onRefresh}>Reintentar actualización de ficha</button></>}
     {editing && <div id="benefit-edit" tabIndex={-1} aria-label="Formulario de edición del beneficio" ref={form}>{editor}</div>}
+    <section className="admin-panel">
+      <h2>Política de comisión comercial</h2>
+      <button className="button button-ghost" type="button" aria-expanded={showPolicy} onClick={() => setShowPolicy(value => !value)}>{showPolicy ? 'Cerrar configuración de comisión' : 'Configurar comisión comercial'}</button>
+      {showPolicy && <BenefitCommissionRate key={String(row.id)} admin title={String(row.title)} path={`commission-rules/benefits/${encodeURIComponent(String(row.id))}/`} onDenied={denyPolicy} />}
+    </section>
     <section className="admin-panel admin-benefit-copy" aria-labelledby="benefit-description-title">
       <h2 id="benefit-description-title">Descripción y condiciones</h2>
       {typeof row.description === 'string' && row.description && <p>{row.description}</p>}

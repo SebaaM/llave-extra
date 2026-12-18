@@ -6,6 +6,7 @@ import { ApiError, api, invalidatePrivateState } from '../api'
 import type { Commission } from '../commission-data'
 import { ReferredConsumptions } from '../workspace/ReferredConsumptions'
 import { Commissions } from './Commissions'
+import { BenefitCommissionRate } from '../workspace/BenefitCommissionRate'
 
 vi.mock('../api', async importOriginal => ({
   ...await importOriginal<typeof import('../api')>(),
@@ -354,4 +355,21 @@ describe('Comisiones', () => {
     const last = mockApi.mock.calls.filter(([path]) => path === globalPath).at(-1)?.[1]
     expect(last).toMatchObject({ method: 'PUT', body: { version: 'v2', rate: null } })
   })
+})
+
+
+it('administra la elegibilidad comercial y conserva el porcentaje en un comando versionado', async () => {
+  const path = 'commission-rules/benefits/benefit-1/'
+  const initial = { commissionable: false, rate: null, version: null, global_rate: '5.00' }
+  mockApi.mockImplementation(async (_path, options) => options?.method === 'PATCH'
+    ? { commissionable: true, rate: 7, version: 'saved', global_rate: '5.00' }
+    : initial)
+  render(<BenefitCommissionRate admin title="Oferta" path={path} onDenied={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Beneficio comisionable' }))
+  fireEvent.change(screen.getByRole('combobox', { name: 'Porcentaje de comisión' }), { target: { value: '7' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar política' }))
+  await screen.findByText('Cambios guardados.')
+  expect(mockApi).toHaveBeenCalledWith(`/api/v1/admin/${path}`, expect.objectContaining({
+    method: 'PATCH', body: { commissionable: true, rate: '7', version: null }, idempotencyKey: expect.any(String),
+  }))
 })

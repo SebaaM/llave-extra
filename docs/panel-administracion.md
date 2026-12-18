@@ -153,3 +153,11 @@ Un rechazo de autenticación o permisos cierra el panel privado. **Mi cuenta** p
 ## Alcance y evidencia
 
 Esta etapa incorpora únicamente el informe de visitas atribuidas; las demás analíticas, la experiencia de compra del Cliente y el despliegue productivo quedan fuera de este alcance. Mercado Pago todavía requiere validación de sandbox externo. Ver el [checklist de entrega](verification/09-panel-admin-checklist.md) y la [evidencia de verificación](verification/09-panel-admin.md), que distinguen comprobaciones realizadas y limitaciones de QA.
+
+## Contactos y política de comisión comercial
+
+En la ficha de un Prestador, editá WhatsApp y correo electrónico de contacto por separado. El WhatsApp requiere el código internacional y el signo `+`. Dejar un campo vacío indica que ese canal no está disponible. También el Prestador puede actualizar los contactos de su propio negocio. Si otra cuenta modifica los destinos mientras una ficha está abierta, se solicita recargar su versión actual antes de guardar un contacto desactualizado. El texto libre de contacto anterior sigue disponible como presentación.
+
+En **Beneficios**, abrí la ficha y elegí **Configurar comisión comercial**. Marcá «Beneficio comisionable» cuando corresponda y seleccioná 3 %, 7 %, 10 % o la tasa global. Guardá la política. Esta configuración prepara el circuito comercial futuro y comienza desactivada para todos los beneficios. Durante la preparación, las tasas existentes editadas desde el espacio del Prestador conservan su función en la acreditación referida anterior. La configuración nueva está reservada al Administrador.
+
+T2 prepara las fichas LEGACY para los consumos existentes, incluidos los registros anulados, DEMO y sin beneficio histórico. En la Red Llave Extra privada, el botón de contacto se habilitará al completar el circuito. La atribución de una ficha iniciada por contacto y su tasa quedan fijadas al primer contacto elegible. La política comercial sigue configurable y la operación vigente del panel continúa utilizando las comisiones por acreditación referida anterior.

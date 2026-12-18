@@ -26,6 +26,7 @@ from .serializers import (
     BenefitReadSerializer,
     BenefitWriteSerializer,
     CollaboratorFolderReadSerializer,
+    FolderBenefitDetailSerializer,
     ProviderReadSerializer,
     ProviderWriteSerializer,
 )
@@ -85,13 +86,13 @@ class FolderBenefitsView(APIView):
 class FolderBenefitView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
-    @extend_schema(responses={200: BenefitReadSerializer})
+    @extend_schema(responses={200: FolderBenefitDetailSerializer})
     def get(self, request, folder_id, provider_id, benefit_id):
         provider = visible_provider(request.user, folder_id, provider_id)
         benefit = selected_benefits(folder_id).filter(provider=provider, pk=benefit_id).first()
         if benefit is None:
             raise NotFound()
-        return Response(BenefitReadSerializer(benefit, context={"folder_id": folder_id}).data)
+        return Response(FolderBenefitDetailSerializer(benefit, context={"folder_id": folder_id}).data)
 
 
 class FolderProviderMediaView(APIView):

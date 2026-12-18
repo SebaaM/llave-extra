@@ -73,6 +73,13 @@ def global_rate():
     return DEFAULT_RATE if rate is None else rate
 
 
+def commercial_rate(benefit_id) -> Decimal | None:
+    rule = BenefitCommissionRule.objects.filter(benefit_id=benefit_id, commissionable=True).first()
+    if rule is None:
+        return None
+    return Decimal(rule.commercial_rate) if rule.commercial_rate is not None else global_rate()
+
+
 def case_rate(commission, rule):
     if commission and commission.verified_rate is not None:
         return commission.verified_rate

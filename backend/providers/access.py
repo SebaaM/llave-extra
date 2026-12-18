@@ -61,7 +61,7 @@ def visible_benefits(provider: Provider):
 
 @contextmanager
 def locked_provider_eligibility(user: User, profile_id, provider_id, *, benefit_id=None):
-    """E4: lock a referred folder when supplied, then provider and current benefit."""
+    """Lock the referred folder, then provider and current benefit; contacts derive the provider."""
     if profile_id is None:
         provider = Provider.objects.select_for_update().filter(pk=provider_id).first()
         if provider is None or provider.status != Publication.PUBLISHED or not visible_benefits(provider).select_for_update().exists():
@@ -69,6 +69,10 @@ def locked_provider_eligibility(user: User, profile_id, provider_id, *, benefit_
         yield None, provider
         return
     with locked_folder_access(user, profile_id) as profile:
+        if provider_id is None:
+            provider_id = selected_benefits(profile.pk).filter(pk=benefit_id).values_list("provider_id", flat=True).first()
+            if provider_id is None:
+                raise ValidationError({"benefit_id": "Elegí un beneficio vigente de esta recomendación y negocio"})
         provider = Provider.objects.select_for_update().filter(pk=provider_id).first()
         if provider is None or provider.status != Publication.PUBLISHED:
             raise PermissionDenied("Prestador no habilitado para la carpeta")
