@@ -95,6 +95,19 @@ class BenefitReadSerializer(ImageURLMixin, serializers.ModelSerializer):
         return self.image_url(obj, folder_id=self.context.get("folder_id"))
 
 
+class FolderBenefitDetailSerializer(BenefitReadSerializer):
+    contact_enabled = serializers.SerializerMethodField()
+    provider = ProviderReadSerializer(read_only=True)
+
+    class Meta(BenefitReadSerializer.Meta):
+        fields = BenefitReadSerializer.Meta.fields + ("contact_enabled", "provider")
+
+    def get_contact_enabled(self, obj) -> bool:
+        from consumptions.services import contact_entry_enabled
+
+        return contact_entry_enabled()
+
+
 class BenefitWriteSerializer(serializers.ModelSerializer):
     image = serializers.ImageField(required=False, allow_null=True, validators=[validate_private_image])
 

@@ -161,6 +161,7 @@ def _fingerprint(folder_id, token: str, pin: str, benefit_id=None) -> str:
 def award_consumption(user: User, folder_id, qr_token: str, pin: str, key: str, *, origin: str | None = None,
                       benefit_id=None):
     from commissions.services import record_referral
+    from consumptions.services import record_legacy_case
 
     from .milestones import grant_eligible, valid_visits
 
@@ -209,6 +210,7 @@ def award_consumption(user: User, folder_id, qr_token: str, pin: str, key: str, 
                 benefit_demo=bool(benefit and (benefit.demo or provider.demo)),
                 rule_snapshot={"source": source, "amount": award, "target_visits": policy.target_visits},
             )
+            record_legacy_case(consumption)
             if benefit is not None and not consumption.benefit_demo:
                 record_referral(consumption, benefit=benefit)
             if award:

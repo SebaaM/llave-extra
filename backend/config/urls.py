@@ -20,6 +20,7 @@ urlpatterns = [
     path("api/v1/", include("commissions.collaborator")),
     path("api/v2/consumptions/", ReferredConsumptionView.as_view()),
     path("api/v2/consumptions/options/", ConsumptionOptionsView.as_view()),
+    path("api/v3/consumptions/", include("consumptions.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
 ]
