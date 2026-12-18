@@ -18,6 +18,8 @@ class Publication(models.TextChoices):
 
 
 class Provider(models.Model):
+    CONTACT_FIELDS = ("contact_whatsapp", "contact_email")
+
     id = models.UUIDField("Identificador", primary_key=True, default=uuid.uuid4, editable=False)
     legacy_public_id = models.CharField("Identificador público anterior", max_length=32, unique=True, null=True, blank=True)
     slug = models.SlugField("Identificador URL", max_length=160, unique=True)
@@ -63,7 +65,7 @@ class Provider(models.Model):
     def contact_version(self) -> str:
         from administration.concurrency import resource_version
 
-        return resource_version(self, fields=("contact_whatsapp", "contact_email"), resource="provider-contact")
+        return resource_version(self, fields=self.CONTACT_FIELDS, resource="provider-contact")
 
     def location_update(self, data):
         if (self.latitude is not None and "address" in data and data["address"] != self.address

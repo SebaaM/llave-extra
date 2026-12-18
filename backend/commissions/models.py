@@ -43,7 +43,7 @@ class BenefitCommissionRule(models.Model):
     commissionable = models.BooleanField("Comisionable", default=False)
     commercial_rate = models.PositiveSmallIntegerField("Porcentaje comercial", null=True)
     commercial_version = models.UUIDField("Versión comercial", null=True, editable=False)
-    version = models.UUIDField("Versión", default=uuid.uuid4, editable=False)
+    version = models.UUIDField("Versión", default=uuid.uuid4, null=True, editable=False)
 
     class Meta:
         verbose_name = "Regla de comisión del beneficio"

@@ -61,3 +61,30 @@ def test_admin_controls_eligibility():
     assert admin.patch(path, {"commissionable": False, "rate": None, "version": response.data["version"]},
                        format="json", HTTP_IDEMPOTENCY_KEY="exclude").status_code == 200
     assert commercial_rate(benefit.pk) is None
+
+
+@pytest.mark.django_db
+def test_first_admin_policy_does_not_change_legacy_rate_or_version():
+    provider = Provider.objects.create(slug="isolated-policy", name="Policy")
+    benefit = Benefit.objects.create(provider=provider, title="Oferta")
+    admin = api(User.objects.create_superuser("admin@example.test"))
+    owner = User.objects.create_user("owner@example.test", role="PROVIDER")
+    ProviderMembership.objects.create(provider=provider, user=owner)
+    owner_api = api(owner)
+    path = f"/api/v1/admin/commission-rules/benefits/{benefit.pk}/"
+    legacy = f"/api/v1/provider/providers/{provider.pk}/benefits/{benefit.pk}/commission-rate/"
+    initial = owner_api.get(legacy).data
+    assert initial == {"rate": None, "version": None, "global_rate": "5.00"}
+    policy = admin.patch(path, {"commissionable": True, "rate": 7, "version": None}, format="json",
+                         HTTP_IDEMPOTENCY_KEY="new-policy")
+    assert policy.status_code == 200
+    assert owner_api.get(legacy).data == initial
+    noop = owner_api.put(legacy, {"rate": None, "version": None}, format="json", HTTP_IDEMPOTENCY_KEY="noop")
+    assert noop.status_code == 200 and noop.data == initial
+    legacy_saved = owner_api.put(legacy, {"rate": 3, "version": initial["version"]}, format="json",
+                                 HTTP_IDEMPOTENCY_KEY="first-legacy-rate")
+    assert legacy_saved.status_code == 200
+    assert legacy_saved.data["rate"] == 3
+    assert legacy_saved.data["version"] is not None
+    assert admin.get(path).data == policy.data
+    assert commercial_rate(benefit.pk) == Decimal("7")

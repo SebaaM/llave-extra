@@ -28,7 +28,7 @@ class BenefitRateResponse(BenefitRateRequest):
 def _rule_data(rule):
     return {
         "rate": rule.rate if rule else None,
-        "version": str(rule.version) if rule else None,
+        "version": str(rule.version) if rule and rule.version else None,
         "global_rate": str(global_rate()),
     }
 
@@ -111,7 +111,7 @@ def _set_policy(user, benefit_id, *, key, data):
     previous = _policy_data(rule)
     if (previous["commissionable"], previous["rate"]) != (data["commissionable"], data["rate"]):
         if rule is None:
-            rule = BenefitCommissionRule(benefit=benefit)
+            rule = BenefitCommissionRule(benefit=benefit, version=None)
         rule.commissionable = data["commissionable"]
         rule.commercial_rate = data["rate"]
         rule.commercial_version = uuid.uuid4()

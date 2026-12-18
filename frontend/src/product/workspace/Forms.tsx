@@ -7,21 +7,29 @@ import { benefitPath, providerPath } from './data'
 import { useCurrent } from './hooks'
 import { Feedback } from './UI'
 
-export function BusinessForm({ provider, onSaved, onDenied }: { provider: Provider; onSaved: () => void; onDenied: () => void }) {
+export function BusinessForm({ provider, onSaved, onDenied, onReload }: { provider: Provider; onSaved: () => void; onDenied: () => void; onReload: () => void }) {
   const current = useCurrent()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [conflict, setConflict] = useState(false)
+  const [contactBaseline] = useState(() => ({ contact_whatsapp: provider.contact_whatsapp ?? '', contact_email: provider.contact_email ?? '', version: provider.contact_version }))
   const fields = [['description', 'Descripción'], ['address', 'Dirección'], ['hours', 'Horarios'], ['contact', 'Contacto'], ['contact_whatsapp', 'WhatsApp (número internacional)'], ['contact_email', 'Correo electrónico de contacto'], ['map_url', 'Enlace al mapa'], ['website', 'Sitio web']] as const
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(''); setBusy(true)
     const body = new FormData(event.currentTarget)
+    for (const field of ['contact_whatsapp', 'contact_email'] as const) {
+      if (body.get(field) === contactBaseline[field]) body.delete(field)
+    }
+    if (body.has('contact_whatsapp') || body.has('contact_email')) {
+      body.set('contact_version', contactBaseline.version ?? '')
+    }
     const image = body.get('image') as File
     if (!image.size) body.delete('image')
     try { await api(providerPath(provider.id), { method: 'PATCH', body }); if (current()) onSaved() }
-    catch (failure) { if (current()) { setError(messageOf(failure)); if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403)) onDenied() } }
+    catch (failure) { if (current()) { setError(messageOf(failure)); if (failure instanceof ApiError && failure.status === 409) setConflict(true); if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403)) onDenied() } }
     finally { if (current()) setBusy(false) }
   }
-  return <form className="workspace-form workspace-panel" onSubmit={event => void save(event)}><h2>Información del negocio</h2><p>Nombre y categoría son administrados por la red. El resto de la ficha podés actualizarlo acá.</p><div className="workspace-form-grid">{fields.map(([name, label]) => <label key={name} className={name === 'description' ? 'workspace-wide' : ''}>{label}{name === 'description' ? <textarea name={name} defaultValue={provider[name]} rows={4} /> : <input name={name} type={name === 'website' || name === 'map_url' ? 'url' : name === 'contact_email' ? 'email' : name === 'contact_whatsapp' ? 'tel' : 'text'} defaultValue={provider[name]} />}</label>)}<ImageField /></div><Feedback error={error} /><button className="button button-orange" disabled={busy}>{busy ? 'Guardando…' : 'Guardar ficha'}</button></form>
+  return <form className="workspace-form workspace-panel" onSubmit={event => void save(event)}><h2>Información del negocio</h2><p>Nombre y categoría son administrados por la red. El resto de la ficha podés actualizarlo acá.</p><div className="workspace-form-grid">{fields.map(([name, label]) => <label key={name} className={name === 'description' ? 'workspace-wide' : ''}>{label}{name === 'description' ? <textarea name={name} defaultValue={provider[name]} rows={4} /> : <input name={name} type={name === 'website' || name === 'map_url' ? 'url' : name === 'contact_email' ? 'email' : name === 'contact_whatsapp' ? 'tel' : 'text'} defaultValue={provider[name]} />}</label>)}<ImageField /></div><Feedback error={error} />{conflict && <button type="button" className="button button-ghost" onClick={onReload}>Recargar ficha actual</button>}<button className="button button-orange" disabled={busy || conflict}>{busy ? 'Guardando…' : 'Guardar ficha'}</button></form>
 }
 
 export function BenefitForm({ providerId, benefit, onSaved, onCancel, onDenied }: { providerId: string; benefit?: Benefit; onSaved: (benefit: Benefit) => void; onCancel: () => void; onDenied: () => void }) {

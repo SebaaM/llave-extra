@@ -24,9 +24,15 @@ def test_contact_channels_are_explicit_and_versioned():
     admin_path = f"/api/v1/admin/providers/{provider.pk}/"
     initial = admin.get(admin_path).data
     assert initial["contact_whatsapp"] == initial["contact_email"] == ""
-    assert own.patch(path, {"contact_whatsapp": "123456", "contact_email": "wrong"}, format="json").status_code == 400
+    for field, value in (("contact_whatsapp", "123456"), ("contact_email", "wrong")):
+        invalid = own.patch(path, {field: value, "contact_version": initial["contact_version"]}, format="json")
+        assert invalid.status_code == 400 and field in invalid.data
     assert other.patch(path, {"contact_email": "other@example.test"}, format="json").status_code == 404
-    response = own.patch(path, {"contact_whatsapp": "+54 9 1234 567890", "contact_email": "sample@example.test"}, format="json")
+    assert own.patch(path, {"contact_email": "sample@example.test"}, format="json").status_code == 409
+    response = own.patch(path, {
+        "contact_whatsapp": "+54 9 1234 567890", "contact_email": "sample@example.test",
+        "contact_version": initial["contact_version"],
+    }, format="json")
     assert response.status_code == 200, response.data
     assert response.data["contact_whatsapp"] == "+5491234567890"
     assert response.data["contact"] == "Texto histórico"
@@ -39,3 +45,16 @@ def test_contact_channels_are_explicit_and_versioned():
     cleared = admin.patch(admin_path, {"contact_email": "", "contact_whatsapp": "", "version": version}, format="json")
     assert cleared.status_code == 200, cleared.data
     assert cleared.data["contact_whatsapp"] == cleared.data["contact_email"] == ""
+    outdated = own.patch(path, {"contact_email": "sample@example.test", "contact_version": public["contact_version"]},
+                         format="json")
+    assert outdated.status_code == 409
+    description = own.patch(path, {"description": "Descripción actualizada"}, format="json")
+    assert description.status_code == 200
+    assert description.data["contact_email"] == description.data["contact_whatsapp"] == ""
+    assert description.data["contact_version"] == cleared.data["contact_version"]
+    updated = own.patch(path, {"contact_email": "another@example.test", "contact_version": cleared.data["contact_version"]},
+                        format="json")
+    assert updated.status_code == 200
+    assert updated.data["contact_email"] == "another@example.test"
+    assert updated.data["contact_whatsapp"] == ""
+    assert updated.data["contact_version"] != cleared.data["contact_version"]
