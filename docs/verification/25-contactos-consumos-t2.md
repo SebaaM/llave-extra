@@ -34,3 +34,10 @@ docker compose -p llaveextra-comisiones-20261217 -f compose.yaml -f ../compose.l
 | `backend uv run --locked pytest -q --tb=short consumptions/tests` después de rechazo explícito de extras | 13 aprobadas en 30.23 s; Ruff y OpenAPI repetidos y aprobados |
 
 Sin cambios de dependencias ni lockfiles desde la auditoría T1 aprobada. No se accedió a cuentas reales, canales externos ni servicios de pago.
+
+## Revisión independiente, corrección del 18/12/2026
+
+El Cliente que cierra el detalle antes del 201 conserva la operación en memoria durante la sesión aunque la respuesta llegue antes de reabrirlo. El reintento recupera el mismo cuerpo y clave y sólo navega tras confirmar nuevamente la respuesta en la instancia vigente. Se comprueban los dos órdenes de reapertura, antes y después del 201. El detalle autorizado y sus respuestas de rechazo usan `Cache-Control: private, no-store`, conservando los encabezados de las demás rutas y los permisos de carpeta.
+
+- PostgreSQL: `backend uv run --locked pytest -q --tb=short providers/tests/test_providers.py consumptions/tests` — 28 aprobadas (49.49 s), Ruff y OpenAPI con `--validate --fail-on-warn` aprobados.
+- Frontend: `pnpm lint`, `pnpm typecheck`, `pnpm build` aprobados (aviso preexistente de tamaño de chunk); `pnpm exec vitest run src/product/BenefitContact.test.tsx src/product/NetworkCanvas.test.tsx src/product/QrFlow.test.tsx --maxWorkers=1 --testTimeout=20000` — 85 aprobadas en 27.96 s.

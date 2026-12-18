@@ -79,7 +79,15 @@ def test_tourist_lists_details_and_direct_ids_are_folder_scoped(domain):
     assert [item["id"] for item in response.data] == [str(provider.pk)]
     assert client.get(f"/api/v1/folders/{other_profile.pk}/providers/").status_code == 404
     assert client.get(f"{root}{other_provider.pk}/").status_code == 404
-    assert client.get(f"{root}{provider.pk}/benefits/{benefit.pk}/").status_code == 200
+    detail_url = f"{root}{provider.pk}/benefits/{benefit.pk}/"
+    detail = client.get(detail_url)
+    assert detail.status_code == 200
+    assert detail["Cache-Control"] == "private, no-store"
+    assert detail["Referrer-Policy"] == "no-referrer"
+    anonymous = APIClient().get(detail_url)
+    assert anonymous.status_code == 401
+    assert anonymous["Cache-Control"] == "private, no-store"
+    assert response["Cache-Control"] == "no-store"
     assert client.get(f"{root}{other_provider.pk}/benefits/").status_code == 404
     FolderBenefit.remove(profile.pk, benefit.pk)
     assert client.get(root).data == []

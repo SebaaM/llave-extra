@@ -56,7 +56,7 @@ describe('contacto privado', () => {
     expect(new Headers(requests[2].headers).get('Idempotency-Key')).not.toBe(new Headers(requests[1].headers).get('Idempotency-Key'))
   })
 
-  it('conserva la clave al reabrir mientras llega una respuesta tardía', async () => {
+  it.each(['antes', 'después'])('conserva la clave al reabrir %s de la respuesta tardía', async order => {
     let resolve!: (response: Response) => void
     const requests: RequestInit[] = []
     vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => {
@@ -69,8 +69,9 @@ describe('contacto privado', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Contactar por WhatsApp' }))
     await waitFor(() => expect(resolve).toBeTypeOf('function'))
     first.unmount()
-    render(<BenefitContact {...props} navigate={navigate} />)
+    if (order === 'antes') render(<BenefitContact {...props} navigate={navigate} />)
     await act(async () => resolve(json(result, 201)))
+    if (order === 'después') render(<BenefitContact {...props} navigate={navigate} />)
     expect(navigate).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar contacto' }))
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1))

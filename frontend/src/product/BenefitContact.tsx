@@ -65,17 +65,25 @@ export function BenefitContact({ folderId, benefitId, title, provider, onDenied,
       if (!result.recorded || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.contact_event_id)) {
         throw new Error('Respuesta de contacto inválida')
       }
-      if (pendingContacts.get(context)?.key === command.key) pendingContacts.delete(context)
-      if (!current()) return
-      setPending(undefined)
+      if (!current() || pendingContacts.get(context)?.key !== command.key) return
       if (command.body.contact_version !== version) {
+        pendingContacts.delete(context)
+        setPending(undefined)
         setError('El contacto cambió. Volvé a consultar el beneficio.')
         onSelectionChanged?.()
         return
       }
       const href = benefitContactHref(command.body.channel, destinations[command.body.channel], title, result.contact_event_id)
-      if (href) navigate(href)
-      else setError('El canal de contacto no está disponible.')
+      if (!href) {
+        pendingContacts.delete(context)
+        setPending(undefined)
+        setError('El canal de contacto no está disponible.')
+        onSelectionChanged?.()
+        return
+      }
+      navigate(href)
+      if (pendingContacts.get(context)?.key === command.key) pendingContacts.delete(context)
+      setPending(undefined)
     } catch (caught) {
       if (currentSessionVersion() !== session) return
       const uncertain = !(caught instanceof ApiError) || caught.status >= 500 || [408, 429].includes(caught.status)
