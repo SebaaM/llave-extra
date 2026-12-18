@@ -13,3 +13,5 @@ La migración conserva la PK y columna física consumption_id y reemplaza la FK 
 No se realizó integración externa ni activación del circuito nuevo.
 
 Última prueba focal de migración y venta remota luego de reforzar trigger de tasa comercial: 2 aprobadas en 17,78 s; Ruff, deriva y OpenAPI aprobados.
+
+Regresión de elegibilidad de pagos: 2 pruebas focales aprobadas (worklist y venta remota); 1 prueba aprobada de acreditación histórica anulada con comisión pendiente inconsistente. Ruff aprobado.

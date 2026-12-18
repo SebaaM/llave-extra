@@ -482,3 +482,14 @@ def test_late_evidence_after_another_approval_was_reconciled(network):
     assert opening.basis_id == evidence.pk
     assert command(a, ADMIN, case, "close-incident", reason="Se verificó la evidencia tardía").status_code == 200
     assert commission.events.filter(kind="INCIDENT_CLOSED").latest("id").basis_id == opening.pk
+
+def test_legacy_annulled_credit_excluded_from_payable_even_with_stale_commission(network):
+    admin, *_ = network
+    case = referred(network)
+    a, _ = prepare(network, case)
+    assert a.get(ADMIN + "summary/").data["unreported"]["count"] == 1
+    # Represent previously inconsistent historical data without invoking normal annulment.
+    Consumption.objects.filter(pk=case.pk).update(
+        state="ANNULLED", annulled_at=timezone.now(), annulled_by=admin, annul_reason="Dato antiguo",
+    )
+    assert a.get(ADMIN + "summary/").data["unreported"]["count"] == 0

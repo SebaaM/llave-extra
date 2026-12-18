@@ -15,7 +15,7 @@ PAYABLE = Q(
     commission__state=State.TO_PAY,
     commission__incident=False,
     commission__approval__amount__gt=0,
-)
+) & (Q(origin=ConsumptionCase.Origin.CONTACT) | Q(legacy_consumption__state="VALID"))
 UNREPORTED = PAYABLE & Q(commission__payment__isnull=True)
 REPORTED = PAYABLE & Q(commission__payment__isnull=False)
 STAGES = {"unreported": UNREPORTED, "reported": REPORTED, "incident": INCIDENT}
