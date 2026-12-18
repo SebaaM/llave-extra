@@ -6,7 +6,7 @@ import type { User } from '../api'
 import { WorkspaceQR } from './WorkspaceQR'
 
 const json = (body: unknown, status = 200) => new Response(body == null ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
-const provider = { id: 'business-1', slug: 'business', name: 'Negocio de prueba', category: 'Café', description: 'Ficha propia', address: 'Calle local', hours: '', contact: '', map_url: '', website: '', image_url: null, status: 'PUBLISHED', demo: true }
+const provider = { id: 'business-1', slug: 'business', name: 'Negocio de prueba', category: 'Café', description: 'Ficha propia', address: 'Calle local', hours: '', contact: '', contact_whatsapp: '', contact_email: '', contact_version: 'contact-version', map_url: '', website: '', image_url: null, status: 'PUBLISHED', demo: true }
 const benefit = { id: 'benefit-1', title: 'Propuesta de prueba', description: 'Descripción de la propuesta', conditions: 'Condiciones de prueba', valid_from: null, valid_until: null, image_url: null, status: 'PUBLISHED', demo: true }
 const catalogBenefit = { ...benefit, provider }
 const originalLocks = Object.getOwnPropertyDescriptor(navigator, 'locks')
@@ -178,12 +178,47 @@ describe('Ficha y beneficios del Prestador', () => {
     await screen.findByLabelText('Descripción')
     expect(screen.queryByLabelText('Nombre')).toBeNull()
     fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'Nueva ficha' } })
+    fireEvent.change(screen.getByLabelText('WhatsApp (número internacional)'), { target: { value: '+5491234567890' } })
+    fireEvent.change(screen.getByLabelText('Correo electrónico de contacto'), { target: { value: 'sample@example.test' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar ficha' }))
     await screen.findByText('La ficha de tu negocio se guardó.')
     expect(submitted).toBeInstanceOf(FormData)
     expect(submitted!.get('description')).toBe('Nueva ficha')
+    expect(submitted!.get('contact_whatsapp')).toBe('+5491234567890')
+    expect(submitted!.get('contact_email')).toBe('sample@example.test')
+    expect(submitted!.get('contact_version')).toBe('contact-version')
     expect(submitted!.has('image')).toBe(false)
     expect(submitted!.has('name')).toBe(false)
+  })
+
+  it.each([false, true])('envía solo los contactos modificados (correo editado: %s)', async editEmail => {
+    let submitted: FormData | null = null
+    mount('PROVIDER', '/prestador/negocio', (path, init) => {
+      if (path.endsWith('/business-1/') && init?.method === 'PATCH') { submitted = init.body as FormData; return json(provider) }
+    })
+    fireEvent.change(await screen.findByLabelText('Descripción'), { target: { value: 'Nueva descripción' } })
+    if (editEmail) fireEvent.change(screen.getByLabelText('Correo electrónico de contacto'), { target: { value: 'sample@example.test' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar ficha' }))
+    await screen.findByText('La ficha de tu negocio se guardó.')
+    expect(submitted!.get('description')).toBe('Nueva descripción')
+    expect(submitted!.has('contact_whatsapp')).toBe(false)
+    expect(submitted!.has('contact_email')).toBe(editEmail)
+    expect(submitted!.has('contact_version')).toBe(editEmail)
+  })
+
+  it('recarga la ficha cuando un cambio de contacto pierde su precondición', async () => {
+    let changed = false
+    mount('PROVIDER', '/prestador/negocio', (path, init) => {
+      if (path.endsWith('/business-1/') && init?.method === 'PATCH') {
+        changed = true
+        return json({ detail: 'El registro cambió.' }, 409)
+      }
+      if (path === '/api/v1/provider/providers/' && changed) return json([{ ...provider, contact_email: 'current@example.test', contact_version: 'updated' }])
+    })
+    fireEvent.change(await screen.findByLabelText('Correo electrónico de contacto'), { target: { value: 'stale@example.test' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar ficha' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Recargar ficha actual' }))
+    expect((await screen.findByLabelText('Correo electrónico de contacto') as HTMLInputElement).value).toBe('current@example.test')
   })
 
   it('valida fechas, crea un borrador y confirma la respuesta real', async () => {

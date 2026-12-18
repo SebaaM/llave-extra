@@ -25,11 +25,12 @@ class ImageURLMixin:
 
 
 class ProviderReadSerializer(ImageURLMixin, serializers.ModelSerializer):
+    contact_version = serializers.CharField(read_only=True)
     image_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Provider
-        fields = ("id", "slug", "name", "category", "description", "address", "hours", "contact", "map_url", "website", "image_url", "status", "demo")
+        fields = ("id", "slug", "name", "category", "description", "address", "hours", "contact", "contact_whatsapp", "contact_email", "contact_version", "map_url", "website", "image_url", "status", "demo")
 
     def get_image_url(self, obj) -> str | None:
         return self.image_url(obj, folder_id=self.context.get("folder_id"))
@@ -41,12 +42,24 @@ class CollaboratorFolderReadSerializer(serializers.Serializer):
     providers = ProviderReadSerializer(many=True)
 
 
+class WhatsAppContactField(serializers.CharField):
+    def to_internal_value(self, data):
+        value = super().to_internal_value(data)
+        return value.translate(str.maketrans("", "", " -()"))
+
+
 class ProviderWriteSerializer(serializers.ModelSerializer):
+    contact_version = serializers.CharField(
+        required=False, write_only=True, allow_blank=True, allow_null=True,
+        help_text="Requerida al editar WhatsApp o correo; usá la versión de contacto de la ficha consultada.",
+    )
+    contact_whatsapp = WhatsAppContactField(required=False, allow_blank=True, max_length=16,
+                                           validators=Provider._meta.get_field("contact_whatsapp").validators)
     image = serializers.ImageField(required=False, allow_null=True, validators=[validate_private_image])
 
     class Meta:
         model = Provider
-        fields = ("description", "address", "hours", "contact", "map_url", "website", "image")
+        fields = ("description", "address", "hours", "contact", "contact_whatsapp", "contact_email", "contact_version", "map_url", "website", "image")
 
     def validate(self, attrs):
         unexpected = set(self.initial_data) - set(self.fields)
@@ -55,8 +68,13 @@ class ProviderWriteSerializer(serializers.ModelSerializer):
         return attrs
 
     def update(self, instance, validated_data):
+        from administration.concurrency import require_version
+
         with transaction.atomic():
             current = Provider.objects.select_for_update().get(pk=instance.pk)
+            contact_version = validated_data.pop("contact_version", None)
+            if any(field in validated_data for field in Provider.CONTACT_FIELDS):
+                require_version(current, contact_version, fields=Provider.CONTACT_FIELDS, resource="provider-contact")
             validated_data = current.location_update(validated_data)
             for field, value in validated_data.items():
                 setattr(current, field, value)

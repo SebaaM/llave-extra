@@ -4,6 +4,7 @@ from accounts.models import User
 from credits.milestones import adjustment_entitlement
 from credits.models import AdjustmentCase, Consumption, ProviderCreditRule, Wallet, WalletEntry
 from providers.models import Benefit, Provider
+from providers.serializers import WhatsAppContactField
 from referrals.models import CollaboratorProfile
 from shop.models import (
     CancellationRequest,
@@ -52,6 +53,7 @@ class UserPatchRequestSerializer(UserPatchSerializer):
 
 
 class ProviderReadSerializer(VersionedReadSerializer):
+    contact_version = serializers.CharField(read_only=True)
     image_url = serializers.SerializerMethodField()
     user_ids = serializers.SerializerMethodField()
     location_pending = serializers.SerializerMethodField()
@@ -59,7 +61,7 @@ class ProviderReadSerializer(VersionedReadSerializer):
     class Meta:
         model = Provider
         ref_name = "AdminProviderRead"
-        fields = ("id", "slug", "name", "category", "description", "address", "hours", "contact", "map_url",
+        fields = ("id", "slug", "name", "category", "description", "address", "hours", "contact", "contact_whatsapp", "contact_email", "contact_version", "map_url",
                   "latitude", "longitude", "website", "image_url", "status", "demo", "provenance",
                   "user_ids", "location_pending", "version")
 
@@ -74,12 +76,14 @@ class ProviderReadSerializer(VersionedReadSerializer):
 
 
 class ProviderWriteSerializer(StrictModelSerializer):
+    contact_whatsapp = WhatsAppContactField(required=False, allow_blank=True, max_length=16,
+                                           validators=Provider._meta.get_field("contact_whatsapp").validators)
     image = serializers.ImageField(required=False, allow_null=True)
 
     class Meta:
         model = Provider
         ref_name = "AdminProviderWrite"
-        fields = ("slug", "name", "category", "description", "address", "hours", "contact", "map_url",
+        fields = ("slug", "name", "category", "description", "address", "hours", "contact", "contact_whatsapp", "contact_email", "map_url",
                   "latitude", "longitude", "website", "image", "status")
 
     def validate(self, attrs):

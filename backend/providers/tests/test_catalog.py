@@ -48,7 +48,7 @@ def test_anonymous_public_policy_and_safe_dto(catalog):
     assert response.data["results"][0]["id"] == str(benefit.pk)
     item = response.data["results"][0]
     assert set(item) == {"id", "title", "description", "conditions", "valid_from", "valid_until", "demo", "image_url", "provider"}
-    assert set(item["provider"]) == {"id", "slug", "name", "category", "description", "address", "hours", "contact", "map_url", "website", "demo", "image_url"}
+    assert set(item["provider"]) == {"id", "slug", "name", "category", "description", "address", "hours", "contact", "contact_whatsapp", "contact_email", "contact_version", "map_url", "website", "demo", "image_url"}
     assert item["demo"] is True and item["provider"]["demo"] is True
     assert "provenance" not in str(item)
     assert client.get(f"/api/v1/catalog/benefits/{benefit.pk}/").status_code == 200
