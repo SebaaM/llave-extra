@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { api, AuthCoordinationError, authenticate, register } from './api'
+import { api, AuthCoordinationError, authenticate, InvalidCredentialsError, register } from './api'
 import type { User } from './api'
 import { messageOf } from './shared'
 import { resetToken, setReferralToken, setResetToken } from './qr-intent'
@@ -45,7 +45,13 @@ export function Auth({ mode, referral, onLogin, onLoginStart, onRegistered }: { 
       else if (mode === 'register') { await register(email, password, referral ?? undefined); setReferralToken(null); onRegistered(email) }
       else if (mode === 'forgot') { await api('/api/v1/auth/forgot-password/', { method: 'POST', auth: false, body: { email } }); setNotice('Si corresponde, recibirás un email con los pasos para continuar.') }
       else if (resetToken) { await api('/api/v1/auth/reset-password/', { method: 'POST', auth: false, body: { token: resetToken, password } }); setResetToken(null); setPassword(''); setNotice('La contraseña se actualizó.') }
-    } catch (caught) { setError(caught instanceof AuthCoordinationError ? caught.message : messageOf(caught)) } finally { submitting.current = false; setBusy(false) }
+    } catch (caught) {
+      setError(caught instanceof AuthCoordinationError || caught instanceof InvalidCredentialsError
+        ? caught.message : messageOf(caught))
+    } finally {
+      submitting.current = false
+      setBusy(false)
+    }
   }
   const title = mode === 'register' ? 'Creá tu cuenta' : mode === 'login' ? 'Qué bueno verte' : mode === 'forgot' ? 'Recuperá tu acceso'
     : resetComplete ? 'Ya podés ingresar' : missingResetToken ? 'Necesitás un enlace de recuperación' : 'Elegí una nueva contraseña'

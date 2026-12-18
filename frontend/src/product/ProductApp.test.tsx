@@ -50,6 +50,23 @@ async function prepareApp(path: string, fragment = '') {
   return ProductApp
 }
 
+it.each([
+  [401, 'Correo o contraseña incorrectos'],
+  [200, 'Tu sesión venció. Ingresá de nuevo para continuar.'],
+])('distingue el rechazo de credenciales (%i) de una sesión inválida después del ingreso', async (status, message) => {
+  vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo) => {
+    const url = String(input)
+    if (url.endsWith('/auth/csrf/')) return json({ csrfToken: 'csrf-producto' })
+    if (url.endsWith('/auth/login/')) return json({ access: 'access-demo' }, status)
+    if (url.endsWith('/auth/me/') || url.endsWith('/auth/refresh/')) return json({}, 401)
+    return json({}, 404)
+  }))
+  const ProductApp = await prepareApp('/ingresar')
+  render(<ProductApp />)
+  await submitLogin('viajera@example.test')
+  expect(await screen.findByText(message, { exact: true })).toBeTruthy()
+})
+
 describe('Enlace de comisión desde email', () => {
   it.each([
     ['PROVIDER', '/prestador/consumos-referidos', '/api/v1/provider/commissions/'],
