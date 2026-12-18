@@ -2,7 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models, transaction
 from django.db.models import Exists, OuterRef, Q
 
@@ -27,6 +27,11 @@ class Provider(models.Model):
     address = models.CharField("Dirección", max_length=250, blank=True)
     hours = models.CharField("Horario", max_length=250, blank=True)
     contact = models.CharField("Contacto", max_length=150, blank=True)
+    contact_whatsapp = models.CharField(
+        "WhatsApp de contacto", max_length=16, blank=True,
+        validators=[RegexValidator(r"\A\+[1-9][0-9]{6,14}\Z", "Ingresá un número internacional con código de país.")],
+    )
+    contact_email = models.EmailField("Correo electrónico de contacto", blank=True)
     map_url = models.URLField("Enlace al mapa", blank=True)
     latitude = models.DecimalField("Latitud", max_digits=8, decimal_places=5, null=True, blank=True,
                                    validators=[MinValueValidator(-90), MaxValueValidator(90)])
@@ -53,6 +58,12 @@ class Provider(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def contact_version(self) -> str:
+        from administration.concurrency import resource_version
+
+        return resource_version(self, fields=("contact_whatsapp", "contact_email"), resource="provider-contact")
 
     def location_update(self, data):
         if (self.latitude is not None and "address" in data and data["address"] != self.address

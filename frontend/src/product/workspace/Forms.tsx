@@ -11,7 +11,7 @@ export function BusinessForm({ provider, onSaved, onDenied }: { provider: Provid
   const current = useCurrent()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const fields = [['description', 'Descripción'], ['address', 'Dirección'], ['hours', 'Horarios'], ['contact', 'Contacto'], ['map_url', 'Enlace al mapa'], ['website', 'Sitio web']] as const
+  const fields = [['description', 'Descripción'], ['address', 'Dirección'], ['hours', 'Horarios'], ['contact', 'Contacto'], ['contact_whatsapp', 'WhatsApp (número internacional)'], ['contact_email', 'Correo electrónico de contacto'], ['map_url', 'Enlace al mapa'], ['website', 'Sitio web']] as const
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(''); setBusy(true)
     const body = new FormData(event.currentTarget)
@@ -21,7 +21,7 @@ export function BusinessForm({ provider, onSaved, onDenied }: { provider: Provid
     catch (failure) { if (current()) { setError(messageOf(failure)); if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403)) onDenied() } }
     finally { if (current()) setBusy(false) }
   }
-  return <form className="workspace-form workspace-panel" onSubmit={event => void save(event)}><h2>Información del negocio</h2><p>Nombre y categoría son administrados por la red. El resto de la ficha podés actualizarlo acá.</p><div className="workspace-form-grid">{fields.map(([name, label]) => <label key={name} className={name === 'description' ? 'workspace-wide' : ''}>{label}{name === 'description' ? <textarea name={name} defaultValue={provider[name]} rows={4} /> : <input name={name} type={name === 'website' || name === 'map_url' ? 'url' : 'text'} defaultValue={provider[name]} />}</label>)}<ImageField /></div><Feedback error={error} /><button className="button button-orange" disabled={busy}>{busy ? 'Guardando…' : 'Guardar ficha'}</button></form>
+  return <form className="workspace-form workspace-panel" onSubmit={event => void save(event)}><h2>Información del negocio</h2><p>Nombre y categoría son administrados por la red. El resto de la ficha podés actualizarlo acá.</p><div className="workspace-form-grid">{fields.map(([name, label]) => <label key={name} className={name === 'description' ? 'workspace-wide' : ''}>{label}{name === 'description' ? <textarea name={name} defaultValue={provider[name]} rows={4} /> : <input name={name} type={name === 'website' || name === 'map_url' ? 'url' : name === 'contact_email' ? 'email' : name === 'contact_whatsapp' ? 'tel' : 'text'} defaultValue={provider[name]} />}</label>)}<ImageField /></div><Feedback error={error} /><button className="button button-orange" disabled={busy}>{busy ? 'Guardando…' : 'Guardar ficha'}</button></form>
 }
 
 export function BenefitForm({ providerId, benefit, onSaved, onCancel, onDenied }: { providerId: string; benefit?: Benefit; onSaved: (benefit: Benefit) => void; onCancel: () => void; onDenied: () => void }) {

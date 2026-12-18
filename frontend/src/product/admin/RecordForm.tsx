@@ -38,7 +38,7 @@ export function RecordForm({ resource, data, back, onSaved, onReload, onCancel }
     { title: 'Acceso de la cuenta', fields: fields.filter(field => field.name === 'is_active'), note: 'Desactivar la cuenta cierra sus sesiones y suspende el acceso.' },
   ] : resource.key === 'providers' ? [
     { title: 'Datos del negocio', fields: fields.filter(field => ['name', 'slug', 'category', 'description'].includes(field.name)) },
-    { title: 'Ubicación y contacto', fields: fields.filter(field => ['address', 'hours', 'contact', 'map_url', 'website'].includes(field.name)), location: true },
+    { title: 'Ubicación y contacto', fields: fields.filter(field => ['address', 'hours', 'contact', 'contact_whatsapp', 'contact_email', 'map_url', 'website'].includes(field.name)), location: true },
     { title: 'Publicación e imagen', fields: fields.filter(field => ['status', 'image'].includes(field.name)) },
   ] : null
   const [values, setValues] = useState(() => initial(fields, data))

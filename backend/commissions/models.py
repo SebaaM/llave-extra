@@ -40,6 +40,9 @@ class BenefitCommissionRule(models.Model):
         "providers.Benefit", verbose_name="Beneficio", primary_key=True, on_delete=models.CASCADE,
     )
     rate = models.PositiveSmallIntegerField("Porcentaje", null=True)
+    commissionable = models.BooleanField("Comisionable", default=False)
+    commercial_rate = models.PositiveSmallIntegerField("Porcentaje comercial", null=True)
+    commercial_version = models.UUIDField("Versión comercial", null=True, editable=False)
     version = models.UUIDField("Versión", default=uuid.uuid4, editable=False)
 
     class Meta:
@@ -48,6 +51,10 @@ class BenefitCommissionRule(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=Q(rate__isnull=True) | Q(rate__in=(3, 7, 10)), name="benefit_commission_rate_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(commercial_rate__isnull=True) | Q(commercial_rate__in=(3, 7, 10)),
+                name="benefit_commercial_rate_valid",
             ),
         ]
 
