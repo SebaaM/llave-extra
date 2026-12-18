@@ -1,0 +1,185 @@
+.network-section {
+  --veil: rgba(255, 245, 223, .70);
+  --thread: #d95508;
+  color: var(--client-ink);
+  padding-block: clamp(24px, 4vw, 56px);
+}
+.network-section.network-ocean { --veil: rgba(219, 244, 242, .73); }
+.network-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.network-heading .network-subtitle { font-weight: 700; margin-bottom: 4px; }
+.product-shell .network-section .network-heading :is(h1, h2) {
+  font: 800 clamp(1.8rem, 4vw, 3.25rem)/1.08 Montserrat, sans-serif;
+  letter-spacing: -.036em;
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.network-heading p { margin: 0; line-height: 1.5; color: var(--client-muted); font-size: .94rem; }
+.network-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--client-petrol);
+  border-radius: 9px;
+  padding: 10px 16px;
+  min-height: 44px;
+  background-color: transparent;
+  color: var(--client-petrol);
+  font: 700 .85rem Montserrat, sans-serif;
+  cursor: pointer;
+}
+.network-toggle:hover { background: var(--client-petrol); color: white; }
+.network-scene {
+  display: grid;
+  place-items: center;
+  background: var(--client-petrol) center 52% / cover;
+  padding: clamp(18px, 3.2vw, 54px) max(22px, calc((100% - 1200px) / 2));
+}
+.network-board {
+  position: relative;
+  width: 100%;
+  height: clamp(540px, 49vw, 640px);
+  border-radius: 8% 13% 8% 11% / 16% 18% 13% 17%;
+  background: var(--veil);
+  border: 1px solid #fff9;
+  box-shadow: 0 14px 38px #062d3538;
+  backdrop-filter: blur(2px);
+  isolation: isolate;
+  container-type: inline-size;
+}
+.network-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px #fff9);
+}
+.network-lines line {
+  stroke: var(--thread);
+  stroke-width: 2.3px;
+  stroke-linecap: round;
+  transition: stroke-width .2s, stroke .2s;
+}
+.network-lines .network-rim { stroke-width: 3px; }
+.network-lines .network-bridge { stroke-width: 4px; }
+.network-lines [data-lit=true] { stroke: #003f44; stroke-width: 4px; }
+.network-center, .network-slot, .network-hub {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.network-center {
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: clamp(110px, 15cqw, 160px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--client-sand);
+  box-shadow: 0 0 0 3px var(--thread), 0 0 0 9px #fff9, 0 10px 25px #132d3845;
+}
+.network-center img { width: 80%; }
+.network-board :is(.network-slot, .network-hub) {
+  --diameter: clamp(54px, 6.4cqw, 78px);
+  width: var(--diameter);
+  height: var(--diameter);
+}
+.network-board .network-hub { --diameter: clamp(80px, 10cqw, 115px); }
+.network-board button {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: white;
+  color: var(--client-ink);
+  cursor: pointer;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--client-petrol), 0 6px 14px #0e383d44;
+}
+.network-board .network-hub button { box-shadow: 0 0 0 4px var(--thread), 0 0 0 8px #fffc, 0 9px 20px #0e383d40; }
+.network-board button > .network-node-photo {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: white;
+  margin: 0;
+  color: var(--client-petrol);
+  font: 800 calc(var(--diameter) * .32)/1 Montserrat, sans-serif;
+  letter-spacing: -.03em;
+}
+.network-board button .network-node-photo img { width: 100%; height: 100%; object-fit: contain; }
+.network-board button > span {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(100% - 6px);
+  width: max-content;
+  max-width: clamp(80px, 13cqw, 150px);
+  padding: 4px 8px;
+  background: var(--client-petrol);
+  color: white;
+  border-radius: 6px;
+  box-shadow: 0 3px 5px #0e383d29;
+  text-align: center;
+  font: 700 clamp(.68rem, 1.1cqw, .8rem)/1.22 Montserrat, sans-serif;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.network-board .network-hub button > span { max-width: 17cqw; font-size: clamp(.75rem, 1.25cqw, .96rem); }
+.network-board :is(.network-slot, .network-hub):is(:hover, :focus-within) { z-index: 2; }
+.network-board button:is(:hover, :focus-visible) > span { background: #963900; -webkit-line-clamp: unset; }
+.network-section .client-network-list li[data-center=true] { border: 2px solid var(--thread); }
+.network-section .client-network-list .network-node-photo {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #e2eeeb;
+  font-weight: 800;
+}
+.network-section .client-network-list .network-node-photo img { width: 100%; height: 100%; object-fit: contain; }
+.product-shell .network-controls > div[hidden] { display: none; }
+.network-section .network-controls { margin-top: 18px; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.network-section .network-controls button { border-radius: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .network-board button { transition: transform .22s ease-out; }
+  .network-board button:is(:hover, :focus-visible) { transform: scale(1.08); }
+  .network-lines [data-lit=true] { animation: network-trace .48s ease-out; }
+  @keyframes network-trace {
+    from { stroke-dasharray: 5 8; stroke-dashoffset: 26; }
+    to { stroke-dasharray: 13 0; stroke-dashoffset: 0; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .network-lines line { transition: none; }
+}
+@media (max-width: 680px) {
+  .network-heading { gap: 12px; margin-bottom: 16px; }
+  .network-scene { padding: 18px 10px; }
+  .network-board { height: 680px; border-radius: 38px; }
+  .network-board[data-many=true] { height: 820px; }
+  .network-board :is(.network-slot, .network-hub) { --diameter: clamp(44px, 13cqw, 58px); }
+  .network-board .network-hub { --diameter: clamp(58px, 18cqw, 80px); }
+  .network-board button > span, .network-board .network-hub button > span {
+    max-width: 27cqw;
+    font-size: .68rem;
+    padding: 3px 4px;
+  }
+  .network-board button:is(:hover, :focus-visible) { transform: none; }
+  .network-center { width: clamp(78px, 24cqw, 105px); }
+}

@@ -1,5 +1,7 @@
 # Pendientes
 
+- [x] Implementar Red Llave Extra en el menú, con red general en inicio, selección vigente por QR, dos centros configurables y retorno tras una visita válida. [Verificación](docs/verification/2026-12-16-red-llave-extra.md).
+- [x] Abrir la ficha completa desde las tarjetas de Inicio y catálogo, la lista y las vistas previas de Red Llave Extra. Revalidar cada oferta privada y cancelar la consulta al cambiar de QR.
 - [x] Mostrar «Correo o contraseña incorrectos» ante el rechazo del formulario de ingreso.
 
 - [x] Portar los tableros operativos de Prestador y Colaborador al flujo de integración de develop.

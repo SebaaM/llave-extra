@@ -3,7 +3,7 @@ import { api, ApiError } from '../api'
 import { PrivatePhoto } from '../PrivatePhoto'
 import { ProductLink } from '../navigation'
 import { messageOf } from '../shared'
-import { loadCatalog, loadRecommendations, recommendationPath } from './data'
+import { loadCatalog, loadRecommendations, recommendationPath, saveNetworkCenters, type Recommendation } from './data'
 import { useCurrent, useResource } from './hooks'
 import { Empty, Feedback } from './UI'
 import { WorkspaceQR } from './WorkspaceQR'
@@ -17,15 +17,21 @@ export function CollaboratorWorkspace({ section }: { section: string }) {
   const [actionError, setActionError] = useState('')
   const [denied, setDenied] = useState(false)
   const deny = useCallback(() => setDenied(true), [])
-  async function change(id: string, add: boolean) {
+  async function save(id: string, write: () => Promise<unknown>, message: string) {
     if (busy) return
     setBusy(id); setNotice(''); setActionError('')
     try {
-      await api(recommendationPath(id), { method: add ? 'PUT' : 'DELETE', ...(add ? { body: {} } : {}) })
-      if (current()) { setNotice(add ? 'Beneficio agregado a tus recomendaciones.' : 'Beneficio quitado de tus recomendaciones.'); resource.reload() }
+      await write()
+      if (current()) { setNotice(message); resource.reload() }
     } catch (failure) {
       if (current()) { setActionError(messageOf(failure)); if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403)) setDenied(true) }
     } finally { if (current()) setBusy('') }
+  }
+  function change(id: string, add: boolean) {
+    return save(id,
+      () => api(recommendationPath(id), { method: add ? 'PUT' : 'DELETE', ...(add ? { body: {} } : {}) }),
+      add ? 'Beneficio agregado a tus recomendaciones.' : 'Beneficio quitado de tus recomendaciones.',
+    )
   }
   if (resource.loading) return <p role="status">Cargando tu espacio…</p>
   if (resource.error || denied) return <Empty title="Tu espacio no está disponible" text={resource.error || actionError || 'El acceso de colaborador requiere habilitación administrativa.'}><button className="button button-dark" onClick={() => { setDenied(false); resource.reload() }}>Volver a intentar</button></Empty>
@@ -35,9 +41,51 @@ export function CollaboratorWorkspace({ section }: { section: string }) {
   return <>
     <Feedback error={actionError} notice={notice} />
     {section === '' && <OperationalDashboard role="collaborator" unavailableBenefits={recommendations.length - available.length} onDenied={deny} />}
-    {section === '/recomendaciones' && <><div className="workspace-section-heading"><div><h2>Tu selección local</h2><p>Solo se comparte cada beneficio que elegís. Otras ofertas del negocio no se agregan automáticamente.</p></div><ProductLink href="/colaborador/catalogo" className="button button-ghost">+ Agregar beneficios</ProductLink></div>{!recommendations.length ? <Empty title="Dale tu mirada a la red" text="Explorá el catálogo y agregá los beneficios que quieras recomendar a tus clientes." /> : <div className="workspace-card-grid">{recommendations.map(item => <article className="workspace-panel workspace-benefit" key={item.benefit_id}>{item.available && item.benefit ? <><PrivatePhoto path={item.benefit.image_url} alt={item.benefit.title} onDenied={deny} /><div className="workspace-card-content"><span className="workspace-badge is-available">Disponible</span><p className="eyebrow">{item.benefit.provider.name}</p><h3>{item.benefit.title}</h3><p>{item.benefit.description}</p>{item.benefit.conditions && <p className="workspace-muted">{item.benefit.conditions}</p>}<button className="button button-ghost" disabled={!!busy} onClick={() => void change(item.benefit_id, false)}>{busy === item.benefit_id ? 'Quitando…' : 'Quitar recomendación'}</button></div></> : <div className="workspace-card-content"><span className="workspace-badge">No disponible</span><h3>Beneficio no disponible</h3><p>Esta selección ya no está vigente o está pendiente de revisión. No se muestra a tus clientes.</p><button className="button button-ghost" disabled={!!busy} onClick={() => void change(item.benefit_id, false)}>Quitar recomendación</button></div>}</article>)}</div>}</>}
+    {section === '/recomendaciones' && <><div className="workspace-section-heading"><div><h2>Tu selección local</h2><p>Solo se comparte cada beneficio que elegís. Otras ofertas del negocio no se agregan automáticamente.</p></div><ProductLink href="/colaborador/catalogo" className="button button-ghost">+ Agregar beneficios</ProductLink></div>
+      {available.length > 0 && <NetworkCenters available={available} selected={resource.data?.center_provider_ids ?? []}
+        busy={busy} onChange={ids => void save('centers', () => saveNetworkCenters(ids), 'Centro de la red actualizado.')} />}
+      {!recommendations.length ? <Empty title="Dale tu mirada a la red" text="Explorá el catálogo y agregá los beneficios que quieras recomendar a tus clientes." /> : <div className="workspace-card-grid">{recommendations.map(item => <article className="workspace-panel workspace-benefit" key={item.benefit_id}>{item.available && item.benefit ? <><PrivatePhoto path={item.benefit.image_url} alt={item.benefit.title} onDenied={deny} /><div className="workspace-card-content"><span className="workspace-badge is-available">Disponible</span><p className="eyebrow">{item.benefit.provider.name}</p><h3>{item.benefit.title}</h3><p>{item.benefit.description}</p>{item.benefit.conditions && <p className="workspace-muted">{item.benefit.conditions}</p>}<button className="button button-ghost" disabled={!!busy} onClick={() => void change(item.benefit_id, false)}>{busy === item.benefit_id ? 'Quitando…' : 'Quitar recomendación'}</button></div></> : <div className="workspace-card-content"><span className="workspace-badge">No disponible</span><h3>Beneficio no disponible</h3><p>Esta selección ya no está vigente o está pendiente de revisión. No se muestra a tus clientes.</p><button className="button button-ghost" disabled={!!busy} onClick={() => void change(item.benefit_id, false)}>Quitar recomendación</button></div>}</article>)}</div>}</>}
     {section === '/catalogo' && <Catalog selected={recommendations.map(item => item.benefit_id)} busy={busy} change={(id, add) => void change(id, add)} onDenied={deny} />}
   </>
+}
+
+function NetworkCenters({ available, selected, busy, onChange }: {
+  available: Recommendation[]
+  selected: string[]
+  busy: string
+  onChange: (ids: string[]) => void
+}) {
+  const [candidate, setCandidate] = useState('')
+  const providers = new Map<string, string>()
+  for (const { benefit } of available) {
+    if (benefit) providers.set(benefit.provider.id, benefit.provider.name)
+  }
+  const centers = selected.filter(id => providers.has(id))
+  const options = [...providers].filter(([id]) => !centers.includes(id))
+  const full = centers.length >= 2
+  const disabled = !!busy || full || !options.length
+  return <section className="workspace-panel workspace-centers" aria-labelledby="network-center-heading">
+    <h3 id="network-center-heading">Centro de tu red</h3>
+    <p>Fijá hasta dos comercios para que quienes escaneen tu QR los vean en el centro de la red. Si no fijás ninguno, se muestra el logo de Llave Extra.</p>
+    {centers.length > 0 && <div className="workspace-center-items">
+      {centers.map(id => <button key={id} className="button button-ghost" disabled={!!busy}
+        aria-label={`Quitar ${providers.get(id)} del centro`} onClick={() => onChange(centers.filter(other => other !== id))}>
+        {providers.get(id)} <span aria-hidden="true">×</span>
+      </button>)}
+    </div>}
+    <form onSubmit={event => {
+      event.preventDefault()
+      if (!disabled && candidate) onChange([...centers, candidate])
+    }}>
+      <label>Fijar comercio
+        <select disabled={disabled} value={candidate} onChange={event => setCandidate(event.target.value)}>
+          <option value="">{full ? 'Ya fijaste dos comercios' : options.length ? 'Elegí un comercio' : 'Sin más comercios disponibles'}</option>
+          {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>
+      <button className="button button-dark" disabled={disabled || !candidate}>{busy === 'centers' ? 'Guardando…' : 'Fijar'}</button>
+    </form>
+  </section>
 }
 
 function Catalog({ selected, busy, change, onDenied }: { selected: string[]; busy: string; change: (id: string, add: boolean) => void; onDenied: () => void }) {

@@ -84,7 +84,7 @@
   .product-shell .product-home .home-hero a:hover > span { transform: translateX(3px); }
 }
 /* Transforming the stretched card button would shrink its hit area on press. */
-.product-shell .product-home .home-hero :is(.button, button):not(:disabled, .home-benefit-action):active { transform: translateY(1px); box-shadow: none; }
+.product-shell .product-home .home-hero :is(.button, button):not(:disabled):active { transform: translateY(1px); box-shadow: none; }
 @media (max-width: 900px) {
   .product-shell .product-home .home-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-block: 48px 28px; }
   .product-shell .product-home .home-hero-copy { max-width: 640px; }

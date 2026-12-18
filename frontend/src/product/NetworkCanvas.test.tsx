@@ -37,6 +37,69 @@ afterEach(() => {
 })
 
 describe('vista previa de la red', () => {
+  it('abre la oferta exacta desde el título, la acción principal y otras ofertas privadas del comercio', async () => {
+    const paths: string[] = []
+    const base = '/api/v1/folders/guia/providers/p1/benefits/'
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo) => {
+      const path = new URL(String(input)).pathname
+      paths.push(path)
+      if (path.endsWith('/network/')) return json(page())
+      if (path === base) return json([{ id: 'b2', title: 'Otra oferta' }])
+      const id = path === base + 'b1/' ? 'b1' : 'b2'
+      return json({ id, title: 'Ficha ' + id, conditions: 'Reserva previa', valid_until: '2027-01-31' })
+    }))
+    render(<NetworkCanvas folderId="guia" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ver beneficios de este negocio' }))
+    await screen.findByText('Otra oferta')
+    for (const [name, id] of [['Paseo vigente', 'b1'], ['Ver beneficio completo', 'b1'], ['Otra oferta', 'b2']]) {
+      const trigger = screen.getByRole('button', { name })
+      fireEvent.click(trigger)
+      const dialog = screen.getByRole('dialog')
+      await within(dialog).findByText('Ficha ' + id)
+      expect(paths.at(-1)).toBe(base + id + '/')
+      expect(within(dialog).getByText(/31 de enero de 2027/)).toBeTruthy()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar detalle' }))
+      expect(document.activeElement).toBe(trigger)
+    }
+    expect(paths.every(path => path.startsWith('/api/v1/folders/guia/'))).toBe(true)
+  })
+
+  it('cancela la ficha de la lista móvil al cambiar de colaborador y descarta una respuesta tardía', async () => {
+    viewport(true)
+    let finish!: (value: Response) => void
+    let signal: AbortSignal | null | undefined
+    const revoke = vi.fn()
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo, init?: RequestInit) => {
+      if (String(input).includes('/network/')) return json(page())
+      signal = init?.signal
+      return new Promise<Response>(resolve => { finish = resolve })
+    }))
+    const view = render(<NetworkCanvas folderId="guia" onAccessRevoked={revoke} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Paseo vigente' }))
+    await screen.findByText('Consultando beneficio…')
+    await waitFor(() => expect(finish).toBeTypeOf('function'))
+    view.rerender(<NetworkCanvas folderId="nuevo" onAccessRevoked={revoke} />)
+    await screen.findByRole('button', { name: 'Paseo vigente' })
+    expect(signal?.aborted).toBe(true)
+    await act(async () => finish(json({}, 403)))
+    expect(revoke).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it.each([403, 404])('descarta la ficha privada si el detalle devuelve %s', async status => {
+    const revoke = vi.fn()
+    const change = vi.fn()
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo) =>
+      String(input).includes('/network/') ? json(page()) : json({}, status)))
+    render(<NetworkCanvas folderId="guia" onAccessRevoked={revoke} onSelectionChanged={change} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ver beneficio completo' }))
+    await waitFor(() => expect(status === 403 ? revoke : change).toHaveBeenCalledOnce())
+    expect(status === 403 ? change : revoke).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('abre el negocio público por teclado, enlaza la ficha y devuelve foco al cerrar', async () => {
     const user = userEvent.setup()
     const fetcher = vi.fn(async () => json(page()))
@@ -49,8 +112,8 @@ describe('vista previa de la red', () => {
     expect(node.getAttribute('aria-haspopup')).toBe('dialog')
     expect(within(preview).getByRole('heading', { name: 'Local seguro' })).toBe(document.activeElement)
     expect(within(preview).getByText(/Paseos/)).toBeTruthy()
-    expect(within(preview).getByText('Paseo vigente')).toBeTruthy()
-    expect(within(preview).getByRole('link', { name: 'Ver beneficio y condiciones' }).getAttribute('href')).toBe('/beneficios/b1')
+    expect(within(preview).getByRole('link', { name: 'Paseo vigente' }).getAttribute('href')).toBe('/beneficios/b1')
+    expect(within(preview).getByRole('link', { name: 'Ver beneficio completo' }).getAttribute('href')).toBe('/beneficios/b1')
     expect(fetcher).toHaveBeenCalledTimes(1)
     await user.click(within(preview).getByRole('button', { name: 'Cerrar vista previa' }))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -79,6 +142,7 @@ describe('vista previa de la red', () => {
     render(<NetworkCanvas />)
     const list = screen.getByRole('list', { name: 'Negocios de esta página' })
     const node = await within(list).findByRole('button', { name: 'Local seguro: Paseo vigente' })
+    expect(within(list).getByRole('link', { name: 'Paseo vigente' }).getAttribute('href')).toBe('/beneficios/b1')
     fireEvent.click(node)
     const preview = screen.getByRole('dialog', { name: 'Local seguro' })
     // Native Escape dispatches cancel; jsdom does not implement that default action.
@@ -135,7 +199,7 @@ describe('vista previa de la red', () => {
     render(<NetworkCanvas />)
     fireEvent.click(await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' }))
     const preview = screen.getByRole('region', { name: 'Vista previa de Local seguro' })
-    expect(within(preview).getByRole('link', { name: 'Ver beneficio y condiciones' }).getAttribute('href')).toBe('/beneficios/b1')
+    expect(within(preview).getByRole('link', { name: 'Ver beneficio completo' }).getAttribute('href')).toBe('/beneficios/b1')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -292,7 +356,7 @@ describe('vista previa de la red', () => {
     failure = false
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
     await screen.findByText('Pronto habrá negocios con beneficios para mostrar.')
-    expect((screen.getByRole('button', { name: 'Página siguiente' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Página siguiente' })).toBeNull()
   })
 
   it('mantiene la pausa con ficha abierta aun después de salir foco y hover, y reanuda al cerrar', async () => {
@@ -379,4 +443,102 @@ describe('vista previa de la red', () => {
     expect(screen.queryByText('Paseo vigente')).toBeNull()
   })
 
+})
+
+describe('geometría de Red Llave Extra', () => {
+  const shop = (id: string) => ({ ...item, provider: { ...provider, id, name: id } })
+  it('mantiene dos centros, cierra el perímetro y excluye huecos de la última página', async () => {
+    const centers = [shop('Sur'), shop('Norte')]
+    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => {
+      const last = String(url).includes('page=2')
+      return json(page(last ? [shop('Último')] : Array.from({length: 8}, (_, i) => shop('Local ' + i)),
+        { count: 11, centers, next: last ? null : 'next' }))
+    }))
+    const { container } = render(<NetworkCanvas folderId="guia" />)
+    await screen.findByText('Local 0')
+    expect(container.querySelectorAll('.network-hub button')).toHaveLength(2)
+    expect(container.querySelectorAll('.network-rim')).toHaveLength(8)
+    expect(container.querySelectorAll('.network-spoke')).toHaveLength(8)
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }))
+    await screen.findByText('Último')
+    expect(container.querySelectorAll('.network-hub button')).toHaveLength(2)
+    expect(container.querySelectorAll('.network-rim')).toHaveLength(0)
+    expect(container.querySelectorAll('.network-spoke')).toHaveLength(1)
+    expect(screen.getByText('Página 2 de 2 · 11 negocios')).toBeTruthy()
+  })
+
+  it('abre como lista móvil con el centro primero y permite explorar la red sin recargar', async () => {
+    viewport(true)
+    const fetcher = vi.fn(async () => json(page([shop('Café'), shop('Hotel')], { centers: [shop('Guía')], count: 3, next: null })))
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = render(<NetworkCanvas folderId="guia" />)
+    await screen.findByText('Hotel')
+    expect(screen.getAllByRole('listitem')[0].textContent).toContain('Guía')
+    fireEvent.click(screen.getByRole('button', { name: 'Ver red' }))
+    expect(container.querySelectorAll('.network-rim')).toHaveLength(1)
+    expect(container.querySelectorAll('.network-hub button')).toHaveLength(1)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+})
+
+it('consulta únicamente beneficios privados del negocio elegido y retira la red si pierde el permiso', async () => {
+  let denied = false
+  const revoke = vi.fn()
+  const fetcher = vi.fn(async (input: URL | RequestInfo) => {
+    const path = new URL(String(input)).pathname
+    if (path === '/api/v1/folders/guia/network/') return json(page())
+    if (path === '/api/v1/folders/guia/providers/p1/benefits/') {
+      return denied ? json({}, 403) : json([{ id: 'b1', title: 'Paseo vigente', conditions: 'Viernes por la tarde' }])
+    }
+    throw new Error('Lectura inesperada')
+  })
+  vi.stubGlobal('fetch', fetcher)
+  render(<NetworkCanvas folderId="guia" onAccessRevoked={revoke} />)
+  for (const revoked of [false, true]) {
+    denied = revoked
+    fireEvent.click(await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ver beneficios de este negocio' }))
+    if (!revoked) {
+      await screen.findByText('Viernes por la tarde')
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar vista previa' }))
+    }
+  }
+  await waitFor(() => expect(revoke).toHaveBeenCalledTimes(1))
+  expect(screen.queryByText('Local seguro')).toBeNull()
+})
+
+it('vuelve a la primera página si la última desaparece al fijar un centro, sin revocar el QR', async () => {
+  let first = true
+  const revoke = vi.fn()
+  const center = { ...item, provider: { ...provider, id: 'centro', name: 'Puerto' } }
+  let finish!: () => void
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input).includes('page=2')) {
+      first = false
+      return new Promise<Response>(resolve => { finish = () => resolve(json({}, 404)) })
+    }
+    return json(page([item], { centers: [center], count: first ? 10 : 2, next: first ? 'next' : null }))
+  }))
+  render(<NetworkCanvas folderId="guia" heading="Red Llave Extra" onAccessRevoked={revoke} />)
+  await screen.findByText('Puerto')
+  fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }))
+  await waitFor(() => expect(finish).toBeTypeOf('function'))
+  expect(screen.getByText('Puerto')).toBeTruthy()
+  expect(screen.queryByText('Local seguro')).toBeNull()
+  await act(async () => finish())
+  await screen.findByText('Página 1 de 1 · 2 negocios')
+  expect(revoke).not.toHaveBeenCalled()
+})
+
+it('revalida la selección cuando se retiró un comercio sin bloquear al resto', async () => {
+  const change = vi.fn()
+  const revoke = vi.fn()
+  vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo) =>
+    String(input).includes('/network/') ? json(page()) : json({}, 404)))
+  render(<NetworkCanvas folderId="guia" onSelectionChanged={change} onAccessRevoked={revoke} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Local seguro: Paseo vigente' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Ver beneficios de este negocio' }))
+  await waitFor(() => expect(change).toHaveBeenCalledTimes(1))
+  expect(revoke).not.toHaveBeenCalled()
+  expect(screen.queryByRole('region', { name: /Vista previa/ })).toBeNull()
 })

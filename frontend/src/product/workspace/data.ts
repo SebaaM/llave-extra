@@ -14,7 +14,10 @@ export async function loadProvider(signal: AbortSignal) {
   const benefits = provider ? await api<Benefit[]>(benefitPath(provider.id), { signal }) : []
   return { provider, benefits }
 }
-export const loadRecommendations = (signal: AbortSignal) => api<{ recommendations: Recommendation[] }>('/api/v1/collaborator/recommendations/', { signal })
+export const loadRecommendations = (signal: AbortSignal) => api<{ recommendations: Recommendation[]; center_provider_ids?: string[] }>('/api/v1/collaborator/recommendations/', { signal })
+export const saveNetworkCenters = (providerIds: string[]) => api<{ center_provider_ids: string[] }>('/api/v1/collaborator/network-centers/', {
+  method: 'PUT', body: { provider_ids: providerIds },
+})
 export function loadCatalog(page: number, search: string, category: string, signal: AbortSignal) {
   const query = new URLSearchParams({ page: String(page), search, category })
   return api<Page<CatalogBenefit>>(`/api/v1/collaborator/catalog/benefits/?${query}`, { signal })

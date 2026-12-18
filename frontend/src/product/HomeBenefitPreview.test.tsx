@@ -13,7 +13,7 @@ const benefit = (index: number): PublicBenefit => ({
 })
 afterEach(() => { cleanup(); setAccessToken(null); vi.unstubAllGlobals() })
 
-it('uses the public proposal endpoint without a JWT and preserves server order and modal controls', async () => {
+it('uses the public proposal endpoint without a JWT and preserves server order and detail links', async () => {
   const calls: Array<{ path: string; auth: string | null; credentials: RequestCredentials | undefined }> = []
   setAccessToken('not-for-public-proposals')
   vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo, init?: RequestInit) => {
@@ -27,7 +27,7 @@ it('uses the public proposal endpoint without a JWT and preserves server order a
   const cards = await screen.findAllByRole('article')
   expect(calls).toEqual([{ path: endpoint, auth: null, credentials: 'omit' }])
   expect(cards.map(card => within(card).getByRole('heading').textContent)).toEqual(['Propuesta 3', 'Propuesta 1', 'Propuesta 2'])
-  expect(cards.map(card => within(card).getByRole('button', { name: /Ver beneficio:/ }).getAttribute('aria-label'))).toEqual(['Ver beneficio: Propuesta 3', 'Ver beneficio: Propuesta 1', 'Ver beneficio: Propuesta 2'])
+  expect(cards.map(card => within(card).getByRole('link', { name: /Ver beneficio:/ }).getAttribute('aria-label'))).toEqual(['Ver beneficio: Propuesta 3', 'Ver beneficio: Propuesta 1', 'Ver beneficio: Propuesta 2'])
   expect(within(cards[2]).getByText(/Ejemplo/)).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Ver todos los beneficios' }).getAttribute('href')).toBe('/beneficios')
 })

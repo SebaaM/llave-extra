@@ -286,6 +286,82 @@ describe('Ficha y beneficios del Prestador', () => {
 })
 
 describe('Recomendaciones privadas del Colaborador', () => {
+  it('fija hasta dos comercios distintos y permite volver al logo de la red', async () => {
+    const cafe = { id: 'b2', name: 'Café del Faro' }
+    const recommendations = [provider, cafe, cafe, { id: 'b3', name: 'Puerto' }]
+      .map((business, index) => ({ benefit_id: String(index), available: true, benefit: { ...benefit, provider: business } }))
+    const updates: string[][] = []
+    let centers = [provider.id]
+    const { calls } = mount('COLLABORATOR', '/colaborador/recomendaciones', (path, init) => {
+      if (path === '/api/v1/collaborator/recommendations/') return json({
+        recommendations: [...recommendations, { benefit_id: 'old', available: false, benefit: null }],
+        center_provider_ids: centers,
+      })
+      if (path === '/api/v1/collaborator/network-centers/' && init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body))
+        expect(Object.keys(body)).toEqual(['provider_ids'])
+        centers = body.provider_ids
+        updates.push(centers)
+        return json({ center_provider_ids: centers })
+      }
+    })
+    const selector = () => screen.findByRole<HTMLSelectElement>('combobox', { name: 'Fijar comercio' })
+    const remove = (name: string) => screen.findByRole('button', { name: `Quitar ${name} del centro` })
+    expect(Array.from((await selector()).options, option => option.value)).toEqual(['', 'b2', 'b3'])
+    fireEvent.change(await selector(), { target: { value: 'b2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Fijar' }))
+    await remove('Café del Faro')
+    expect((await selector()).disabled).toBe(true)
+    fireEvent.click(await remove(provider.name))
+    await screen.findByRole('option', { name: provider.name })
+    expect((await selector()).disabled).toBe(false)
+    fireEvent.click(await remove('Café del Faro'))
+    await screen.findByRole('option', { name: 'Café del Faro' })
+    expect(screen.queryByRole('button', { name: /del centro/ })).toBeNull()
+    expect(updates).toEqual([[provider.id, 'b2'], ['b2'], []])
+    expect(calls.some(call => call.path.includes('/qr/'))).toBe(false)
+  })
+
+  it('actualiza el centro cuando se retira el último beneficio del comercio', async () => {
+    let active = true
+    const { calls } = mount('COLLABORATOR', '/colaborador/recomendaciones', (path, init) => {
+      if (path === '/api/v1/collaborator/recommendations/') return json({
+        recommendations: active ? [{ benefit_id: benefit.id, available: true, benefit: catalogBenefit }] : [],
+        center_provider_ids: active ? [provider.id] : [],
+      })
+      if (path.endsWith('/recommendations/benefit-1/') && init?.method === 'DELETE') {
+        active = false
+        return json(null, 204)
+      }
+    })
+    await screen.findByRole('button', { name: `Quitar ${provider.name} del centro` })
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar recomendación' }))
+    await screen.findByRole('heading', { name: 'Dale tu mirada a la red' })
+    expect(screen.queryByText(provider.name)).toBeNull()
+    expect(calls.some(call => call.path.includes('/network-centers/'))).toBe(false)
+  })
+
+  it('conserva el centro confirmado cuando falla el cambio y cierra la selección ante una revocación', async () => {
+    let denied = false
+    mount('COLLABORATOR', '/colaborador/recomendaciones', path => {
+      if (path === '/api/v1/collaborator/recommendations/') return json({
+        recommendations: [{ benefit_id: benefit.id, available: true, benefit: catalogBenefit }],
+        center_provider_ids: [provider.id],
+      })
+      if (path === '/api/v1/collaborator/network-centers/') return denied
+        ? json({ detail: 'Acceso revocado' }, 403)
+        : json({ detail: 'No se pudo actualizar la red.' }, 400)
+    })
+    const remove = () => screen.findByRole('button', { name: `Quitar ${provider.name} del centro` })
+    fireEvent.click(await remove())
+    await screen.findByText('No se pudo actualizar la red.')
+    denied = true
+    fireEvent.click(await remove())
+    await screen.findByRole('heading', { name: 'Tu espacio no está disponible' })
+    expect(screen.queryByText(provider.name)).toBeNull()
+    expect(screen.queryByRole('combobox')).toBeNull()
+  })
+
   it('agrega, quita y vuelve a agregar el beneficio desde la misma tarjeta del catálogo privado', async () => {
     let selected = false
     const { calls } = mount('COLLABORATOR', '/colaborador/catalogo', (path, init) => {

@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 
 from referrals.models import CollaboratorProfile
 
@@ -226,7 +226,9 @@ class FolderBenefit(models.Model):
     def delete(self, *args, **kwargs):
         with transaction.atomic():
             self.lock_target(self.collaborator_id, self.benefit_id)
-            return super().delete(*args, **kwargs)
+            result = super().delete(*args, **kwargs)
+            FolderNetworkCenter.remove_unselected([self.collaborator_id])
+            return result
 
     @classmethod
     def assign(cls, profile_id, benefit_id):
@@ -239,6 +241,37 @@ class FolderBenefit(models.Model):
         with transaction.atomic():
             cls.lock_target(profile_id, benefit_id)
             cls.objects.filter(collaborator_id=profile_id, benefit_id=benefit_id).delete()
+            FolderNetworkCenter.remove_unselected([profile_id])
+
+
+class FolderNetworkCenter(models.Model):
+    """Presentation only. A center grants no access to its provider or benefits."""
+
+    collaborator = models.ForeignKey(
+        CollaboratorProfile, verbose_name="Colaborador", on_delete=models.CASCADE, related_name="network_centers",
+    )
+    provider = models.ForeignKey(
+        Provider, verbose_name="Prestador", on_delete=models.CASCADE, related_name="network_centers",
+    )
+    position = models.PositiveSmallIntegerField("Posición")
+
+    class Meta:
+        verbose_name = "Centro de la red"
+        verbose_name_plural = "Centros de la red"
+        ordering = ["position"]
+        constraints = [
+            models.CheckConstraint(condition=Q(position__in=[1, 2]), name="folder_center_position_range"),
+            models.UniqueConstraint(fields=["collaborator", "position"], name="unique_folder_center_position"),
+            models.UniqueConstraint(fields=["collaborator", "provider"], name="unique_folder_center_provider"),
+        ]
+
+    @classmethod
+    def remove_unselected(cls, profile_ids):
+        # Called under the selection locks, including bulk Admin removals.
+        remaining = FolderBenefit.objects.filter(
+            collaborator_id=OuterRef("collaborator_id"), benefit__provider_id=OuterRef("provider_id"),
+        )
+        cls.objects.filter(~Exists(remaining), collaborator_id__in=profile_ids).delete()
 
 
 class DemoSeedState(models.Model):

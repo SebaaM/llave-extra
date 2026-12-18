@@ -1,6 +1,5 @@
 import type { QrCoordinator } from './useQrContext'
 import { ProductLink } from './navigation'
-import { QrSelection } from './QrSelection'
 
 export function QrPage({ signedIn, canRedeem, coordinator }: { signedIn: boolean; canRedeem: boolean; coordinator: QrCoordinator }) {
   const { state, draftToken } = coordinator
@@ -8,7 +7,6 @@ export function QrPage({ signedIn, canRedeem, coordinator }: { signedIn: boolean
   const normalizeCode = () => {
     if (code !== draftToken) coordinator.changeToken(code)
   }
-  if (signedIn && canRedeem && (state.collaborator || state.status === 'loading')) return <QrSelection coordinator={coordinator} />
   const codeField = <>
     <div className="qr-symbol" aria-hidden="true">⌑</div><h2>Abrí las recomendaciones</h2>
     <label htmlFor="referral-token">Código de recomendaciones</label><input id="referral-token" value={draftToken} onChange={event => coordinator.changeToken(event.target.value)} autoComplete="off" aria-invalid={!!state.error} placeholder="Pegá el código que recibiste" aria-describedby="reference-help" />

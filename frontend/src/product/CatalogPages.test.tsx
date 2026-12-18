@@ -29,7 +29,13 @@ describe('catálogo público', () => {
       return json({ count: state === 'vacío' ? 0 : 1, next: null, previous: null, results: state === 'vacío' ? [] : [benefit] })
     }))
     render(<CatalogPage search="" />)
-    if (state === 'resultados') await screen.findByRole('article')
+    if (state === 'resultados') {
+      const card = await screen.findByRole('article')
+      const link = within(card).getByRole('link')
+      expect(link.getAttribute('href')).toBe('/beneficios/b1')
+      expect(link.contains(card.querySelector('.catalog-photo'))).toBe(true)
+      expect(within(card).getByRole('heading').closest('a')).toBe(link)
+    }
     if (state === 'vacío') await screen.findByText('No encontramos beneficios para esta búsqueda.')
     if (state === 'error') await screen.findByRole('alert')
     if (state === 'apagado') await screen.findByText('El catálogo general no está disponible ahora.')
@@ -163,7 +169,7 @@ describe('catálogo público', () => {
     failing = false
     fireEvent.click(screen.getByRole('button', { name: 'Volver a intentar' }))
     await screen.findByText('No encontramos beneficios para esta búsqueda.')
-    expect(screen.queryByRole('link', { name: /Ver beneficio y condiciones/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Ver beneficio completo/ })).toBeNull()
   })
 
   it('mantiene 12 slots y el mismo tablero al pasar a la última página incompleta', async () => {

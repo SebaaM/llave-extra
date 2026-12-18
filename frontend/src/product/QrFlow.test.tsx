@@ -8,6 +8,11 @@ const collaborator = { id: 'guide-a', name: 'Ana del Sur' }
 const provider = { id: 'shop-a', name: 'Café del puerto', slug: 'cafe', category: 'Café', description: '', address: '', hours: '', contact: '', map_url: '', website: '', image_url: null, status: 'PUBLISHED', demo: false }
 const benefit = { id: 'benefit-a', title: 'Merienda local', description: 'Una pausa', conditions: 'Por la tarde', image_url: null, valid_from: null, valid_until: null, status: 'PUBLISHED', demo: false, provider }
 const page = (extra = {}) => ({ count: 1, next: null, previous: null, collaborator, results: [benefit], ...extra })
+const network = (name: string) => ({
+  count: 1, next: null, previous: null, centers: [],
+  results: [{ provider: { ...provider, name }, benefit_id: benefit.id, benefit_title: 'Oferta de la red' }],
+  presentation: { title: 'Comercios de Ushuaia', theme: 'SAND', background: 'BEAGLE', page_size: 12, city: 'Ushuaia' },
+})
 const hintKey = 'llave-extra.qr-context'
 const nativeLocks = Object.getOwnPropertyDescriptor(navigator, 'locks')
 beforeEach(() => {
@@ -27,6 +32,11 @@ async function mount(path = '/referencia', token: string | null = 'synthetic-gui
   const fetcher = vi.fn(async (input: URL | RequestInfo, init?: RequestInit) => {
     const url = String(input)
     const value = override?.(url, init); if (value !== undefined) return value
+    if (url.includes('/folders/guide-a/network/')) return json(network('Local de Ana'))
+    if (url.includes('/folders/guide-b/network/')) return json(network('Local de Beatriz'))
+    if (url.includes('/catalog/network/')) return json(network('Local público'))
+    if (url.endsWith('/catalog/config/')) return json({ enabled: true })
+    if (url.includes('/catalog/benefits/')) return json({ count: 0, results: [], next: null, previous: null })
     if (url.endsWith('/auth/csrf/')) return json({ csrfToken: 'csrf-test' })
     if (url.endsWith('/auth/refresh/')) return json({ access: 'access-test' })
     if (url.endsWith('/auth/me/')) return json(tourist)
@@ -45,15 +55,117 @@ async function mount(path = '/referencia', token: string | null = 'synthetic-gui
 }
 
 describe('selección contextual del QR', () => {
+  it('consulta la ficha privada desde la tarjeta y conserva la red al cerrarla', async () => {
+    const { fetcher } = await mount('/referencia', 'synthetic-guide-qr', url => {
+      if (url.endsWith('/folders/guide-a/providers/shop-a/benefits/benefit-a/')) return json({ ...benefit, description: 'Reservá con anticipación' })
+    })
+    const card = (await screen.findByRole('heading', { name: benefit.title })).closest('article')!
+    fireEvent.click(within(card).getByRole('button', { name: /Ver beneficio completo/ }))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByText('Reservá con anticipación')
+    expect(within(dialog).getByText('Cómo usarlo')).toBeTruthy()
+    expect(within(dialog).getByText('Dónde encontrarlo')).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar detalle' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(window.location.pathname).toBe('/red')
+    expect(fetcher.mock.calls.some(([url]) => String(url).includes('/catalog/'))).toBe(false)
+  })
+
   it('redime una vez y presenta nombre y beneficios privados sin descubrir grants', async () => {
     const { fetcher } = await mount('/referencia', 'synthetic-guide-qr', undefined, true)
     await screen.findByRole('heading', { name: 'Recomendaciones de Ana del Sur' })
     expect(screen.getByRole('heading', { name: 'Merienda local' })).toBeTruthy()
     expect(screen.getByText('Café del puerto')).toBeTruthy()
     expect(fetcher.mock.calls.filter(([url]) => String(url).includes('/referrals/redeem/'))).toHaveLength(1)
-    expect(fetcher.mock.calls.some(([url]) => /\/me\/folders\/|\/network\/|\/catalog\//.test(String(url)))).toBe(false)
+    expect(window.location.pathname).toBe('/red')
+    await screen.findByRole('button', { name: /Local de Ana/ })
+    expect(fetcher.mock.calls.some(([url]) => /\/me\/folders\/|\/catalog\//.test(String(url)))).toBe(false)
     expect(sessionStorage.getItem(hintKey)).toBe(JSON.stringify({ accountId: tourist.id, collaboratorId: collaborator.id }))
     expect(document.querySelector('a[href="/recomendaciones"]')).toBeNull()
+  })
+
+  it('cambia de red al escanear otro QR y descarta una denegación tardía de la anterior', async () => {
+    sessionStorage.setItem(hintKey, JSON.stringify({ accountId: tourist.id, collaboratorId: collaborator.id }))
+    let finish!: (response: Response) => void
+    const { fetcher } = await mount('/red', null, url => {
+      if (url.includes('/folders/guide-a/network/')) return new Promise(resolve => { finish = resolve })
+      if (url.endsWith('/referrals/redeem/')) return json({ collaborator_id: 'guide-b', collaborator_name: 'Beatriz' })
+      if (url.includes('/folders/guide-b/benefits/')) return json(page({ collaborator: { id: 'guide-b', name: 'Beatriz' }, results: [] }))
+    })
+    await waitFor(() => expect(finish).toBeTypeOf('function'))
+    const { navigate } = await import('./navigate')
+    act(() => navigate('/referencia#token=another-qr'))
+    expect(screen.queryByText(benefit.title)).toBeNull()
+    await screen.findByRole('button', { name: /Local de Beatriz/ })
+    await act(async () => finish(json({}, 403)))
+    expect(window.location.pathname).toBe('/red')
+    expect(screen.getByRole('heading', { name: 'Recomendaciones de Beatriz' })).toBeTruthy()
+    expect(screen.queryByText(/Ana del Sur/)).toBeNull()
+    expect(sessionStorage.getItem(hintKey)).toBe(JSON.stringify({ accountId: tourist.id, collaboratorId: 'guide-b' }))
+    expect(fetcher.mock.calls.some(([url]) => String(url).includes('/catalog/'))).toBe(false)
+  })
+
+  it('mantiene la portada pública y revalida la selección antes de volver a la red', async () => {
+    let revalidate!: (response: Response) => void, returning = false
+    const { fetcher } = await mount('/referencia', 'guide-qr', url => {
+      if (returning && url.includes('/folders/guide-a/benefits/')) return new Promise(resolve => { revalidate = resolve })
+    })
+    await screen.findByRole('button', { name: /Local de Ana/ })
+    const { navigate } = await import('./navigate')
+    act(() => navigate('/'))
+    await screen.findByRole('button', { name: /Local público/ })
+    expect(screen.queryByText(/Ana del Sur/)).toBeNull()
+    returning = true
+    act(() => navigate('/red'))
+    await waitFor(() => expect(revalidate).toBeTypeOf('function'))
+    expect(screen.queryByText(benefit.title)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Local de Ana/ })).toBeNull()
+    await act(async () => revalidate(json(page())))
+    await screen.findByRole('button', { name: /Local de Ana/ })
+    expect(fetcher.mock.calls.filter(([url]) => String(url).includes('/folders/guide-a/network/'))).toHaveLength(2)
+  })
+
+  it.each([true, false])('si el último negocio desaparece comprueba las tarjetas una sola vez (retirado: %s)', async removed => {
+    let empty = false
+    const { fetcher } = await mount('/referencia', 'guide-qr', url => {
+      if (url.includes('/folders/guide-a/network/')) {
+        empty = true
+        return json({ ...network('Local de Ana'), count: 0, results: [] })
+      }
+      if (empty && removed && url.includes('/folders/guide-a/benefits/')) return json(page({ count: 0, results: [] }))
+    })
+    await screen.findByText('Por ahora no hay beneficios disponibles en esta selección.')
+    expect(screen.queryByText(benefit.title)).toBeNull()
+    await waitFor(() => expect(fetcher.mock.calls.filter(([url]) => String(url).includes('/folders/guide-a/network/'))).toHaveLength(2))
+    expect(fetcher.mock.calls.filter(([url]) => String(url).includes('/folders/guide-a/benefits/'))).toHaveLength(2)
+  })
+
+  it('oculta toda la selección si se revoca la red y mantiene la portada pública', async () => {
+    const { fetcher } = await mount('/referencia', 'guide-qr', url => url.includes('/folders/guide-a/network/') ? json({}, 403) : undefined)
+    await screen.findByText(/Esta recomendación ya no está disponible/)
+    expect(screen.queryByText(benefit.title)).toBeNull()
+    expect(sessionStorage.getItem(hintKey)).toBeNull()
+    expect(fetcher.mock.calls.some(([url]) => String(url).includes('/catalog/'))).toBe(false)
+    const { navigate } = await import('./navigate')
+    act(() => navigate('/'))
+    await screen.findByRole('button', { name: /Local público/ })
+  })
+
+  it('una respuesta de consumo tardía no cambia la página elegida por el Cliente', async () => {
+    let finish!: (response: Response) => void
+    await mount('/consumo', null, (url, init) => {
+      if (url.endsWith('/consumptions/') && init?.method === 'POST') return new Promise(resolve => { finish = resolve })
+    })
+    fireEvent.change(await screen.findByLabelText('PIN del negocio'), { target: { value: '000123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Validar visita' }))
+    await waitFor(() => expect(finish).toBeTypeOf('function'))
+    const { navigate } = await import('./navigate')
+    act(() => navigate('/beneficios'))
+    await act(async () => finish(json({ id: 'late', provider_id: provider.id, collaborator_id: null, award: 10, balance: 10, state: 'VALID' })))
+    expect(window.location.pathname).toBe('/beneficios')
+    act(() => navigate('/red'))
+    await screen.findByRole('button', { name: /Local público/ })
+    expect(screen.queryByText('Visita verificada')).toBeNull()
   })
 
   it('revalida una pista tras el QR del negocio y atribuye sin selector histórico', async () => {
@@ -69,6 +181,11 @@ describe('selección contextual del QR', () => {
     fireEvent.change(screen.getByLabelText('PIN del negocio'), { target: { value: '000123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Validar visita' }))
     await screen.findByRole('heading', { name: 'Visita verificada' })
+    expect(window.location.pathname).toBe('/red')
+    expect(screen.getByText('visit')).toBeTruthy()
+    expect(screen.getByText('10 créditos acreditados')).toBeTruthy()
+    expect(screen.getByText('10 créditos')).toBeTruthy()
+    await screen.findByRole('button', { name: /Local de Ana/ })
     expect(body).toEqual({ qr_token: 'synthetic-business-qr', pin: '000123', folder_id: collaborator.id, benefit_id: benefit.id })
     expect(fetcher.mock.calls.some(([url]) => /redeem|me\/folders/.test(String(url)))).toBe(false)
   })
@@ -127,6 +244,8 @@ describe('selección contextual del QR', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Validar visita' }))
     await screen.findByRole('heading', { name: 'Visita verificada' })
     expect(body).toEqual({ qr_token: 'synthetic-business-qr', pin: '000123' })
+    expect(window.location.pathname).toBe('/red')
+    await screen.findByRole('button', { name: /Local público/ })
   })
 
   it('pagina manualmente sin mostrar la página anterior durante revalidación', async () => {
@@ -287,7 +406,7 @@ describe('selección contextual del QR', () => {
 
   it.each([403, 404, 503])('retira contenido en revalidación %s y permite recuperación autoritativa', async status => {
     let failed = false
-    const { fetcher } = await mount('/referencia', 'synthetic-guide-qr', url => url.includes('/folders/') ? json(failed ? { detail: 'Lectura rechazada' } : page(), failed ? status : 200) : undefined)
+    const { fetcher } = await mount('/referencia', 'synthetic-guide-qr', url => url.includes('/folders/guide-a/benefits/') ? json(failed ? { detail: 'Lectura rechazada' } : page(), failed ? status : 200) : undefined)
     await screen.findByRole('heading', { name: benefit.title })
     failed = true
     fireEvent(window, new Event('focus'))
@@ -306,7 +425,8 @@ describe('selección contextual del QR', () => {
     const { intents } = await mount('/referencia', 'old-guide-qr', (url, init) => {
       if (url.endsWith('/referrals/redeem/')) return json({ collaborator_id: JSON.parse(String(init?.body)).token === 'old-guide-qr' ? 'old-guide' : 'new-guide', collaborator_name: 'Guía', granted_at: '' })
       if (url.includes('/folders/old-guide/')) return new Promise(resolve => { finishOld = resolve })
-      if (url.includes('/folders/new-guide/')) return json(page({ collaborator: { id: 'new-guide', name: 'Nueva guía' }, results: [{ ...benefit, title: 'Selección nueva' }] }))
+      if (url.includes('/folders/new-guide/network/')) return json(network('Nuevo local'))
+      if (url.includes('/folders/new-guide/benefits/')) return json(page({ collaborator: { id: 'new-guide', name: 'Nueva guía' }, results: [{ ...benefit, title: 'Selección nueva' }] }))
     })
     await waitFor(() => expect(finishOld).toBeTypeOf('function'))
     act(() => intents.setReferralToken('new-guide-qr'))
@@ -456,7 +576,7 @@ describe('selección contextual del QR', () => {
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'Clave-segura-987!' } })
     fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }))
     await screen.findByRole('heading', { name: 'Recomendaciones de Ana del Sur' })
-    expect(window.location.pathname).toBe('/referencia')
+    expect(window.location.pathname).toBe('/red')
     expect(screen.getByRole('heading', { name: benefit.title })).toBeTruthy()
     expect(fetcher.mock.calls.some(([url]) => String(url).includes('/me/folders/'))).toBe(false)
     const register = fetcher.mock.calls.find(([url]) => String(url).includes('/auth/register/'))
@@ -508,7 +628,7 @@ describe('selección contextual del QR', () => {
 
   it('una selección vigente vacía retira todas las tarjetas sin ofrecer datos públicos como alternativa', async () => {
     let empty = false
-    const { fetcher } = await mount('/referencia', 'synthetic-guide-qr', url => url.includes('/folders/') ? json(page(empty ? { count: 0, results: [] } : {})) : undefined)
+    const { fetcher } = await mount('/referencia', 'synthetic-guide-qr', url => url.includes('/folders/guide-a/benefits/') ? json(page(empty ? { count: 0, results: [] } : {})) : undefined)
     await screen.findByRole('heading', { name: benefit.title })
     empty = true; fireEvent(window, new Event('focus'))
     await screen.findByText('Por ahora no hay beneficios disponibles en esta selección.')

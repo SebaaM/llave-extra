@@ -104,6 +104,28 @@ describe('Enlace de comisión desde email', () => {
 })
 
 describe('Navegación del Cliente', () => {
+  it.each([false, true])('abre la red general sin leer información privada (sesión: %s)', async signedIn => {
+    const calls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo) => {
+      const url = String(input)
+      calls.push(url)
+      if (!signedIn && url.endsWith('/auth/refresh/')) return json({}, 401)
+      if (url.includes('/catalog/network/')) return json({
+        count: 0, results: [], next: null, previous: null,
+        presentation: { title: 'Comercios de Ushuaia', theme: 'SAND', background: 'BEAGLE', page_size: 12, city: 'Ushuaia' },
+      })
+      return mockTouristAuth(url) ?? json({}, 404)
+    }))
+    const ProductApp = await prepareApp('/red')
+    render(<ProductApp />)
+    await screen.findByRole('heading', { name: 'Red Llave Extra', level: 1 })
+    await waitFor(() => expect(calls.some(url => url.includes('/catalog/network/'))).toBe(true))
+    const link = within(screen.getByRole('banner')).getByRole('link', { name: 'Red Llave Extra' })
+    expect(link.getAttribute('aria-current')).toBe('page')
+    expect(link.getAttribute('href')).toBe('/red')
+    expect(calls.some(url => /\/folders\/|\/v1\/me\//.test(url))).toBe(false)
+  })
+
   it('mantiene un único escáner como acción primaria de la navegación de escritorio', async () => {
     vi.stubGlobal('matchMedia', vi.fn((media: string) => ({
       media, matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(),
@@ -499,7 +521,7 @@ describe('Sesión y cuenta del Cliente', () => {
     expect(JSON.stringify([sessionStorage, localStorage])).not.toContain(token)
     await submitLogin(tourist.email)
     await screen.findByRole('heading', { name: /Recomendaciones de Ana/ })
-    expect(window.location.pathname).toBe('/referencia')
+    expect(window.location.pathname).toBe('/red')
     expect(redemptions).toHaveLength(1)
     expect(redemptions[0]?.method).toBe('POST')
     expect(new Headers(redemptions[0]?.headers).get('Authorization')).toBe('Bearer access-demo')
@@ -589,6 +611,7 @@ describe('Validación de visitas del Cliente', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Validar visita' }))
     await screen.findByRole('heading', { name: 'Visita verificada' })
     await screen.findByText(/El resultado del consumo ya fue confirmado/)
+    expect(window.location.pathname).toBe('/red')
     expect(screen.getByText('7 créditos acreditados')).toBeTruthy()
     expect(screen.getByText('17 créditos')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'No pudimos cargar esta información.' })).toBeNull()

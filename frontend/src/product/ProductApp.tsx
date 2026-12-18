@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, AuthCoordinationError, api, currentSessionVersion, hasPendingLogout, invalidatePrivateState, restoreSession, signOut, verifyEmailToken } from './api'
-import type { Consumption, User } from './api'
+import type { Consumption, ConsumptionResult, User } from './api'
 import { messageOf } from './shared'
 import { consumptionToken, captureQrIntent, verifyToken, setVerifyToken } from './qr-intent'
 import { ProductShell, ButtonLink } from './Layout'
@@ -12,6 +12,7 @@ import { BenefitDetail, CatalogPage } from './CatalogPages'
 import { CreditsPage } from './CreditsPage'
 import { ContactPage } from './ContactPage'
 import { QrPage } from './ReferencePage'
+import { NetworkPage } from './QrSelection'
 import { Trip } from './JourneyPage'
 import { ConsumePage } from './ConsumptionPage'
 import { ProductLink } from './navigation'
@@ -26,7 +27,11 @@ import { isPublicHome, isPublicShowcase } from './public-showcase'
 import { participantMessageRoute } from './commissionRoutes'
 import { useJourneyData } from './journey/useJourneyData'
 
-const clientPath = (path: string) => path.replace(/\/+$/, '') === '/recomendaciones' ? '/beneficios' : path
+const clientPath = (path: string) => {
+  const normalized = path.replace(/\/+$/, '')
+  if (normalized === '/recomendaciones') return '/beneficios'
+  return normalized === '/red' ? '/red' : path
+}
 
 const publicJourneyDestinations: Record<string, readonly string[]> = {
   '/': ['/referencia', '/consumo'],
@@ -39,6 +44,12 @@ const publicJourneyDestinations: Record<string, readonly string[]> = {
 const logoutNotice = 'La sesión se quitó de este dispositivo, pero no pudimos confirmar su cierre completo. Iniciá sesión de nuevo solo si querés continuar.'
 const emptyHistory: Consumption[] = []
 
+function openNetwork() {
+  window.history.replaceState({}, '', '/red')
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  document.scrollingElement?.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+}
+
 export default function ProductApp() {
   const [path, setPath] = useState(() => clientPath(window.location.pathname))
   const [search, setSearch] = useState(window.location.search)
@@ -46,6 +57,7 @@ export default function ProductApp() {
   const [authReady, setAuthReady] = useState(false)
   const [notice, setNotice] = useState(() => hasPendingLogout() ? logoutNotice : '')
   const [pageError, setPageError] = useState('')
+  const [receipt, setReceipt] = useState<ConsumptionResult | null>(null)
   const [verifiedLink, setVerifiedLink] = useState(false)
   const identityRef = useRef<number | null>(null)
   const locationRef = useRef(`${window.location.pathname}${window.location.search}`)
@@ -85,6 +97,7 @@ export default function ProductApp() {
 
   const clearPrivateData = useCallback(() => {
     resetVisit()
+    setReceipt(null)
     clearJourney()
   }, [resetVisit, clearJourney])
 
@@ -97,6 +110,7 @@ export default function ProductApp() {
 
   useEffect(() => {
     const applyLocation = () => {
+      setReceipt(null)
       captureQrIntent()
       const normalized = clientPath(window.location.pathname)
       if (normalized !== window.location.pathname) window.history.replaceState({}, '', `${normalized}${window.location.search}`)
@@ -131,6 +145,12 @@ export default function ProductApp() {
       window.removeEventListener('llave:navigate', route)
     }
   }, [])
+
+  useLayoutEffect(() => {
+    if (authReady && user?.role === 'TOURIST' && path === '/referencia' && window.location.pathname === path && qr.state.status === 'ready') {
+      openNetwork()
+    }
+  }, [authReady, user, path, qr.state.status])
 
   useLayoutEffect(() => {
     if (!authReady || pendingPublicFocus.current !== path) return
@@ -319,7 +339,11 @@ export default function ProductApp() {
         }}
       />
     }
-    if (path === '/referencia') return <QrPage signedIn={!!user} canRedeem={!user || user.role === 'TOURIST'} coordinator={qr} />
+    const customer = user?.role === 'TOURIST'
+    if (path === '/red' || (path === '/referencia' && customer && (qr.state.collaborator || qr.state.status === 'loading'))) {
+      return <NetworkPage coordinator={customer ? qr : undefined} receipt={customer && receipt === visit.result ? receipt : null} />
+    }
+    if (path === '/referencia') return <QrPage signedIn={!!user} canRedeem={!user || customer} coordinator={qr} />
     if (!user && path === '/consumo') {
       return <main id="contenido" className="product-gate content-width">
         {consumptionToken ? <>
@@ -348,8 +372,13 @@ export default function ProductApp() {
       refreshProfile()
       retry(user.id)
     }} />
-    if (path === '/consumo') return <ConsumePage key={`${user.id}:${renderedSessionVersion}`} context={qr.state} command={visit} onReferenceDenied={qr.block} onDirect={() => qr.clear()} onComplete={() => {
+    if (path === '/consumo') return <ConsumePage key={`${user.id}:${renderedSessionVersion}`} context={qr.state} command={visit} onReferenceDenied={qr.block} onDirect={() => qr.clear()} onComplete={result => {
       const version = currentSessionVersion(), identity = user.id
+      if (!stillCurrent(renderedSessionVersion, identity)) return
+      if (result?.state === 'VALID' && window.location.pathname === '/consumo') {
+        openNetwork()
+        setReceipt(result)
+      }
       void loadTrip(identity).catch(() => {
         if (stillCurrent(version, identity)) setNotice('El resultado del consumo ya fue confirmado. No pudimos actualizar Mi viaje; abrí Mi viaje y usá Actualizar. No hace falta volver a validar la visita.')
       })

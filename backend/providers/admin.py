@@ -9,6 +9,7 @@ from .models import (
     Benefit,
     CatalogConfig,
     FolderBenefit,
+    FolderNetworkCenter,
     FolderProvider,
     Provider,
     ProviderMembership,
@@ -109,6 +110,7 @@ class FolderBenefitAdmin(AdminRoleOnlyMixin, admin.ModelAdmin):
             # All domain locks are held. Delete exact original PKs, preserving
             # replacements if an original selection was removed and recreated.
             FolderBenefit.objects.filter(pk__in=[row[0] for row in selections]).delete()
+            FolderNetworkCenter.remove_unselected({row[1] for row in selections})
 
 
 @admin.register(Benefit)

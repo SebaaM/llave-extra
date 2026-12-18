@@ -29,7 +29,7 @@ describe('navegación del Cliente', () => {
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })))
     render(shell(tourist))
     const navigation = screen.getByRole('navigation', { name: 'Navegación principal' })
-    expect(within(navigation).getAllByRole('link').map(link => link.textContent)).toEqual(['Beneficios', 'Tienda', 'Cómo funciona', 'Mi viaje', 'Cuenta'])
+    expect(within(navigation).getAllByRole('link').map(link => link.textContent)).toEqual(['Beneficios', 'Red Llave Extra', 'Tienda', 'Cómo funciona', 'Mi viaje', 'Cuenta'])
     expect(within(navigation).getByRole('button', { name: 'Escanear QR' })).toBeTruthy()
     expect(screen.queryByText('Menú')).toBeNull()
     expect(screen.queryByRole('navigation', { name: 'Tu viaje' })).toBeNull()
@@ -52,7 +52,7 @@ describe('navegación del Cliente', () => {
     expect(screen.getByRole('link', { name: 'Mi viaje' }).hasAttribute('aria-current')).toBe(false)
   })
 
-  it.each([['/mi-viaje', 'Mi viaje']])('marca el destino activo %s', (path, label) => {
+  it.each([['/mi-viaje', 'Mi viaje'], ['/red', 'Red Llave Extra']])('marca el destino activo %s', (path, label) => {
     render(shell(tourist, path))
     expect(screen.getByRole('link', { name: label }).getAttribute('aria-current')).toBe('page')
   })
@@ -67,6 +67,7 @@ describe('navegación del Cliente', () => {
     window.addEventListener('llave:navigate', listener)
     try {
       expect(within(menu).getByRole('link', { name: 'Tienda' }).getAttribute('href')).toBe('/tienda')
+      expect(within(menu).getByRole('link', { name: 'Red Llave Extra' }).getAttribute('href')).toBe('/red')
       fireEvent.click(within(menu).getByRole('link', { name: 'Cuenta' }))
       expect(listener.mock.calls[0][0].detail).toBe('/perfil')
       expect(menu.open).toBe(false)

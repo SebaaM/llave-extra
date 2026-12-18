@@ -35,7 +35,7 @@ export function useVisitCommand() {
       publish({ ...empty(), attempted: true })
     }
   }, [publish])
-  const submit = useCallback(async (body: Body): Promise<{ completed: boolean; denied: boolean }> => {
+  const submit = useCallback(async (body: Body): Promise<{ completed: ConsumptionResult | false; denied: boolean }> => {
     if (snapshot.current.busy || snapshot.current.result) return { completed: false, denied: false }
     const version = currentSessionVersion(), request = generation.current
     const correction = snapshot.current.correction
@@ -49,7 +49,7 @@ export function useVisitCommand() {
       if (!current()) return { completed: false, denied: false }
       if (consumptionToken === pending.body.qr_token) setConsumptionToken(null)
       publish({ ...empty(), result })
-      return { completed: true, denied: false }
+      return { completed: result, denied: false }
     } catch (error) {
       if (!current()) return { completed: false, denied: false }
       const uncertain = !(error instanceof ApiError) || error.status >= 500 || [408, 429].includes(error.status)

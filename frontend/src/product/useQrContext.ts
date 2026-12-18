@@ -9,8 +9,16 @@ import type { QrContext, SelectionPage } from './qr-context'
 const empty = (owner: number | null, revision: number): QrContext => ({ owner, version: currentSessionVersion(), revision, status: 'none', collaborator: null, page: null, pageNumber: 1, error: '', missing: [] })
 const denied = 'Esta recomendación ya no está disponible. Volvé a abrir un QR vigente.'
 
-export function useQrContext(user: User | null, path: string) {
+export function useQrContext(user: User | null, route: string) {
+  // El canje y la red comparten una sola lectura autorizada de la selección.
+  const path = route === '/red' ? '/referencia' : route
   const [state, setState] = useState<QrContext>(() => empty(null, 0))
+  const [previousPath, setPreviousPath] = useState(path)
+  if (previousPath !== path) {
+    setPreviousPath(path)
+    // No montar la red ni solicitar medios de la vista anterior antes de revalidar.
+    if (state.status === 'ready') setState({ ...state, status: 'pending', page: null })
+  }
   const stateRef = useRef(state)
   const accountId = user?.role === 'TOURIST' ? user.id : null
   const hasAccount = !!user

@@ -15,6 +15,7 @@ import type { GuestAccessPath } from './GuestQrAction'
 import './ui/contact.css'
 import './ui/tourist-edition.css'
 import './ui/footer.css'
+import './ui/network-page.css'
 export function Brand({ name = 'Llave Extra' }: { name?: string }) { return <a href="/" className="product-brand"><img src="/logo-llave-extra.png" alt={name} width="145" height="81" /></a> }
 
 function Header({ user, settings, path }: { user: User | null; settings: SiteSettings; path: string }) {
@@ -27,6 +28,7 @@ function Header({ user, settings, path }: { user: User | null; settings: SiteSet
         ? <ClientNavigation key={user.id} user={user} path={path} />
         : <nav aria-label="Navegación principal">
           <a href="/beneficios">Beneficios</a>
+          <ProductLink href="/red" aria-current={path === '/red' ? 'page' : undefined}>Red Llave Extra</ProductLink>
           <a href="/tienda">Tienda</a>
           <a href="/#como-funciona">Cómo funciona</a>
           {user?.role === 'ADMIN' && <a href="/gestion">Administrar</a>}
