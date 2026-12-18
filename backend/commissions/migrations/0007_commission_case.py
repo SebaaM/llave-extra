@@ -37,6 +37,12 @@ CREATE OR REPLACE FUNCTION commissions_validate_case() RETURNS trigger
                     ) THEN
                         RAISE EXCEPTION 'El consumo no es elegible para comisión';
                     END IF;
+                    IF NEW.declaration_id IS NOT NULL AND EXISTS (
+                        SELECT FROM consumptions_consumptioncase c WHERE c.id = NEW.consumption_id
+                        AND c.origin = 'CONTACT' AND c.contact_open
+                    ) THEN
+                        RAISE EXCEPTION 'La declaración comercial requiere un contacto cerrado';
+                    END IF;
                     IF NEW.declaration_id IS NOT NULL AND NOT EXISTS (
                         SELECT FROM commissions_commissionevent WHERE id = NEW.declaration_id
                         AND commission_id = NEW.consumption_id AND kind = 'DECLARED'

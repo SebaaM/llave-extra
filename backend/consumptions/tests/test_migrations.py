@@ -4,6 +4,10 @@ import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
+from rest_framework.test import APIClient
+
+from accounts.models import User as CurrentUser
+from commissions.services import digest
 
 
 @pytest.mark.django_db(transaction=True)
@@ -11,6 +15,9 @@ def test_backfill_keeps_historical_identity():
     executor = MigrationExecutor(connection)
     latest = executor.loader.graph.leaf_nodes()
     without_cases = [node for node in latest if node[0] not in ("consumptions", "commissions")]
+    after = without_cases + [
+        ("commissions", "0007_commission_case"), ("consumptions", "0002_guard_and_backfill"),
+    ]
     without_cases.append(("commissions", "0006_alter_benefitcommissionrule_version"))
     before = without_cases + [("consumptions", None)]
     executor.migrate(before)
@@ -22,7 +29,8 @@ def test_backfill_keeps_historical_identity():
         Consumption = old.get_model("credits", "Consumption")
         tourist = User.objects.create(email="migration-customer@example.test", role="TOURIST")
         collaborator = User.objects.create(email="migration-collab@example.test", role="COLLABORATOR")
-        admin = User.objects.create(email="migration-admin@example.test", role="ADMIN")
+        admin = User.objects.create(email="migration-admin@example.test", role="ADMIN", is_active=True,
+                                    is_superuser=True, is_staff=True)
         profile = Profile.objects.create(user=collaborator, enabled=True)
         expected = []
         for i, (benefit, demo, annulled, referred) in enumerate([
@@ -68,7 +76,12 @@ def test_backfill_keeps_historical_identity():
         commission.save(update_fields=["declaration", "approval", "payment", "last_event", "state"])
         payment_reference = PaymentReference.objects.create(provider_id=expected[0].provider_id,
                                                             commission=commission, reference="migration-reference")
-        command = Command.objects.create(actor=admin, key="old-command", fingerprint="a" * 64,
+        payload = {
+            "version": digest("version", [commission.pk, expected[0].state, payment.pk, None]),
+            "receipt_checked": True, "receipt_confirmed": True,
+        }
+        command = Command.objects.create(actor=admin, key="old-command",
+                                         fingerprint=digest("command", [True, commission.pk, "reconcile", payload]),
                                          response={"id": str(commission.pk), "state": "COMPLETED"})
         Message = old.get_model("commissions", "CommissionMessage")
         message = Message.objects.create(commission=commission, author=admin, author_role="ADMIN",
@@ -83,8 +96,8 @@ def test_backfill_keeps_historical_identity():
             message=message, recipient_id=collaborator.pk, recipient_role="COLLABORATOR",
         )
         executor = MigrationExecutor(connection)
-        executor.migrate(latest)
-        new = executor.loader.project_state(latest).apps
+        executor.migrate(after)
+        new = executor.loader.project_state(after).apps
         Case = new.get_model("consumptions", "ConsumptionCase")
         assert Case.objects.count() == len(expected)
         for item in expected:
@@ -108,6 +121,15 @@ def test_backfill_keeps_historical_identity():
         assert new.get_model("commissions", "CommissionEvent").objects.get(pk=event.pk).commission_id == commission.pk
         assert new.get_model("commissions", "PaymentReference").objects.get(pk=payment_reference.pk).commission_id == commission.pk
         assert new.get_model("commissions", "CommissionCommand").objects.get(pk=command.pk).response == command.response
+        # The old receipt must still replay through the live API after the FK retarget.
+        api = APIClient()
+        api.force_authenticate(CurrentUser.objects.get(pk=admin.pk))
+        event_count = new.get_model("commissions", "CommissionEvent").objects.filter(commission_id=commission.pk).count()
+        replay = api.post(f"/api/v1/admin/commissions/{commission.pk}/actions/reconcile/", payload, format="json",
+                          HTTP_IDEMPOTENCY_KEY=command.key)
+        assert replay.status_code == 200 and replay.data == command.response
+        assert new.get_model("commissions", "CommissionEvent").objects.filter(commission_id=commission.pk).count() == event_count
+        assert new.get_model("commissions", "PaymentReference").objects.filter(commission_id=commission.pk).count() == 1
         assert new.get_model("commissions", "CommissionMessage").objects.get(pk=message.pk).commission_id == commission.pk
         assert new.get_model("commissions", "CommissionMessageRead").objects.get(pk=read.pk).last_message_id == message.pk
         assert new.get_model("commissions", "CommissionFollowUp").objects.get(pk=commission.pk).version == follow_up.version

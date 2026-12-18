@@ -225,7 +225,7 @@ def test_collaborator_commissions_endpoint_keeps_its_existing_history_and_amount
         benefit=benefit,
     )
     commission = Commission.objects.create(
-        consumption=consumption,
+        case_id=consumption.pk,
         verified_rate="7.00",
         verified_source="BENEFIT",
     )

@@ -15,3 +15,9 @@ No se realizó integración externa ni activación del circuito nuevo.
 Última prueba focal de migración y venta remota luego de reforzar trigger de tasa comercial: 2 aprobadas en 17,78 s; Ruff, deriva y OpenAPI aprobados.
 
 Regresión de elegibilidad de pagos: 2 pruebas focales aprobadas (worklist y venta remota); 1 prueba aprobada de acreditación histórica anulada con comisión pendiente inconsistente. Ruff aprobado.
+
+## Corrección R1, 18/12/2026
+
+- La suite completa del orquestador previa a esta corrección obtuvo 676 aprobadas y 1 fallo en 455,74 s. El único fallo confirmado fue el fixture de analytics de Colaborador que aún creaba Commission(consumption=...). La creación usa ahora case_id; se comprobó que las demás relaciones consumption__ pertenecen a ajuste de créditos o hitos.
+- Pruebas focales PostgreSQL: `uv run --locked pytest -q --tb=short consumptions/tests analytics/tests/test_collaborator_metrics.py commissions/tests` — 63 aprobadas en 64,54 s. Incluye el fallo anterior, corrección de ficha cerrada con segunda compra abierta, dos aprobaciones concurrentes con la misma versión, rechazo por trigger de declaración vigente en contacto abierto, lookup propio sin ficha y replay de conciliación anterior a la migración con fingerprint real. Estado, importe, referencia de pago, eventos y recibo permanecen iguales.
+- Ruff, makemigrations --check --dry-run y spectacular --file /tmp/llave-t3-r1-api.yaml --validate --fail-on-warn aprobados. La prueba de migración fija corte explícito en commissions 0007 y consumptions 0002. Guarda incluida en migración inédita 0007.

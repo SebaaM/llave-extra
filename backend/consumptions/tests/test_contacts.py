@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 
 from accounts.bank import replace_bank_details
 from accounts.models import User
-from commissions.models import BenefitCommissionRule, Commission, CommissionRule
+from commissions.models import BenefitCommissionRule, Commission, CommissionEvent, CommissionRule
 from consumptions.models import CaseEvent, ConsumptionCase, ContactCommand, ContactInteraction
 from credits.models import Consumption
 from providers.models import Benefit, FolderBenefit, Provider, ProviderMembership, Publication
@@ -105,9 +105,16 @@ def test_two_collaborators_preserve_first_attribution(network):
 
 
 def test_non_commissionable_records_only_interaction(network):
-    _, _, benefit, _ = network
+    _, provider, benefit, _ = network
     BenefitCommissionRule.objects.filter(benefit=benefit).update(commissionable=False)
-    assert post(network).status_code == 201
+    result = post(network)
+    assert result.status_code == 201
+    owner = User.objects.create_user("non-commissionable-owner@example.test", role=User.Role.PROVIDER)
+    ProviderMembership.objects.create(provider=provider, user=owner)
+    api = APIClient()
+    api.force_authenticate(owner)
+    response = api.get("/api/v1/provider/commissions/", {"contact_reference": result.data["contact_event_id"]})
+    assert response.status_code == 200 and response.data["count"] == 0
     assert ContactInteraction.objects.get().case_id is None
     assert not ConsumptionCase.objects.exists()
     assert not CaseEvent.objects.exists()
@@ -285,3 +292,91 @@ def test_contact_terminal_outcomes(network, outcome):
     case.refresh_from_db()
     assert not case.contact_open
     assert case.commission.state == "NO_COMMISSION"
+
+def test_correction_of_closed_contact_preserves_second_open_case(network):
+    _, provider, _, profiles = network
+    owner = User.objects.create_user("correction-owner@example.test", role=User.Role.PROVIDER)
+    ProviderMembership.objects.create(provider=provider, user=owner)
+    admin = User.objects.create_superuser("correction-admin@example.test")
+    owner_api, admin_api = APIClient(), APIClient()
+    owner_api.force_authenticate(owner)
+    admin_api.force_authenticate(admin)
+    assert post(network).status_code == 201
+    first = ConsumptionCase.objects.get()
+    provider_path = f"/api/v1/provider/commissions/{first.pk}/"
+    admin_path = f"/api/v1/admin/commissions/{first.pk}/"
+
+    def command(api, path, action, **data):
+        return api.post(path + f"actions/{action}/", {"version": api.get(path).data["version"], **data},
+                        format="json", HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()))
+
+    assert command(owner_api, provider_path, "declare", outcome="NOT_RECEIVED", amount=None).status_code == 200
+    assert post(network, folder=1).status_code == 201
+    second = ConsumptionCase.objects.get(contact_open=True)
+    assert second.pk != first.pk and second.collaborator_id == profiles[1].pk
+    assert command(admin_api, admin_path, "request-correction", reason="Revisar resultado").status_code == 200
+    first.refresh_from_db()
+    assert not first.contact_open and first.commission.declaration_id is None
+    assert command(owner_api, provider_path, "declare", outcome="CONSUMED", amount="100.00").status_code == 200
+    assert ConsumptionCase.objects.get(contact_open=True).pk == second.pk
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert not first.contact_open and first.commission.declaration.outcome == "CONSUMED"
+    assert second.commission.state == "AWAITING_PROVIDER" and second.commission.declaration_id is None
+    assert not second.commission.events.exists()
+
+
+def test_concurrent_contact_approvals_only_one_effective_event(network):
+    _, provider, _, profiles = network
+    assert connection.vendor == "postgresql"
+    owner = User.objects.create_user("concurrent-owner@example.test", role=User.Role.PROVIDER)
+    ProviderMembership.objects.create(provider=provider, user=owner)
+    admins = [User.objects.create_superuser(f"concurrent-admin-{i}@example.test") for i in range(2)]
+    replace_bank_details(profiles[0].user_id, cbu="0000000000000000000000", alias="")
+    owner_api = APIClient()
+    owner_api.force_authenticate(owner)
+    assert post(network).status_code == 201
+    case = ConsumptionCase.objects.get()
+    path = f"/api/v1/provider/commissions/{case.pk}/"
+    declare = owner_api.post(path + "actions/declare/", {
+        "version": owner_api.get(path).data["version"], "outcome": "CONSUMED", "amount": "100000.00",
+    }, format="json", HTTP_IDEMPOTENCY_KEY="declare-concurrent")
+    assert declare.status_code == 200
+    path = f"/api/v1/admin/commissions/{case.pk}/"
+    admin_api = APIClient()
+    admin_api.force_authenticate(admins[0])
+    version = admin_api.get(path).data["version"]
+    barrier = Barrier(2)
+
+    def approve(admin):
+        try:
+            client = APIClient()
+            client.force_authenticate(admin)
+            barrier.wait(timeout=5)
+            return client.post(path + "actions/approve/", {"version": version, "amount": "100000.00", "reason": ""},
+                               format="json", HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()))
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(approve, admins))
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    commission = Commission.objects.get(pk=case.pk)
+    assert commission.approval.amount == 7000
+    assert list(commission.events.filter(kind="APPROVED").values_list("pk", flat=True)) == [commission.approval_id]
+
+
+def test_open_contact_cannot_receive_current_declaration_by_direct_update(network):
+    tourist, _, _, _ = network
+    assert post(network).status_code == 201
+    case = ConsumptionCase.objects.get()
+    event = CommissionEvent.objects.create(
+        commission=case.commission, actor=tourist, actor_name="Cliente", kind="DECLARED",
+        created_at=timezone.now(), outcome="CONSUMED", amount="100.00",
+    )
+    with pytest.raises(DatabaseError), transaction.atomic():
+        Commission.objects.filter(pk=case.pk).update(
+            declaration_id=event.pk, state="TO_PAY", last_event_id=event.pk,
+        )
+    case.refresh_from_db()
+    assert case.contact_open and case.commission.declaration_id is None
