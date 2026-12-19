@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 import { CommissionAdminRowAction, CommissionCommandFeedback } from '../CommissionList'
-import { commissionApi, localDateTime, pesos, stateLabels, useCommissionCommand, useCommissionRead } from '../commission-data'
+import { commissionApi, localDateTime, pesos, stateLabels, paymentProgressLabels, useCommissionCommand, useCommissionRead } from '../commission-data'
 import type { Commission, CommissionPage } from '../commission-data'
 import { navigate } from '../navigate'
 import { ProductLink } from '../navigation'
@@ -58,6 +58,9 @@ function normalizeQuery(search: string) {
   params.set('queue', queue)
   if (Object.hasOwn(stateLabels, state)) params.set('state', state)
   if (Object.hasOwn(stageLabels, stage)) params.set('stage', stage)
+  if (source.get('overdue') === 'true') params.set('overdue', 'true')
+  const outcome = source.get('outcome')
+  if (outcome) params.set('outcome', outcome)
   const review = source.get('review')
   if (queue === 'follow-up' && reviews.some(([key]) => key === review)) params.set('review', review!)
   for (const key of ['search', 'provider', 'collaborator']) {
@@ -92,7 +95,7 @@ function CommissionRow({ row, search }: { row: Commission; search: string }) {
     </div>
     <div className="commission-inbox-status">
       <strong className="admin-state-label" data-tone={rowTone(row)}>
-        {row.incident ? 'Incidencia abierta' : stateLabels[row.state]}
+        {row.incident ? 'Incidencia abierta' : (row.payment_status && paymentProgressLabels[row.payment_status]) || stateLabels[row.state]}
       </strong>
       {row.next_step && <p>{row.next_step}</p>}
       {row.approval && <p>Comisión aprobada <strong>{pesos.format(Number(row.approval.amount))}</strong></p>}
@@ -150,17 +153,17 @@ function CommissionFilters({ params, apply }: { params: URLSearchParams; apply: 
   const [provider, setProvider] = useState(params.get('provider') ?? '')
   const [collaborator, setCollaborator] = useState(params.get('collaborator') ?? '')
   const [showParties, setShowParties] = useState(Boolean(provider || collaborator))
-  const active = ['search', 'state', 'stage', 'provider', 'collaborator', 'review'].some(key => params.has(key))
+  const active = ['search', 'state', 'stage', 'provider', 'collaborator', 'review', 'overdue', 'outcome'].some(key => params.has(key))
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
     const next = new URLSearchParams(params)
     const state = String(values.get('state') ?? '')
-    if (state && state !== params.get('state') && next.get('queue') !== 'follow-up') {
+    if ((values.get('overdue') || state && state !== params.get('state')) && next.get('queue') !== 'follow-up') {
       next.set('queue', 'all')
       next.delete('stage')
     }
-    for (const key of ['search', 'state']) {
+    for (const key of ['search', 'state', 'overdue', 'outcome']) {
       const value = String(values.get(key) ?? '').trim()
       if (value) next.set(key, value)
       else next.delete(key)
@@ -176,6 +179,8 @@ function CommissionFilters({ params, apply }: { params: URLSearchParams; apply: 
     <label>Estado<select name="state" defaultValue={params.get('state') ?? ''}><option value="">Todos los estados</option>
       {Object.entries(stateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select></label>
+    <label><input type="checkbox" name="overdue" value="true" defaultChecked={params.get('overdue') === 'true'} /> Solo vencidas</label>
+    <label>Resultado<select name="outcome" defaultValue={params.get('outcome') ?? ''}><option value="">Todos</option><option value="CONSUMED">Se concretó</option><option value="NOT_CONSUMED">No consumió</option><option value="NOT_RECEIVED">No fue recibido</option><option value="NO_RESPONSE">Sin respuesta</option></select></label>
     <div className="commission-filter-actions">
       <button type="submit" className="button button-dark">Filtrar</button>
       {active && <button type="button" className="button button-ghost" onClick={() => apply(new URLSearchParams({ queue: params.get('queue') ?? 'action' }))}>Limpiar filtros</button>}

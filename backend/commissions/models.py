@@ -59,6 +59,25 @@ class BenefitCommissionRule(models.Model):
         ]
 
 
+class PaymentDeadline(models.TextChoices):
+    AFTER_48H = "AFTER_48H", "48 horas"
+    AFTER_7D = "AFTER_7D", "7 días"
+    MAXIMUM = "MAXIMUM", "Plazo máximo"
+
+
+class CommissionPaymentPolicy(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    due_days = models.PositiveSmallIntegerField("Máximo de días", default=30)
+    version = models.UUIDField("Versión", default=uuid.uuid4, editable=False)
+
+    class Meta:
+        verbose_name = "Política de plazo de comisión"
+        verbose_name_plural = "Políticas de plazo de comisión"
+        constraints = [
+            models.CheckConstraint(condition=Q(id=1, due_days__gt=0), name="commission_payment_policy_singleton"),
+        ]
+
+
 class Commission(models.Model):
     case = models.OneToOneField(
         "consumptions.ConsumptionCase", verbose_name="Consumo", on_delete=models.PROTECT,
@@ -121,6 +140,7 @@ class EventKind(models.TextChoices):
     CLOSED_NO_COMMISSION = "CLOSED_NO_COMMISSION", "Cerrado sin comisión"
     PAYMENT_REPORTED = "PAYMENT_REPORTED", "Pago informado"
     LATE_PAYMENT_REPORTED = "LATE_PAYMENT_REPORTED", "Pago tardío informado"
+    RECEIPT_CONFIRMED = "RECEIPT_CONFIRMED", "Recepción confirmada por el Colaborador"
     PAYMENT_RECONCILED = "PAYMENT_RECONCILED", "Pago verificado"
     REOPENED = "REOPENED", "Devuelto a revisión"
     REPORT_REJECTED = "REPORT_REJECTED", "Informe rechazado"
@@ -165,6 +185,12 @@ class CommissionEvent(models.Model):
     bank_version = models.UUIDField("Versión del dato bancario", null=True)
     date = models.DateField("Fecha informada del pago", null=True)
     reference = models.CharField("Referencia de la operación", max_length=120, blank=True)
+    deadline_choice = models.CharField("Plazo elegido", max_length=12, choices=PaymentDeadline.choices, blank=True)
+    deadline_days = models.PositiveSmallIntegerField("Días fijados", null=True)
+    deadline_policy_version = models.UUIDField("Versión de política de plazo", null=True)
+    service_end_at = models.DateTimeField("Finalización de actividad", null=True)
+    due_at = models.DateTimeField("Vencimiento de pago", null=True)
+    transferred_at = models.DateTimeField("Fecha y hora de transferencia", null=True)
     receipt_checked = models.BooleanField("Comprobante cotejado", default=False)
     receipt_confirmed = models.BooleanField("Recepción confirmada", default=False)
 
@@ -173,6 +199,17 @@ class CommissionEvent(models.Model):
         verbose_name_plural = "Eventos de comisión"
         indexes = [models.Index(fields=["commission", "id"], name="commission_event_order_idx")]
         constraints = [
+            models.UniqueConstraint(fields=["basis"], condition=Q(kind="RECEIPT_CONFIRMED"),
+                                    name="commission_one_receipt_per_payment"),
+            models.CheckConstraint(condition=~Q(kind="RECEIPT_CONFIRMED") | Q(basis__isnull=False),
+                                   name="commission_receipt_requires_payment"),
+            models.CheckConstraint(
+                condition=Q(deadline_choice="", deadline_days__isnull=True, deadline_policy_version__isnull=True, service_end_at__isnull=True, due_at__isnull=True)
+                | (Q(deadline_choice__in=PaymentDeadline.values, deadline_days__gt=0, deadline_days__isnull=False,
+                     deadline_policy_version__isnull=False, service_end_at__isnull=False)
+                   & (Q(kind="DECLARED", due_at__isnull=True) | Q(kind="APPROVED", due_at__isnull=False))),
+                name="commission_deadline_complete",
+            ),
             models.CheckConstraint(condition=Q(kind__in=EventKind.values), name="commission_event_kind_valid"),
             models.CheckConstraint(condition=Q(currency="ARS"), name="commission_event_uses_ars"),
             models.CheckConstraint(

@@ -33,8 +33,27 @@ export type CommissionEvent = {
   receipt_checked?: boolean | null
   receipt_confirmed?: boolean | null
 }
-type Approval = { base_amount: string; rate: string; amount: string; created_at: string }
+type DeadlineSnapshot = { deadline_choice?: string; deadline_days?: number | null; service_end_at?: string | null }
+type Approval = DeadlineSnapshot & { base_amount: string; rate: string; amount: string; created_at: string }
+export type PaymentProgress = 'UNPAID' | 'REPORTED_MISMATCH' | 'PAID_PENDING_RECEIPT' | 'RECEIPT_CONFIRMED' | 'RECONCILED'
+export const paymentProgressLabels: Partial<Record<PaymentProgress, string>> = {
+  PAID_PENDING_RECEIPT: 'Pagada · pendiente de confirmación',
+  RECEIPT_CONFIRMED: 'Recepción confirmada · pendiente de conciliación',
+  RECONCILED: 'Pago conciliado',
+}
 export type Commission = {
+  origin?: 'CONTACT' | 'LEGACY'
+  contact_open?: boolean
+  first_contact_channel?: string | null
+  visit_verified_at?: string | null
+  visit_annulled_at?: string | null
+  maximum_due_days?: number
+  payment_policy_version?: string
+  due_at?: string | null
+  overdue?: boolean
+  paid_late?: boolean | null
+  payment_status?: PaymentProgress | null
+  receipt_confirmed_at?: string | null
   id: string
   created_at: string
   tourist_name?: string | null
@@ -46,10 +65,10 @@ export type Commission = {
   state: keyof typeof stateLabels
   next_step: string | null
   version: string
-  declaration: { outcome: 'CONSUMED' | 'NOT_CONSUMED' | 'NOT_RECEIVED' | 'NO_RESPONSE'; amount: string | null; created_at: string } | null
+  declaration: (DeadlineSnapshot & { outcome: 'CONSUMED' | 'NOT_CONSUMED' | 'NOT_RECEIVED' | 'NO_RESPONSE'; amount: string | null; created_at: string }) | null
   approval: Approval | null
   payment_approvals: (Approval & { id: string })[]
-  payment: { approval_id: string; date: string; reference: string; amount: string; created_at: string } | null
+  payment: { approval_id: string; date: string; transferred_at?: string | null; reference: string; amount: string; created_at: string } | null
   events: CommissionEvent[]
   actions: string[]
   incident: boolean
@@ -76,7 +95,7 @@ export function commissionPath(id: string) {
 }
 
 export const pesos = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' })
-const dateTime = new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' })
+const dateTime = new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Argentina/Ushuaia' })
 export function localDateTime(value: string) {
   const timestamp = new Date(value)
   return Number.isNaN(timestamp.valueOf()) ? value : dateTime.format(timestamp)

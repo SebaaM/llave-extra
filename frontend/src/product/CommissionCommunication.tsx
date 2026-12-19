@@ -11,7 +11,8 @@ import './commission-communication.css'
 type Pagination = { count: number; next: string | null; previous: string | null }
 type Entry = { id: string; text: string; author_name: string; created_at: string }
 type Message = Entry & { author_role: 'ADMIN' | 'PROVIDER' | 'COLLABORATOR'; mine: boolean }
-type MessagePage = Pagination & { results: Message[]; can_write: boolean; unread_count: number }
+type TimelineItem = Entry & { source: string; message_id: string | null; author_role?: Message['author_role'] }
+type MessagePage = Pagination & { results: Message[]; timeline?: TimelineItem[]; timeline_next?: string | null; can_write: boolean; unread_count: number }
 type FollowUp = Pagination & { notes: Entry[]; review_on: string | null; version: string }
 type Preferences = { enabled: boolean; version: string; globally_enabled: boolean }
 
@@ -58,6 +59,7 @@ function ReadingStatus({ loading, error, retry }: { loading: boolean; error: str
 export function CommissionMessages({ scope, id, onRead }: { scope: CommissionAccessScope; id: string; onRead?: () => void }) {
   const title = useId()
   const path = `${commissionPath(id)}messages/`
+  const [cursors, setCursors] = useState<string[]>([])
   const [text, setText] = useState('')
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
@@ -65,12 +67,14 @@ export function CommissionMessages({ scope, id, onRead }: { scope: CommissionAcc
   const listHeading = useRef<HTMLHeadingElement>(null)
   const readThrough = useRef('')
   const reload = useCallback(() => setRevision(value => value + 1), [])
-  const done = useCallback(() => { setText(''); setPage(1); reload() }, [reload])
-  const load = useCallback((signal: AbortSignal) => commissionApi<MessagePage>(scope, `${path}?page=${page}`, { signal }), [scope, path, page])
+  const done = useCallback(() => { setText(''); setPage(1); setCursors([]); reload() }, [reload])
+  const cursor = cursors[page - 2]
+  const load = useCallback((signal: AbortSignal) => commissionApi<MessagePage>(scope, `${path}?page=${cursor ? 1 : page}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { signal }), [scope, path, page, cursor])
   const deny = useCallback(() => { setPermissionLost(true); setText('') }, [])
   const { data, error, loading } = useCommissionRead(load, revision, deny)
   const command = useCommissionCommand(scope, done, deny, path)
-  const latest = data?.results[0]?.id
+  const hasTimeline = Boolean(data?.timeline)
+  const latest = data?.timeline ? data.timeline.find(entry => entry.message_id)?.message_id : data?.results[0]?.id
 
   useEffect(() => {
     if (page !== 1 || permissionLost) return
@@ -81,7 +85,7 @@ export function CommissionMessages({ scope, id, onRead }: { scope: CommissionAcc
   }, [page, permissionLost, reload])
 
   useEffect(() => {
-    if (page !== 1 || permissionLost || loading || !latest || !data?.unread_count || readThrough.current === latest) return
+    if ((!hasTimeline && page !== 1) || permissionLost || loading || !latest || !data?.unread_count || readThrough.current === latest) return
     const controller = new AbortController()
     const mark = () => {
       if (document.visibilityState === 'hidden' || readThrough.current === latest) return
@@ -93,9 +97,10 @@ export function CommissionMessages({ scope, id, onRead }: { scope: CommissionAcc
     mark()
     document.addEventListener('visibilitychange', mark)
     return () => { document.removeEventListener('visibilitychange', mark); controller.abort() }
-  }, [data?.unread_count, latest, loading, onRead, page, path, permissionLost, scope])
+  }, [data?.unread_count, hasTimeline, latest, loading, onRead, page, path, permissionLost, scope])
 
   function go(next: number) {
+    if (next > page && data?.timeline_next) setCursors(previous => [...previous.slice(0, page - 1), data.timeline_next!])
     setPage(next)
     listHeading.current?.focus()
   }
@@ -110,11 +115,11 @@ export function CommissionMessages({ scope, id, onRead }: { scope: CommissionAcc
     <header className="commission-communication-heading"><div>
       <h2 id={title} ref={listHeading} tabIndex={-1}>Conversación de la comisión</h2>
       <p>Compartida con Prestador, Colaborador y Administración.</p>
-    </div><button className="button button-ghost" type="button" disabled={loading} onClick={() => { setPage(1); reload() }}>Actualizar mensajes</button></header>
+    </div><button className="button button-ghost" type="button" disabled={loading} onClick={() => { setPage(1); setCursors([]); reload() }}>Actualizar mensajes</button></header>
     <ReadingStatus loading={loading && !data} error={error} retry={reload} />
     {data && <>
-      {data.results.length ? <ol className="commission-thread">{[...data.results].reverse().map(entry => <TimelineEntry entry={entry} role={roles[entry.author_role]} key={entry.id} />)}</ol> : <p className="commission-communication-empty">Todavía no hay mensajes en esta comisión.</p>}
-      <PageControls label="Páginas de la conversación" data={data} page={page} go={go} />
+      {(data.timeline ?? data.results).length ? <ol className="commission-thread">{[...(data.timeline ?? data.results)].reverse().map(entry => <TimelineEntry entry={entry} role={entry.author_role ? roles[entry.author_role] : 'Actualización'} key={entry.id} />)}</ol> : <p className="commission-communication-empty">Todavía no hay mensajes en esta comisión.</p>}
+      <PageControls label="Páginas de la conversación" data={data.timeline ? { ...data, previous: page > 1 ? 'previous' : null, next: data.timeline_next ?? null } : data} page={page} go={go} />
       {data.can_write ? <form className="commission-communication-form" onSubmit={submit}>
         <FieldLabel id={`${title}-text`} label="Mensaje" help="Usá este espacio para coordinar la revisión. Los datos bancarios se consultan en su sección autorizada." />
         <textarea id={`${title}-text`} aria-describedby={`${title}-text-help`} rows={3} maxLength={limit} required disabled={command.busy || command.uncertain} value={text} onChange={event => setText(event.target.value)} />

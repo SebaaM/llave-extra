@@ -350,3 +350,11 @@ Las comisiones de fichas CONTACT incluyen rate_fixed_at_origin, rate_origin y co
 - `GET /api/v1/admin/visit-verifications/{verification_id}/annul/` devuelve `id`, `version`, `state`, `repeat_visit`, `created_at` y `annulled_at`. `POST` con `{reason, version}` e `Idempotency-Key` anula la visita y devuelve `id`, `state` y `adjustment_id` (nullable). Exige rol ADMIN activo con staff y superusuario. Se revierte la acreditación/hito cuando corresponde; una ficha CONTACT con venta remota conserva su obligación y pagos. La anulación de LEGACY conserva la regla histórica. El resultado idéntico se recupera sin duplicar el ajuste ni la auditoría.
 
 Los GET de Mi viaje y las respuestas/replays v1/v2 siguen usando las acreditaciones E4. El listado analítico de presencias y el corte monotónico se integran en T6.
+
+## Plazos y seguimiento de comisión comercial
+
+- GET/PUT /api/v1/admin/commission-payment-policy/ lee/actualiza máximo positivo de días (predeterminado 30), versión y clave idempotente en escritura. Audita la operación.
+- Declarar venta CONTACT positiva requiere deadline_choice (AFTER_48H, AFTER_7D o MAXIMUM), service_end_at (timestamp explícito) y payment_policy_version de ficha. Reportar transferencia CONTACT requiere transferred_at; date se conserva en el contrato histórico. No se inventa vencimiento histórico.
+- Las fichas exponen elección y vencimiento, overdue, paid_late, payment_status y confirmación. Filtros de estado, resultado y overdue=true se aplican en servidor.
+- POST /api/v1/collaborator/commissions/{id}/actions/confirm-receipt/ requiere version, payment_id e Idempotency-Key y confirma únicamente el informe vigente coincidente. Administración conserva reconcile.
+- GET /api/v1/{role}/commissions/{id}/messages/ conserva resultados de mensajes y añade timeline y timeline_next (cursor opaco) con eventos y mensajes cronológicos compartidos. Usar cursor para páginas anteriores; los cursores de lectura de mensajes siguen vinculados únicamente a IDs de mensajes, sin datos bancarios.

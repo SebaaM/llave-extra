@@ -1,7 +1,9 @@
 import json
 import uuid
+from datetime import UTC, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from hmac import compare_digest
+from zoneinfo import ZoneInfo
 
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, transaction
@@ -20,7 +22,9 @@ from .models import (
     Commission,
     CommissionCommand,
     CommissionEvent,
+    CommissionPaymentPolicy,
     CommissionRule,
+    PaymentDeadline,
     PaymentReference,
     RuleSource,
 )
@@ -202,6 +206,50 @@ def effective_approval(commission):
     return commission.approval
 
 
+def current_receipt(commission):
+    if commission is None or not commission.payment_id:
+        return None
+    events = getattr(commission, "visible_events", None)
+    if events is not None:
+        return next((event for event in events if event.kind == Event.RECEIPT_CONFIRMED
+                     and event.basis_id == commission.payment_id), None)
+    return commission.events.filter(kind=Event.RECEIPT_CONFIRMED, basis_id=commission.payment_id).first()
+
+
+def matching_payment(commission):
+    return bool(commission and commission.payment_id and effective_approval(commission)
+                and commission.payment.amount == effective_approval(commission).amount)
+
+
+def payment_status(commission):
+    if commission is None:
+        return None
+    if commission.state == State.COMPLETED and commission.payment_id:
+        return "RECONCILED"
+    if matching_payment(commission):
+        return "RECEIPT_CONFIRMED" if current_receipt(commission) else "PAID_PENDING_RECEIPT"
+    return "REPORTED_MISMATCH" if commission.payment_id else "UNPAID"
+
+
+def deadline_data(commission):
+    approval = effective_approval(commission) if commission else None
+    due = approval.due_at if approval else None
+    payment = commission.payment if commission else None
+    snapshot = approval or (commission.declaration if commission else None)
+    return {
+        "deadline_choice": (snapshot.deadline_choice or None) if snapshot else None,
+        "deadline_days": snapshot.deadline_days if snapshot else None,
+        "service_end_at": snapshot.service_end_at if snapshot else None,
+        "due_at": due,
+        "overdue": bool(due and commission.state == State.TO_PAY and not matching_payment(commission)
+                        and due < timezone.now()),
+        "paid_late": (payment.transferred_at > due) if matching_payment(commission) and due
+        and payment.transferred_at else None,
+        "payment_status": payment_status(commission),
+        "receipt_confirmed_at": receipt.created_at if (receipt := current_receipt(commission)) else None,
+    }
+
+
 def actions_for(commission, *, admin):
     if commission is None:
         return []
@@ -257,9 +305,83 @@ def next_step(state, commission, rule):
     }[state]
 
 
+def payment_policy():
+    return CommissionPaymentPolicy.objects.first() or CommissionPaymentPolicy(
+        version=uuid.UUID("00000000-0000-0000-0000-000000000001"),
+    )
+
+
+def payment_policy_data():
+    policy = payment_policy()
+    return {"version": str(policy.version), "due_days": policy.due_days}
+
+
+@transaction.atomic
+def update_payment_policy(user, *, key, data, payload):
+    from administration.commands import record_audit
+
+    actor = _actor(user, admin=True)
+    fingerprint = digest("payment-policy", payload)
+    replay = _command_replay(actor, key, fingerprint)
+    if replay is not None:
+        return replay
+    _rule_lock()
+    current = payment_policy()
+    if data["version"] != current.version:
+        conflict("La política cambió. Recargala antes de guardar.")
+    CommissionPaymentPolicy.objects.update_or_create(
+        pk=1, defaults={"due_days": data["due_days"], "version": uuid.uuid4()},
+    )
+    record_audit(actor, "commission-payment-policy.update", "commission-payment-policy", "global", ("due_days",))
+    return _save_command(actor, key, fingerprint, payment_policy_data())
+
+
+def _due_at(end, choice, days):
+    if choice == PaymentDeadline.AFTER_48H:
+        return end.astimezone(UTC) + timedelta(hours=48)
+    return end.astimezone(ZoneInfo("America/Argentina/Ushuaia")) + timedelta(days=days)
+
+
+def _deadline_snapshot(commission, data):
+    choice = data.get("deadline_choice")
+    end = data.get("service_end_at")
+    if not data["amount"] or commission.case.origin != ConsumptionCase.Origin.CONTACT:
+        if choice or end:
+            raise ValidationError("El plazo corresponde a una venta comercial positiva.")
+        return {}
+    if not choice or not end:
+        raise ValidationError("Elegí un plazo e indicá la fecha y hora de finalización de la actividad.")
+    _rule_lock()
+    policy = payment_policy()
+    if data.get('payment_policy_version') is None:
+        raise ValidationError({'payment_policy_version': 'Recargá la ficha para confirmar el plazo vigente.'})
+    if data['payment_policy_version'] != policy.version:
+        conflict('El plazo máximo cambió. Recargá la ficha antes de elegirlo.')
+    days = {PaymentDeadline.AFTER_48H: 2, PaymentDeadline.AFTER_7D: 7,
+            PaymentDeadline.MAXIMUM: policy.due_days}[choice]
+    if days > policy.due_days:
+        raise ValidationError({"deadline_choice": "El plazo supera el máximo vigente."})
+    try:
+        _due_at(end, choice, days).astimezone(UTC)
+    except OverflowError:
+        raise ValidationError({"service_end_at": "La fecha excede el rango permitido."}) from None
+    return {"deadline_choice": choice, "deadline_days": days,
+            "deadline_policy_version": policy.version, "service_end_at": end}
+
+
+def _approval_deadline(declaration):
+    if not declaration.deadline_choice:
+        return {}
+    end = declaration.service_end_at
+    due = _due_at(end, declaration.deadline_choice, declaration.deadline_days)
+    return {"deadline_choice": declaration.deadline_choice, "deadline_days": declaration.deadline_days,
+            "deadline_policy_version": declaration.deadline_policy_version, "service_end_at": end, "due_at": due}
+
+
 def _declare(commission, actor, data, rule):
     commission.declaration = _event(
         commission, actor, Event.DECLARED, outcome=data["outcome"], amount=data["amount"],
+        **_deadline_snapshot(commission, data),
     )
     commission.state = State.TO_PAY if data["amount"] else State.NO_COMMISSION
     if commission.case.contact_open:
@@ -288,6 +410,7 @@ def _approve(commission, actor, data, rule):
         commission, actor, Event.APPROVED, basis=commission.declaration, base_amount=base,
         amount=amount, rate=rate, rule_source=source,
         bank_version=bank_version, reason=data["reason"],
+        **(_approval_deadline(commission.declaration) if amount else {}),
     )
     if not amount:
         commission.state = State.NO_COMMISSION
@@ -308,6 +431,19 @@ def _report(commission, actor, data, rule):
             raise ValidationError({"approval_id": "Elegí la aprobación a la que corresponde la transferencia."})
     elif approval_id is not None:
         raise ValidationError({"approval_id": "La transferencia debe corresponder a la aprobación vigente."})
+    transferred = data.get("transferred_at")
+    if commission.case.origin == ConsumptionCase.Origin.CONTACT and transferred is None:
+        raise ValidationError({"transferred_at": "Informá la fecha y hora de transferencia."})
+    date = data.get("date")
+    if transferred is not None:
+        if commission.case.origin == ConsumptionCase.Origin.CONTACT and transferred > timezone.now():
+            raise ValidationError({"transferred_at": "La transferencia no puede tener fecha futura."})
+        reported_date = transferred.astimezone(ZoneInfo("America/Argentina/Ushuaia")).date()
+        if date is not None and date != reported_date:
+            raise ValidationError({"date": "La fecha no coincide con la hora informada."})
+        date = reported_date
+    if date is None:
+        raise ValidationError({"date": "Informá la fecha de transferencia."})
     reference = data["reference"]
     claim, _ = PaymentReference.objects.get_or_create(
         provider_id=commission.case.provider_id, reference=reference, defaults={"commission": commission},
@@ -320,7 +456,7 @@ def _report(commission, actor, data, rule):
         conflict("Esa referencia de pago ya se informó para otra aprobación.")
     payment = _event(
         commission, actor, Event.LATE_PAYMENT_REPORTED if late else Event.PAYMENT_REPORTED,
-        basis=approval, date=data["date"], reference=reference, amount=data["amount"],
+        basis=approval, date=date, transferred_at=transferred, reference=reference, amount=data["amount"],
     )
     if not commission.payment_id:
         commission.payment = payment

@@ -1,5 +1,6 @@
 from django.db.models import Case, CharField, F, OuterRef, Prefetch, Q, Subquery, Value, When
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
@@ -9,7 +10,7 @@ from rest_framework.views import APIView
 
 from accounts.models import CollaboratorBankDetails, User
 from administration.permissions import IsProgramAdmin
-from consumptions.models import ConsumptionCase
+from consumptions.models import CaseEvent, ConsumptionCase
 from providers.models import Provider, ProviderMembership
 
 from .communication_queries import unread_commission_messages
@@ -27,6 +28,7 @@ from .serializers import (
     CommissionSerializer,
     CommissionSummaryFiltersSerializer,
     CommissionWorklistSummarySerializer,
+    PaymentPolicySerializer,
     RuleListSerializer,
     RuleRequestSerializer,
     RuleSerializer,
@@ -35,11 +37,14 @@ from .services import (
     actions_for,
     apply_action,
     case_rate,
+    deadline_data,
     effective_approval,
     late_approvals,
     next_step,
+    payment_policy_data,
     reveal_bank,
     rule_data,
+    update_payment_policy,
     update_rule,
     version,
 )
@@ -66,13 +71,14 @@ def _cases(user, *, admin):
         provider = ProviderMembership.objects.filter(user=user).values("provider_id")
         cases = cases.filter(provider_id__in=provider, commission__isnull=False)
     cases = cases.select_related(
-        "legacy_consumption", "provider", "collaborator__user", "commission__declaration", "commission__approval", "commission__payment__basis",
+        "legacy_consumption", "provider", "collaborator__user", "commission__declaration", "commission__approval", "commission__payment__basis", "verification",
     ).prefetch_related(Prefetch(
         "commission__events",
         queryset=CommissionEvent.objects.order_by("id") if admin else
         CommissionEvent.objects.exclude(kind=Event.BANK_REVEALED).order_by("id"),
         to_attr="visible_events",
     )).annotate(
+        first_contact_channel=Subquery(CaseEvent.objects.filter(case_id=OuterRef('pk'), kind=CaseEvent.Kind.CONTACT_STARTED).values('channel')[:1]),
         commission_state=Case(
             When(commission__isnull=False, then=F("commission__state")),
             When(benefit_demo=True, then=Value(State.DEMO)),
@@ -143,6 +149,7 @@ def _serialize(cases, *, admin, detail=False):
             Q(provider_id__in=providers) | Q(provider__isnull=True),
         )
     }
+    policy = payment_policy_data()
     for case in cases:
         commission = getattr(case, "commission", None)
         rule = rules.get(case.provider_id, rules.get(None))
@@ -153,6 +160,11 @@ def _serialize(cases, *, admin, detail=False):
         approval = effective_approval(commission) if commission else None
         item = {
             "id": case.pk, "created_at": case.created_at,
+            "origin": case.origin, "contact_open": case.contact_open, "maximum_due_days": policy["due_days"], "payment_policy_version": policy["version"],
+            **deadline_data(commission),
+            "first_contact_channel": case.first_contact_channel,
+            "visit_verified_at": case.verification.created_at if hasattr(case, "verification") else None,
+            "visit_annulled_at": case.verification.annulled_at if hasattr(case, "verification") else None,
             "provider_id": case.provider_id, "provider_name": case.provider.name,
             "collaborator_id": case.collaborator_id, "collaborator_name": _name(case.collaborator.user),
             "benefit_title": case.benefit_title,
@@ -189,6 +201,29 @@ class PrivateView(APIView):
         return response
 
 
+def filter_deadlines(cases, params):
+    if "outcome" in params:
+        cases = cases.filter(commission__declaration__outcome=params["outcome"])
+    if "overdue" in params:
+        overdue = (Q(commission__state=State.TO_PAY, commission__approval__due_at__lt=timezone.now())
+                   & (Q(commission__payment__isnull=True) | ~Q(commission__payment__amount=F("commission__approval__amount"))))
+        cases = cases.filter(overdue) if params["overdue"] else cases.exclude(overdue)
+    return cases
+
+
+class PaymentPolicyView(PrivateView):
+    @extend_schema(responses=PaymentPolicySerializer)
+    def get(self, request):
+        return Response(payment_policy_data())
+
+    @extend_schema(request=PaymentPolicySerializer, responses=PaymentPolicySerializer, parameters=[IDEMPOTENCY_KEY])
+    def put(self, request):
+        serializer = PaymentPolicySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(update_payment_policy(request.user, key=request.headers.get("Idempotency-Key"),
+                                              data=serializer.validated_data, payload=request.data))
+
+
 class CommissionListView(PrivateView):
     def get(self, request):
         serializer_class = CommissionAdminFilterSerializer if self.admin else CommissionFilterSerializer
@@ -206,6 +241,7 @@ class CommissionListView(PrivateView):
                 cases = cases.filter(interactions__pk=params["contact_reference"])
             if "state" in params:
                 cases = cases.filter(commission_state=params["state"])
+        cases = filter_deadlines(cases, params)
         pagination = CommissionPagination()
         page = pagination.paginate_queryset(cases, request, view=self)
         data = _serialize(page, admin=self.admin)

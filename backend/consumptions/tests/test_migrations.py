@@ -16,7 +16,7 @@ def test_backfill_keeps_historical_identity():
     latest = executor.loader.graph.leaf_nodes()
     without_cases = [node for node in latest if node[0] not in ("consumptions", "commissions")]
     after = without_cases + [
-        ("commissions", "0007_commission_case"), ("consumptions", "0004_visit_history"),
+        ("commissions", "0009_commissionpaymentpolicy_and_more"), ("consumptions", "0004_visit_history"),
     ]
     without_cases.append(("commissions", "0006_alter_benefitcommissionrule_version"))
     before = without_cases + [("consumptions", None)]
@@ -125,6 +125,8 @@ def test_backfill_keeps_historical_identity():
         assert migrated.state == "COMPLETED"
         assert migrated.approval_id == approval.pk and migrated.payment_id == payment.pk
         assert migrated.approval.amount == 7000 and migrated.approval.basis_id == declaration.pk
+        assert migrated.approval.due_at is None and migrated.declaration.service_end_at is None
+        assert migrated.payment.transferred_at is None
         assert new.get_model("commissions", "CommissionEvent").objects.get(pk=event.pk).commission_id == commission.pk
         assert new.get_model("commissions", "PaymentReference").objects.get(pk=payment_reference.pk).commission_id == commission.pk
         assert new.get_model("commissions", "CommissionCommand").objects.get(pk=command.pk).response == command.response

@@ -14,6 +14,7 @@ from consumptions.models import ConsumptionCase
 
 from .communication_queries import unread_commission_messages
 from .models import CommissionState
+from .serializers import CommissionFilterSerializer, DeadlineDataSerializer
 
 
 class IsCollaborator(BasePermission):
@@ -28,7 +29,14 @@ class CollaboratorCommissionPagination(PageNumberPagination):
     max_page_size = 100
 
 
-class CollaboratorCommissionItemSerializer(serializers.Serializer):
+class CollaboratorCommissionItemSerializer(DeadlineDataSerializer):
+    version = serializers.CharField(allow_null=True)
+    payment_id = serializers.CharField(allow_null=True)
+    can_confirm_receipt = serializers.BooleanField()
+    outcome = serializers.CharField(allow_null=True)
+    contact_open = serializers.BooleanField()
+    visit_verified_at = serializers.DateTimeField(allow_null=True)
+    visit_annulled_at = serializers.DateTimeField(allow_null=True)
     id = serializers.CharField()
     created_at = serializers.DateTimeField()
     provider_name = serializers.CharField()
@@ -56,11 +64,24 @@ class CollaboratorCommissionView(APIView):
     @extend_schema(
         operation_id="collaborator_commissions_list",
         responses=CollaboratorCommissionPageSerializer,
+        parameters=[CommissionFilterSerializer],
     )
     def get(self, request):
+        from .services import (
+            applicable_rule,
+            current_receipt,
+            deadline_data,
+            matching_payment,
+            version,
+        )
+        from .views import filter_deadlines
+
+        filters = CommissionFilterSerializer(data=request.query_params)
+        filters.is_valid(raise_exception=True)
+        params = filters.validated_data
         collaborator_id = request.user.pk
         rows = ConsumptionCase.objects.filter(collaborator__user_id=collaborator_id).select_related(
-            "provider", "commission__approval",
+            "provider", "commission__approval", "commission__payment__basis", "commission__declaration", "legacy_consumption", "verification",
         ).annotate(
             commission_state=Case(
                 When(commission__isnull=True, legacy_consumption__annulled_at__isnull=False, then=Value(CommissionState.ANNULLED)),
@@ -92,10 +113,23 @@ class CollaboratorCommissionView(APIView):
             commission__approval__amount__gt=Decimal("0"),
         ).aggregate(total=Sum("commission__approval__amount"))["total"] or Decimal("0.00")
 
+        rows = filter_deadlines(rows, params)
+        if "provider" in params:
+            rows = rows.filter(provider_id=params["provider"])
+        if "state" in params:
+            rows = rows.filter(commission_state=params["state"])
         paginator = CollaboratorCommissionPagination()
         page = paginator.paginate_queryset(unread_commission_messages(rows, request.user), request, view=self)
         results = [{
             "id": str(row.pk),
+            "contact_open": row.contact_open,
+            "outcome": row.commission.declaration.outcome if hasattr(row, "commission") and row.commission.declaration else None,
+            "visit_verified_at": row.verification.created_at if hasattr(row, "verification") else None,
+            "visit_annulled_at": row.verification.annulled_at if hasattr(row, "verification") else None,
+            **deadline_data(getattr(row, "commission", None)),
+            "version": version(row, row.commission, applicable_rule(row.provider_id)) if hasattr(row, "commission") else None,
+            "payment_id": row.commission.payment_id if hasattr(row, "commission") else None,
+            "can_confirm_receipt": matching_payment(getattr(row, "commission", None)) and not current_receipt(row.commission),
             "created_at": row.created_at,
             "provider_name": row.provider.name,
             "benefit_title": row.benefit_title or None,

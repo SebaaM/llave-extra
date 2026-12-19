@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { ApiError, currentSessionVersion } from '../api'
 import { AdminCommissionActions, CommissionCommandFeedback, CommissionFacts, CommissionHistory } from '../CommissionList'
 import { CommissionFollowUp, CommissionMessages, CommissionNotificationSettings } from '../CommissionCommunication'
-import { commissionApi, commissionPath, isDenied, localDateTime, useCommissionCommand, useCommissionRead, stateLabels } from '../commission-data'
+import { commissionApi, commissionPath, isDenied, localDateTime, useCommissionCommand, useCommissionRead, stateLabels, paymentProgressLabels } from '../commission-data'
 import type { CommandControl, Commission, Rule, Rules } from '../commission-data'
 import { ProductLink } from '../navigation'
 import { messageOf } from '../shared'
@@ -106,6 +106,31 @@ function RuleEditor({ rule, command }: { rule: Rule; command: CommandControl }) 
   </form>
 }
 
+function PaymentPolicy() {
+  const [revision, setRevision] = useState(0)
+  const path = 'commission-payment-policy/'
+  const load = useCallback((signal: AbortSignal) => commissionApi<{version: string; due_days: number}>('admin', path, { signal }), [path])
+  const reload = useCallback(() => setRevision(value => value + 1), [])
+  const deny = useCallback(() => undefined, [])
+  const { data, loading, error } = useCommissionRead(load, revision, deny)
+  const command = useCommissionCommand('admin', reload, deny, path)
+  return <section className="commission-card commission-expanded">
+    <h3>Plazo máximo de comisión</h3>
+    <p>Se aplica a nuevas declaraciones de ventas. Los plazos ya elegidos se conservan.</p>
+    {error && <p role="alert">{error}</p>}
+    {data && <form className="commission-form" key={data.version} onSubmit={event => {
+      event.preventDefault()
+      const dueDays = String(new FormData(event.currentTarget).get('due_days'))
+      command.submit(path, { due_days: dueDays, version: data.version }, 'PUT')
+    }}>
+      <label>Máximo en días<input name="due_days" type="number" min="1" max="32767" defaultValue={data.due_days} required /></label>
+      <button type="submit" className="button button-dark" disabled={loading || command.busy || command.uncertain}>Guardar plazo máximo</button>
+    </form>}
+    <CommissionCommandFeedback command={command} />
+    {command.error instanceof ApiError && command.error.status !== 409 && <p role="alert">{messageOf(command.error)}</p>}
+  </section>
+}
+
 function CommissionRules() {
   const [revision, setRevision] = useState(0)
   const [providerId, setProviderId] = useState('')
@@ -126,6 +151,7 @@ function CommissionRules() {
     {loading && <p role="status">Cargando porcentajes…</p>}
     {error && <><p role="alert">{error}</p><button className="button button-dark" onClick={reload}>Volver a intentar</button></>}
     {!loading && data && <div className="commission-rules">
+      <PaymentPolicy />
       <section className="commission-card commission-expanded">
         <h3>Regla global</h3>
         <p className="commission-muted">Para nuevas visitas cuando el beneficio usa la tasa global.</p>
@@ -202,7 +228,7 @@ function CommissionRecord({ id, tab, search }: { id: string; tab: string; search
         </div>
         <div className="commission-record-status">
           {data.incident && <strong className="admin-state-label" data-tone="closed">Incidencia abierta</strong>}
-          <strong className="admin-state-label" data-tone={data.state === 'COMPLETED' ? 'positive' : undefined}>{stateLabels[data.state]}</strong>
+          <strong className="admin-state-label" data-tone={data.state === 'COMPLETED' ? 'positive' : undefined}>{(data.payment_status && paymentProgressLabels[data.payment_status]) || stateLabels[data.state]}</strong>
           {data.next_step && <p>{data.next_step}</p>}
         </div>
         <dl className="commission-facts">
@@ -214,11 +240,11 @@ function CommissionRecord({ id, tab, search }: { id: string; tab: string; search
       </header>
       <nav className="commission-local-nav" aria-label="Información de la comisión">
         {authorizedTabs.map(([key, label]) => <ProductLink key={key} href={`${path}${key ? `/${key}` : ''}${search}`} aria-current={actualTab === key ? 'page' : undefined}>
-          {label}{key === 'mensajes' && !messagesRead && !!data.unread_count && <small>{data.unread_count} sin leer</small>}
+          {data.origin === 'CONTACT' && key === 'historial' ? 'Auditoría bancaria' : data.origin === 'CONTACT' && key === 'mensajes' ? 'Conversación' : label}{key === 'mensajes' && !messagesRead && !!data.unread_count && <small>{data.unread_count} sin leer</small>}
         </ProductLink>)}
       </nav>
       <div ref={content} tabIndex={-1} className="commission-card commission-expanded commission-record-content" role="group" aria-label={detailTabs.find(([key]) => key === actualTab)?.[1]}>
-        {actualTab === 'historial' ? <CommissionHistory detail={data} />
+        {actualTab === 'historial' ? <CommissionHistory detail={data.origin === 'CONTACT' ? { ...data, events: data.events.filter(event => event.kind === 'BANK_REVEALED') } : data} title={data.origin === 'CONTACT' ? 'Auditoría bancaria' : undefined} />
           : actualTab === 'mensajes' ? <CommissionMessages scope="admin" id={id} onRead={readMessages} />
           : actualTab === 'seguimiento' ? <CommissionFollowUp id={id} />
           : <>

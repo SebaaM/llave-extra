@@ -76,6 +76,10 @@ def test_collaborator_history_is_scoped_and_contains_only_read_fields(history):
         "benefit_title": "Oferta histórica", "state": "TO_PAY", "rate": "7.00",
         "approved_amount": "7.00", "payment_reported": True, "rate_fixed_at_origin": False,
         "unread_count": 0, "can_message": True,
+        "due_at": None, "overdue": False, "paid_late": None, "payment_status": "PAID_PENDING_RECEIPT",
+        "receipt_confirmed_at": None, "can_confirm_receipt": True, "payment_id": first["payment_id"], "version": first["version"],
+        "outcome": "CONSUMED", "contact_open": False, "visit_verified_at": first["visit_verified_at"], "visit_annulled_at": None,
+        "deadline_choice": None, "deadline_days": None, "service_end_at": None,
     }
     assert "cliente" not in str(response.data).lower()
     next_page = api.get("/api/v1/collaborator/commissions/?page=2&page_size=1")

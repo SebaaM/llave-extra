@@ -78,7 +78,7 @@ def test_qr_links_existing_remote_sale_case(network, visit, declare_first):
     owner, _ = parties(network)
     case = open_case(network)
     if declare_first:
-        assert command(owner, case, "provider", "declare", outcome="CONSUMED", amount="100.00").status_code == 200
+        assert command(owner, case, "provider", "declare", outcome="CONSUMED", amount="100.00", deadline_choice="AFTER_48H", payment_policy_version="00000000-0000-0000-0000-000000000001", service_end_at="2026-12-17T12:00:00-03:00").status_code == 200
     first = verify(network, visit, case=case, key="verify")
     assert first.status_code == 201, first.data
     assert first.data["case_id"] == str(case.pk)
@@ -90,7 +90,7 @@ def test_qr_links_existing_remote_sale_case(network, visit, declare_first):
     wrong_body = verify(network, visit, direct=True, key="verify")
     assert wrong_body.status_code == 409 and "case_id" not in wrong_body.data
     if not declare_first:
-        assert command(owner, case, "provider", "declare", outcome="CONSUMED", amount="100.00").status_code == 200
+        assert command(owner, case, "provider", "declare", outcome="CONSUMED", amount="100.00", deadline_choice="AFTER_48H", payment_policy_version="00000000-0000-0000-0000-000000000001", service_end_at="2026-12-17T12:00:00-03:00").status_code == 200
     second_case = open_case(network)
     assert second_case.pk != case.pk
     second = verify(network, visit, case=second_case)
@@ -146,10 +146,10 @@ def test_invalid_case_or_folder_never_falls_back(network, visit):
 def test_bank_payment_then_annulment_preserves_evidence(network, visit):
     owner, admin = parties(network)
     case = open_case(network)
-    assert command(owner, case, "provider", "declare", outcome="CONSUMED", amount="100.00").status_code == 200
+    assert command(owner, case, "provider", "declare", outcome="CONSUMED", amount="100.00", deadline_choice="AFTER_48H", payment_policy_version="00000000-0000-0000-0000-000000000001", service_end_at="2026-12-17T12:00:00-03:00").status_code == 200
     assert command(admin, case, "admin", "approve", amount="100.00", reason="").status_code == 200
     from django.utils import timezone
-    assert command(owner, case, "provider", "report-payment", date=timezone.localdate().isoformat(), amount="7.00", reference="payment").status_code == 200
+    assert command(owner, case, "provider", "report-payment", transferred_at=timezone.now().isoformat(), amount="7.00", reference="payment").status_code == 200
     assert command(admin, case, "admin", "reconcile", receipt_checked=True, receipt_confirmed=True).status_code == 200
     result = verify(network, visit, case=case)
     assert result.status_code == 201
