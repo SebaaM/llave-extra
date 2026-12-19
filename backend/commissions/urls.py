@@ -7,7 +7,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import serializers
 
-from .benefit_rates import BenefitRateView
+from .benefit_rates import BenefitRateView, CommercialPolicyView
 from .communication import urlpatterns as communication_urls
 from .notifications import notification_urlpatterns
 from .serializers import (
@@ -34,6 +34,7 @@ urlpatterns = [
         "provider/providers/<uuid:provider_id>/benefits/<uuid:benefit_id>/commission-rate/",
         BenefitRateView.as_view(), name="provider-benefit-commission-rate",
     ),
+    path("admin/commission-rules/benefits/<uuid:benefit_id>/", CommercialPolicyView.as_view(), name="admin-benefit-commission-policy"),
     path("admin/commission-rules/", RuleListView.as_view(), name="commission-rules"),
     path("admin/commission-rules/global/", RuleWriteView.as_view(), name="commission-rules-global"),
     path("admin/commission-rules/providers/<uuid:provider_id>/", RuleWriteView.as_view(), name="commission-rules-provider"),

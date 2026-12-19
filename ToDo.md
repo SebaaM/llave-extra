@@ -145,3 +145,8 @@
 
 
 - [ ] Validar el Compose de producción en un servidor con TLS y SMTP reales, backups/restauración y scheduler de tienda.
+
+## Circuito comercial de consumos y comisiones (17/12/2026)
+
+- [x] T1: configurar canales explícitos del Prestador y política administrativa de elegibilidad/tasa comercial, compatible con la tasa anterior.
+- [ ] Implementar inicio de ficha desde contacto, migración histórica, verificación, seguimiento, métricas y activación según el [plan](docs/superpowers/plans/2026-12-17-nuevo-circuito-consumos-comisiones.md).

@@ -22,6 +22,20 @@ beforeEach(() => { invalidatePrivateState(); setAccessToken('synthetic'); vi.stu
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('correcciones finales del panel', () => {
+  it('edita los contactos estructurados del Prestador usando la versión administrativa', async () => {
+    const provider = { id: 'p1', name: 'Comercio', slug: 'comercio', category: 'Café', version: 'v1', status: 'PUBLISHED', contact_whatsapp: '', contact_email: '' }
+    let payload: Record<string, unknown> | null = null
+    vi.stubGlobal('fetch', vi.fn(async (_url: unknown, options?: RequestInit) => {
+      payload = JSON.parse(String(options?.body))
+      return json({ ...provider, ...payload, version: 'v2' })
+    }))
+    render(<RecordForm resource={resource('providers')} data={provider} back="/gestion/prestadores" onSaved={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText('WhatsApp (número internacional)'), { target: { value: '+5491234567890' } })
+    fireEvent.change(screen.getByLabelText('Correo electrónico de contacto'), { target: { value: 'sample@example.test' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(payload).toMatchObject({ version: 'v1', contact_whatsapp: '+5491234567890', contact_email: 'sample@example.test' }))
+  })
+
   it.each(['providers', 'collaborators'] as const)('muestra PNG autorizado de %s sin tratar el enlace de acceso como API', async kind => {
     const calls: string[] = []
     const create = vi.fn((blob: Blob) => { expect(blob.type).toBe('image/png'); return 'blob:authorized-qr' })

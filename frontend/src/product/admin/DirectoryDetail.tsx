@@ -111,7 +111,7 @@ export function DirectoryDetail({ kind, id, data, search, editor, media, editing
     {!user && <section className="admin-panel admin-directory-information" aria-labelledby="directory-information-title">
       <h2 id="directory-information-title">{provider ? 'Datos del negocio' : 'Presentación de la red'}</h2>
       {typeof data.description === 'string' && data.description && <p>{data.description}</p>}
-      <DetailFields data={data} names={provider ? ['address', 'latitude', 'longitude', 'hours', 'contact', 'map_url', 'website', 'provenance', 'demo'] : ['network_layout', 'network_theme', 'network_background', 'network_page_size', 'network_interval_seconds']} />
+      <DetailFields data={data} names={provider ? ['address', 'latitude', 'longitude', 'hours', 'contact', 'contact_whatsapp', 'contact_email', 'map_url', 'website', 'provenance', 'demo'] : ['network_layout', 'network_theme', 'network_background', 'network_page_size', 'network_interval_seconds']} />
       {media}
     </section>}
   </>
