@@ -63,7 +63,7 @@ urlpatterns = [
     path("folders/<uuid:folder_id>/providers/<uuid:provider_id>/", FolderProviderView.as_view()),
     path("folders/<uuid:folder_id>/providers/<uuid:provider_id>/media/", FolderProviderMediaView.as_view(), name="folder-provider-media"),
     path("folders/<uuid:folder_id>/providers/<uuid:provider_id>/benefits/", FolderBenefitsView.as_view()),
-    path("folders/<uuid:folder_id>/providers/<uuid:provider_id>/benefits/<uuid:benefit_id>/", FolderBenefitView.as_view()),
+    path("folders/<uuid:folder_id>/providers/<uuid:provider_id>/benefits/<uuid:benefit_id>/", FolderBenefitView.as_view(), name="folder-benefit-detail"),
     path("folders/<uuid:folder_id>/providers/<uuid:provider_id>/benefits/<uuid:benefit_id>/media/", FolderBenefitMediaView.as_view(), name="folder-benefit-media"),
     path("provider/providers/", OwnProvidersView.as_view()),
     path("provider/providers/<uuid:provider_id>/", OwnProviderView.as_view()),

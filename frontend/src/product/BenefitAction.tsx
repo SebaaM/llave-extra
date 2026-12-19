@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { api, ApiError, currentSessionVersion, type Benefit } from './api'
+import { api, ApiError, currentSessionVersion, type PrivateBenefitDetail } from './api'
 import type { NetworkItem } from './catalog'
 import { BenefitSheet } from './CatalogPages'
 import { ProductLink } from './navigation'
 import { PrivatePhoto } from './PrivatePhoto'
 import { privateSelectionMedia } from './qr-context'
+import { BenefitContact } from './BenefitContact'
 
 type Props = {
   item: NetworkItem
@@ -26,7 +27,7 @@ function PrivateAction({ item, folderId, className, children, onDenied, onSelect
   const button = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const request = useRef<AbortController | null>(null)
-  const [detail, setDetail] = useState<Benefit | 'loading' | 'error' | null>(null)
+  const [detail, setDetail] = useState<PrivateBenefitDetail | 'loading' | 'error' | null>(null)
   const open = detail !== null
 
   useEffect(() => () => request.current?.abort(), [])
@@ -53,7 +54,7 @@ function PrivateAction({ item, folderId, className, children, onDenied, onSelect
     const current = () => !controller.signal.aborted && version === currentSessionVersion()
     setDetail('loading')
     try {
-      const benefit = await api<Benefit>(
+      const benefit = await api<PrivateBenefitDetail>(
         `/api/v1/folders/${encodeURIComponent(folderId)}/providers/${encodeURIComponent(provider.id)}/benefits/${encodeURIComponent(id)}/`,
         { signal: controller.signal },
       )
@@ -81,8 +82,11 @@ function PrivateAction({ item, folderId, className, children, onDenied, onSelect
         {detail === 'loading' && <p role="status">Consultando beneficio…</p>}
         {detail === 'error' && <div role="alert"><p>No pudimos cargar el beneficio.</p>
           <button type="button" className="button button-dark" onClick={load}>Volver a intentar</button></div>}
-        {benefit && <BenefitSheet benefit={{ ...benefit, provider }} photo={<PrivatePhoto path={photo}
+        {benefit && <BenefitSheet benefit={{ ...benefit, provider: benefit.provider ?? provider }} photo={<PrivatePhoto path={photo}
           alt={`Imagen de ${provider.name}`} className="client-detail-photo" onDenied={onDenied} onMissing={onSelectionChanged} />} />}
+        {benefit?.contact_enabled && benefit.provider && <BenefitContact folderId={folderId} benefitId={benefit.id}
+          title={benefit.title} provider={benefit.provider} onDenied={() => { close(); onDenied?.() }}
+          onSelectionChanged={() => { close(); onSelectionChanged?.() }} />}
       </div>
     </dialog>}
   </>

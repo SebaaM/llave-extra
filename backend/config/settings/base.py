@@ -8,11 +8,12 @@ DEBUG = False
 BANK_DETAILS_ENCRYPTION_KEY = os.environ.get("BANK_DETAILS_ENCRYPTION_KEY", "")
 REQUIRE_REFERRED_BENEFIT = os.environ.get("REQUIRE_REFERRED_BENEFIT", "true").strip().lower() != "false"
 ALLOWED_HOSTS = [host for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if host]
+COMMERCIAL_CONSUMPTIONS_MODE = "LEGACY"
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
     "rest_framework", "drf_spectacular", "accounts", "referrals", "providers", "credits", "shop", "administration",
-    "commissions.apps.CommissionsConfig",
+    "commissions.apps.CommissionsConfig", "consumptions.apps.ConsumptionsConfig",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",
