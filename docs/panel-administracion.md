@@ -184,3 +184,5 @@ La activación del circuito es una operación de despliegue. Tras migrar el serv
 ## Adhesión de Prestadores
 
 En `/gestion/planes-de-adhesion` se gestionan planes de 1, 3, 6 y 12 meses, versiones de condiciones y la transición de exigencia. Desde la ficha del negocio se abre su adhesión y se registra el cobro externo manual con referencia y versiones vigentes. El panel del Prestador muestra sus condiciones y permite aceptarlas expresamente. La política empieza en preparación, sin alterar la publicación de los comercios existentes; antes del corte, revisar el conjunto de exclusiones y contar con el texto aprobado por el titular. No hay integración de cobro automático.
+
+Antes de publicar o reactivar una versión de condiciones, elegirla y revisar su simulación. El conjunto de exclusiones y el documento objetivo quedan vinculados a la confirmación. La publicación/cambio de versión se registra por separado de habilitar o deshabilitar la exigencia. Si se publica otra versión mientras el Prestador completa la aceptación, deberá leer y aceptar expresamente el nuevo documento.

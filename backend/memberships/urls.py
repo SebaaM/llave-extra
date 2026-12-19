@@ -1,6 +1,7 @@
 from django.shortcuts import get_object_or_404
 from django.urls import path
 from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
@@ -106,9 +107,12 @@ class TermsView(PrivateView):
 class PolicyView(PrivateView):
     permission_classes = [IsProgramAdmin]
 
-    @extend_schema(responses=PolicyRead)
+    @extend_schema(responses=PolicyRead, parameters=[OpenApiParameter("terms_id", str, OpenApiParameter.QUERY)])
     def get(self, request):
-        return Response(policy_data())
+        terms_id = request.query_params.get("terms_id")
+        if terms_id is not None:
+            terms_id = serializers.UUIDField().run_validation(terms_id)
+        return Response(policy_data(terms_id=terms_id))
 
     @extend_schema(request=PolicyWrite, responses=PolicyRead, parameters=IDEMPOTENCY)
     def post(self, request):

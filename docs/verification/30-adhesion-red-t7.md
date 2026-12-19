@@ -32,3 +32,12 @@ docker compose -p llaveextra-adhesion-20261217 -f compose.yaml -f ../compose.adh
 ## Corte pendiente
 
 No se introdujeron planes, precios, términos ni aceptaciones reales. El titular debe redactar y aprobar el texto definitivo y el Administrador revisar el grupo de comercios afectados antes de activar la exigencia en cualquier ambiente real. El estado inicial de una base existente es preparación.
+
+## Correcciones de revisión independiente
+
+- La política y el documento objetivo, la lista de publicados y la aceptación/cobertura de cada negocio se materializan en una única sentencia PostgreSQL, con una fecha de Ushuaia por simulación. La versión firma exactamente las listas mostradas y la versión objetivo. POST recalcula la misma simulación bajo bloqueos, y rechaza si el corte o el objetivo cambió.
+- Se separan publicación/cambio de documento y exigencia. La consulta de simulación por `terms_id` es obligatoria al publicar o volver a una versión anterior, e incluye excluidos del documento objetivo, aun si el documento ya había sido publicado. La interfaz permite revisar ese conjunto antes de confirmar.
+- La aceptación del Prestador conserva cuerpo y clave de la operación incierta en memoria de sesión, también al volver a abrir la ficha. Un 409 elimina ese comando y recarga el documento; se requiere nuevo consentimiento explícito. El estado de preparación se informa como exención transitoria.
+- Migración incremental 0005. La inserción técnica de períodos exige actor ADMIN activo, staff y superuser y fecha de pago no futura en Ushuaia; las nuevas versiones de condiciones y revisiones de plan requieren el mismo actor autorizado. Los comandos administrativos bloquean primero el usuario y luego el dominio.
+
+Verificación de correcciones: PostgreSQL 16/16 en 254,58 s (12 membresías, cuatro migraciones históricas), Ruff y drift aprobados, OpenAPI validado con `--fail-on-warn`, UI adhesión 4/4, lint/tipos/build exit 0. El aviso Vite de tamaño de chunks persiste. La matriz ampliada de red/mapa/categorías y la fecha efectiva explícita de renovación en la ficha administrativa se mantienen para validación/pulido integrado; la operación y visualización de vencimientos previa permanecen disponibles.

@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react'
 import { api } from '../api'
 import { ProductLink } from '../navigation'
-import { messageOf } from '../shared'
 import { useResource } from '../workspace/hooks'
 import { adminApi, makeCommand } from './api'
 import { useAdhesionCommand } from './useAdhesionCommand'
@@ -10,7 +9,7 @@ export type Plan = { id: string; name: string; months: number; price: string; ac
 export type Terms = { id: string; version: string; text: string; published_at: string | null }
 type Period = { id: string; plan_name: string; starts_on: string; ends_on: string; price: string; paid_on: string; reference: string }
 export type Enrollment = { provider_name: string; version: string; enforced: boolean; eligible: boolean; accepted: boolean; terms: Terms | null; current: Period | null; periods: Period[] }
-type Policy = { enforced: boolean; terms: Terms | null; excluded: { id: string; name: string }[]; published_providers: { id: string; name: string }[]; version: string }
+type Policy = { enforced: boolean; terms: Terms | null; target_terms: Terms | null; excluded: { id: string; name: string }[]; published_providers: { id: string; name: string }[]; version: string }
 
 export function ProviderMembershipPlans() {
   const load = useCallback(async (signal: AbortSignal) => {
@@ -24,6 +23,9 @@ export function ProviderMembershipPlans() {
   const { data, loading, error, reload } = useResource(load)
   const command = useAdhesionCommand("plans", reload)
   const [editing, setEditing] = useState<Plan | null>(null)
+  const [previewId, setPreviewId] = useState<string | null>(null)
+  const previewLoad = useCallback((signal: AbortSignal) => previewId ? adminApi<Policy>(`network-policy/?terms_id=${encodeURIComponent(previewId)}`, { signal }) : Promise.resolve(null), [previewId])
+  const preview = useResource(previewLoad)
   if (loading) return <p role="status">Cargando planes…</p>
   if (!data) return <p role="alert">{error}</p>
   const { plans, terms, policy } = data
@@ -66,12 +68,21 @@ export function ProviderMembershipPlans() {
     </form>
     {terms.map(term => <details key={term.id}><summary>{term.version} · {term.published_at ? 'Publicada' : 'Borrador'}</summary>
       <p style={{ whiteSpace: 'pre-wrap' }}>{term.text}</p>
-      {policy.terms?.id !== term.id && !term.published_at && <button disabled={locked} onClick={() => {
-        if (window.confirm(policy.enforced ? `La revisión requerirá aceptación de ${policy.published_providers.length} comercios publicados. ¿Confirmás el texto aprobado, el compromiso de pago y la revisión de los afectados?` : '¿Confirmás que este texto incluye el compromiso de pago de las comisiones elegibles y está aprobado para publicación?')) void command.submit({ ...makeCommand('network-policy/', { version: policy.version, terms_id: term.id, confirm_commission_commitment: true, confirm_exclusions: policy.enforced }), method: 'POST' })
-      }}>Publicar versión</button>}
+      {policy.terms?.id !== term.id && <button disabled={locked} onClick={() => setPreviewId(term.id)}>Simular publicación de {term.version}</button>}
+      {previewId === term.id && <section>
+        {preview.loading && <p role="status">Simulando exclusiones…</p>}
+        {preview.error && <p role="alert">{preview.error}</p>}
+        {preview.data?.target_terms?.id === term.id && <div>
+          <p>{preview.data.excluded.length} comercios quedarían excluidos si se exigiera esta versión.</p>
+          <ul>{preview.data.excluded.map(provider => <li key={provider.id}>{provider.name}</li>)}</ul>
+          <button disabled={locked} onClick={() => {
+            if (window.confirm('¿Confirmás el texto aprobado, el compromiso de pago y el conjunto de exclusiones mostrado?')) void command.submit({ ...makeCommand('network-policy/', { version: preview.data!.version, terms_id: term.id, confirm_commission_commitment: true, confirm_exclusions: true }), method: 'POST' })
+          }}>Publicar versión {term.version}</button>
+        </div>}
+        <button disabled={locked} onClick={preview.reload}>Actualizar simulación</button>
+      </section>}
     </details>)}
     <h2>Entrada en vigor</h2>
-    <details><summary>Comercios publicados afectados por una nueva versión de condiciones</summary><ul>{policy.published_providers.map(provider => <li key={provider.id}>{provider.name}</li>)}</ul></details>
     <p>Modo {policy.enforced ? 'exigido' : 'preparación'}.</p>
     <p>{policy.excluded.length} comercios publicados quedarían fuera de la red con la política vigente.</p>
     <ul>{policy.excluded.map(provider => <li key={provider.id}><ProductLink href={`/gestion/planes-de-adhesion/${provider.id}`}>{provider.name}</ProductLink></li>)}</ul>
@@ -88,23 +99,22 @@ export function OwnEnrollment({ providerId }: { providerId: string }) {
   const load = useCallback((signal: AbortSignal) => api<Enrollment>(path, { signal }), [path])
   const { data, loading, error, reload } = useResource(load)
   const [selectedTerms, setSelectedTerms] = useState<string | null>(null)
-  const [acceptanceKey, setAcceptanceKey] = useState(() => crypto.randomUUID())
-  const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState('')
+  const command = useAdhesionCommand(path, reload, true)
   if (loading) return <p role="status">Cargando tu adhesión…</p>
   if (!data) return <p role="alert">{error}</p>
   return <section className="workspace-panel">
     <h2>Mi adhesión</h2>
     <p>{data.current ? `${data.current.plan_name} · vigente hasta el ${data.current.ends_on} (exclusivo)` : 'Sin período vigente.'}</p>
-    <p>{data.eligible ? 'Habilitado para participar en la red' : 'Adhesión pendiente o vencida'}</p>
+    <p>{!data.enforced ? 'Modo preparación: la adhesión todavía no se exige.' : data.eligible ? 'Habilitado para participar en la red' : 'Adhesión pendiente o vencida'}</p>
     {data.terms ? <><h3>Condiciones · {data.terms.version}</h3><p style={{ whiteSpace: 'pre-wrap' }}>{data.terms.text}</p>
-      {data.accepted ? <p>Condiciones aceptadas.</p> : <form onSubmit={async event => {
-        event.preventDefault(); setBusy(true); setFailure('')
-        try { await api(path, { method: 'POST', body: { terms_id: data.terms!.id, accepted: true }, idempotencyKey: acceptanceKey }); setAcceptanceKey(crypto.randomUUID()); setSelectedTerms(null); reload() }
-        catch (failure) { setFailure(messageOf(failure)) }
-        finally { setBusy(false) }
-      }}><label><input type="checkbox" checked={selectedTerms === data.terms.id} disabled={busy} onChange={event => { setSelectedTerms(event.target.checked ? data.terms!.id : null); setAcceptanceKey(crypto.randomUUID()) }} /> Acepto expresamente estas condiciones.</label><button className="button button-dark" disabled={selectedTerms !== data.terms.id || busy}>Aceptar condiciones</button></form>}
+      {data.accepted ? <p>Condiciones aceptadas.</p> : !command.pending && <form onSubmit={event => {
+        event.preventDefault()
+        if (selectedTerms !== data.terms!.id) return
+        setSelectedTerms(null)
+        void command.submit({ ...makeCommand(path, { terms_id: data.terms!.id, accepted: true }), method: 'POST' })
+      }}><label><input type="checkbox" checked={selectedTerms === data.terms.id} disabled={command.busy} onChange={event => setSelectedTerms(event.target.checked ? data.terms!.id : null)} /> Acepto expresamente estas condiciones.</label><button className="button button-dark" disabled={selectedTerms !== data.terms.id || command.busy}>Aceptar condiciones</button></form>}
     </> : <p>Las condiciones todavía no están publicadas.</p>}
-    {failure && <p role="alert">{failure}</p>}
+    {command.pending && <><p>Hay una aceptación pendiente de confirmar.</p><button disabled={command.busy} onClick={() => void command.submit(command.pending!)}>Reintentar la misma aceptación</button></>}
+    {command.error && <p role="alert">{command.error}</p>}
   </section>
 }

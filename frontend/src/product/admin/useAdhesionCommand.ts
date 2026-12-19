@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ApiError, currentSessionVersion } from '../api'
+import { api, ApiError, currentSessionVersion } from '../api'
 import { adminApi } from './api'
 import type { PendingCommand } from './api'
 import { messageOf } from '../shared'
@@ -13,7 +13,7 @@ if (typeof window !== "undefined") window.addEventListener("llave:private-state-
   runningCommands.clear()
 })
 
-export function useAdhesionCommand(scope: string, reload: () => void) {
+export function useAdhesionCommand(scope: string, reload: () => void, own = false) {
   const session = currentSessionVersion()
   const [pending, setPending] = useState<AdhesionCommand | null>(() => pendingSession === session ? pendingCommands.get(scope) ?? null : null)
   const [busy, setBusy] = useState(false)
@@ -39,7 +39,7 @@ export function useAdhesionCommand(scope: string, reload: () => void) {
     setError('')
     const current = () => mounted.current && currentSessionVersion() === session
     try {
-      await adminApi(command.path, { method: command.method, body: command.body, idempotencyKey: command.key })
+      await (own ? api : adminApi)(command.path, { method: command.method, body: command.body, idempotencyKey: command.key })
       if (currentSessionVersion() !== session) return
       pendingCommands.delete(scope)
       if (current()) { setPending(null); reload() }
@@ -48,7 +48,7 @@ export function useAdhesionCommand(scope: string, reload: () => void) {
       // An explicit client error confirms that this command was not applied.
       if (failure instanceof ApiError && [400, 403, 404, 409].includes(failure.status)) {
         pendingCommands.delete(scope)
-        if (current()) setPending(null)
+        if (current()) { setPending(null); if (own) reload() }
       }
       if (current()) setError(messageOf(failure))
     } finally {

@@ -58,3 +58,49 @@ it('conserva la clave y el cuerpo de un cobro manual cuando se pierde la respues
   expect(requests[0]).toEqual(requests[1])
   expect(requests[0].key).toBeTruthy()
 })
+
+it('recupera la aceptación incierta al reabrir la ficha y reenvía la misma clave', async () => {
+  const requests: { body: unknown; key: string | null }[] = []
+  vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      requests.push({ body: JSON.parse(String(init.body)), key: new Headers(init.headers).get('Idempotency-Key') })
+      if (requests.length === 1) throw new Error('Respuesta perdida')
+      return json({ terms_id: 'terms-1', accepted_at: '2026-12-17' })
+    }
+    return json({ ...enrollment, accepted: requests.length > 1 })
+  }))
+  const view = render(<OwnEnrollment providerId="provider-1" />)
+  fireEvent.click(await screen.findByRole('checkbox'))
+  fireEvent.click(screen.getByRole('button', { name: 'Aceptar condiciones' }))
+  await screen.findByRole('alert')
+  expect(screen.queryByRole('checkbox')).toBeNull()
+  view.unmount()
+  render(<OwnEnrollment providerId="provider-1" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Reintentar la misma aceptación' }))
+  await screen.findByText('Condiciones aceptadas.')
+  expect(requests).toHaveLength(2)
+  expect(requests[1]).toEqual(requests[0])
+})
+
+it('recarga la versión tras un 409 y exige un consentimiento nuevo', async () => {
+  const requests: { body: unknown; key: string | null }[] = []
+  vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      requests.push({ body: JSON.parse(String(init.body)), key: new Headers(init.headers).get('Idempotency-Key') })
+      if (requests.length === 1) return new Response(JSON.stringify({ detail: 'Condiciones cambiadas' }), { status: 409, headers: { 'Content-Type': 'application/json' } })
+      return json({ terms_id: 'terms-2', accepted_at: '2026-12-17' })
+    }
+    return json(requests.length ? { ...enrollment, accepted: requests.length > 1, terms: { ...enrollment.terms, id: 'terms-2', version: 'v2', text: 'Nueva condición.' } } : enrollment)
+  }))
+  render(<OwnEnrollment providerId="provider-1" />)
+  fireEvent.click(await screen.findByRole('checkbox'))
+  fireEvent.click(screen.getByRole('button', { name: 'Aceptar condiciones' }))
+  await screen.findByText('Nueva condición.')
+  expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
+  expect((screen.getByRole('button', { name: 'Aceptar condiciones' }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('checkbox'))
+  fireEvent.click(screen.getByRole('button', { name: 'Aceptar condiciones' }))
+  await screen.findByText('Condiciones aceptadas.')
+  expect(requests[1].key).not.toBe(requests[0].key)
+  expect(requests[1].body).toEqual({ terms_id: 'terms-2', accepted: true })
+})

@@ -40,6 +40,8 @@ class PolicyWrite(StrictCommandSerializer):
     confirm_exclusions = serializers.BooleanField(required=False)
 
     def validate(self, attrs):
+        if "terms_id" in attrs and "enforced" in attrs:
+            raise serializers.ValidationError("Publicá condiciones y cambiá el modo en comandos separados.")
         if "terms_id" not in attrs and "enforced" not in attrs:
             raise serializers.ValidationError("Elegí una versión o un modo.")
         if "terms_id" in attrs and not attrs.get("confirm_commission_commitment"):
@@ -102,6 +104,7 @@ class ExcludedProvider(serializers.Serializer):
 class PolicyRead(serializers.Serializer):
     enforced = serializers.BooleanField()
     terms = TermsRead(allow_null=True)
+    target_terms = TermsRead(allow_null=True)
     excluded = ExcludedProvider(many=True)
     published_providers = ExcludedProvider(many=True)
     version = serializers.CharField()

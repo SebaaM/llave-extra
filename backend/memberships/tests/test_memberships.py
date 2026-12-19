@@ -61,7 +61,7 @@ def test_paid_period_terms_and_expiration(network):
     assert plan.status_code == 201, plan.data
     terms = command(client, "network-terms/", {"version": "prueba", "text": "Documento sintético de prueba."}, "terms")
     assert terms.status_code == 201, terms.data
-    policy = client.get("/api/v1/admin/network-policy/").data
+    policy = client.get("/api/v1/admin/network-policy/", {"terms_id": terms.data["id"]}).data
     published = command(client, "network-policy/", {"version": policy["version"], "terms_id": terms.data["id"], "confirm_commission_commitment": True}, "publish")
     assert published.status_code == 200, published.data
     enrollment = client.get("/api/v1/admin/" + root).data
@@ -112,7 +112,7 @@ def test_terms_revision_requires_configured_acceptance(network):
     first_body = {"terms_id": str(first.pk), "accepted": True}
     original = own.post(url, first_body, format="json", HTTP_IDEMPOTENCY_KEY="first")
     assert original.status_code == 200
-    policy = client.get("/api/v1/admin/network-policy/").data
+    policy = client.get("/api/v1/admin/network-policy/", {"terms_id": str(second.pk)}).data
     assert command(client, "network-policy/", {"version": policy["version"], "terms_id": str(second.pk), "confirm_commission_commitment": True}, "revision").status_code == 200
     assert not own.get(url).data["accepted"]
     assert own.post(url, first_body, format="json", HTTP_IDEMPOTENCY_KEY="first").data == original.data
@@ -179,6 +179,10 @@ def test_period_invalid_financial_snapshot_rejected(network):
                   starts_on=today, ends_on=add_months(today, 1), paid_on=today, reference="prueba", actor=admin)
     with pytest.raises(IntegrityError), transaction.atomic():
         NetworkEnrollmentPeriod.objects.create(**{**values, "price": 11})
+    with pytest.raises(IntegrityError), transaction.atomic():
+        NetworkEnrollmentPeriod.objects.create(**{**values, "actor": owner})
+    with pytest.raises(IntegrityError), transaction.atomic():
+        NetworkEnrollmentPeriod.objects.create(**{**values, "paid_on": today + timedelta(days=1)})
     first = NetworkEnrollmentPeriod.objects.create(**values)
     with pytest.raises(IntegrityError), transaction.atomic():
         NetworkEnrollmentPeriod.objects.create(**{**values, "reference": "otra-referencia"})
@@ -187,3 +191,43 @@ def test_period_invalid_financial_snapshot_rejected(network):
         NetworkTermsAcceptance.objects.create(provider=provider, terms=terms, actor=owner)
     assert NetworkEnrollmentPeriod.objects.count() == 1
     assert first.ends_on == add_months(today, 1)
+
+
+def test_policy_preview_binds_target_and_materialized_exclusions(network):
+    from memberships.models import NetworkPolicy, NetworkTerms
+
+    admin, owner, provider, _, client = network
+    first = NetworkTerms.objects.create(version="primera", text="Prueba", actor=admin, published_at=timezone.now())
+    second = NetworkTerms.objects.create(version="segunda", text="Prueba revisión", actor=admin)
+    NetworkPolicy.objects.create(terms=first)
+    NetworkTermsAcceptance.objects.create(provider=provider, terms=first, actor=owner)
+    stale = client.get("/api/v1/admin/network-policy/").data
+    assert [p["id"] for p in stale["excluded"]] == [str(provider.pk)]
+    plan = NetworkPlan.objects.create(name="Mensual", months=1, price=10)
+    today = timezone.localdate()
+    NetworkEnrollmentPeriod.objects.create(
+        provider=provider, plan=plan, plan_name=plan.name, price=plan.price, months=1,
+        starts_on=today, ends_on=add_months(today, 1), paid_on=today,
+        reference="pago", actor=admin,
+    )
+    path = "network-policy/"
+    assert command(client, path, {"version": stale["version"], "enforced": True,
+                                  "confirm_exclusions": True}, "stale").status_code == 409
+    current = client.get("/api/v1/admin/network-policy/").data
+    assert current["excluded"] == []
+    assert command(client, path, {"version": current["version"], "enforced": True, "terms_id": str(second.pk),
+                                  "confirm_exclusions": True, "confirm_commission_commitment": True}, "compound").status_code == 400
+    assert command(client, path, {"version": current["version"], "enforced": True,
+                                  "confirm_exclusions": True}, "cut").status_code == 200
+    preview = client.get("/api/v1/admin/network-policy/", {"terms_id": str(second.pk)}).data
+    assert preview["terms"]["id"] == str(first.pk) and preview["target_terms"]["id"] == str(second.pk)
+    assert [p["id"] for p in preview["excluded"]] == [str(provider.pk)]
+    body = {"terms_id": str(second.pk), "confirm_exclusions": True, "confirm_commission_commitment": True}
+    current = client.get("/api/v1/admin/network-policy/").data
+    assert command(client, path, {**body, "version": current["version"]}, "wrong-preview").status_code == 409
+    assert command(client, path, {**body, "version": preview["version"]}, "revision").status_code == 200
+    assert not effective_network_enrollment(provider.pk)
+    prior = client.get("/api/v1/admin/network-policy/", {"terms_id": str(first.pk)}).data
+    assert prior["excluded"] == []
+    assert command(client, path, {**body, "terms_id": str(first.pk), "version": prior["version"]}, "restore").status_code == 200
+    assert effective_network_enrollment(provider.pk)

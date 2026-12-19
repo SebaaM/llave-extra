@@ -1,16 +1,18 @@
 from calendar import monthrange
 from datetime import date
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from accounts.models import User
 from administration.commands import CommandResult, record_audit, run_command
 from administration.concurrency import require_version, resource_version, signed_digest
 from credits.services import Conflict
 from providers.access import locked_owned_provider
 from providers.models import Provider, Publication
+from shop.services import require_admin
 
 from .models import (
     NetworkEnrollmentPeriod,
@@ -21,7 +23,7 @@ from .models import (
     NetworkTermsAcceptance,
     TermsAcceptanceCommand,
 )
-from .policy import effective_network_enrollment, network_eligible_providers
+from .policy import effective_network_enrollment
 
 
 def add_months(start, months):
@@ -68,20 +70,58 @@ def enrollment_data(provider):
             "periods": [period_data(period) for period in periods]}
 
 
-def policy_data():
-    policy = NetworkPolicy.objects.select_related("terms").filter(pk=1).first() or NetworkPolicy()
-    providers = Provider.objects.filter(status=Publication.PUBLISHED)
-    excluded = providers.exclude(pk__in=network_eligible_providers(providers, require_enrollment=True))
-    published = [{"id": str(p.pk), "name": p.name} for p in providers.order_by("name", "pk")]
-    return {"enforced": policy.enforced, "terms": terms_data(policy.terms), "published_providers": published,
-            "excluded": [{"id": str(p.pk), "name": p.name} for p in excluded.order_by("name", "pk")],
-            "version": signed_digest("network-policy", {"policy": resource_version(policy),
-                       "excluded": sorted(str(pk) for pk in excluded.values_list("pk", flat=True)),
-                       "published": sorted(p["id"] for p in published), "date": timezone.localdate()})}
+def policy_data(*, terms_id=None, date=None):
+    today = date or timezone.localdate()
+    # One PostgreSQL statement materializes the policy, target and both lists
+    # in the same READ COMMITTED snapshot. An empty provider list still has a row.
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT COALESCE(policy.enforced, false), COALESCE(policy.revision, 1),
+                   current_terms.id, current_terms.version, current_terms.text, current_terms.published_at,
+                   target.id, target.version, target.text, target.published_at,
+                   provider.id, provider.name,
+                   EXISTS (SELECT 1 FROM memberships_networkenrollmentperiod period
+                           WHERE period.provider_id = provider.id AND period.starts_on <= %s AND period.ends_on > %s)
+                   AND EXISTS (SELECT 1 FROM memberships_networktermsacceptance acceptance
+                               WHERE acceptance.provider_id = provider.id AND acceptance.terms_id = target.id)
+            FROM (SELECT 1) singleton
+            LEFT JOIN memberships_networkpolicy policy ON policy.singleton = 1
+            LEFT JOIN memberships_networkterms current_terms ON current_terms.id = policy.terms_id
+            LEFT JOIN memberships_networkterms target ON target.id = COALESCE(%s::uuid, policy.terms_id)
+            LEFT JOIN providers_provider provider ON provider.status = 'PUBLISHED'
+            ORDER BY provider.name, provider.id
+        """, [today, today, terms_id])
+        rows = cursor.fetchall()
 
+    enforced, revision, current_id, current_version, current_text, current_published, target_id, target_version, target_text, target_published, *_ = rows[0]
+    if terms_id and not target_id:
+        from rest_framework.exceptions import NotFound
+        raise NotFound("No se encontró la versión de condiciones.")
+
+    def document(pk, version, text, published):
+        return {"id": str(pk), "version": version, "text": text,
+                "published_at": published.isoformat() if published else None} if pk else None
+
+    current = document(current_id, current_version, current_text, current_published)
+    target = document(target_id, target_version, target_text, target_published)
+    published = [{"id": str(row[10]), "name": row[11]} for row in rows if row[10]]
+    excluded = [{"id": str(row[10]), "name": row[11]} for row in rows if row[10] and not row[12]]
+    version = signed_digest("network-policy", {
+        "enforced": enforced, "revision": revision, "current": current, "target": target,
+        "target_requested": str(terms_id) if terms_id else None,
+        "published": published, "excluded": excluded, "date": today,
+    })
+    return {"enforced": enforced, "terms": current, "target_terms": target, "published_providers": published,
+            "excluded": excluded, "version": version}
+
+
+def lock_admin(actor):
+    current = User.objects.select_for_update().get(pk=actor.pk)
+    require_admin(current)
 
 def save_plan(actor, key, payload, plan_id=None):
     def execute():
+        lock_admin(actor)
         if plan_id:
             plan = get_object_or_404(NetworkPlan.objects.select_for_update(), pk=plan_id)
             require_version(plan, payload["version"])
@@ -102,6 +142,7 @@ def save_plan(actor, key, payload, plan_id=None):
 
 def register_paid_period(actor, provider_id, *, key, payload):
     def execute():
+        lock_admin(actor)
         provider = get_object_or_404(Provider.objects.select_for_update(), pk=provider_id)
         if enrollment_data(provider)["version"] != payload["version"]:
             raise Conflict("La ficha de adhesión cambió. Recargá antes de registrar.")
@@ -131,6 +172,7 @@ def register_paid_period(actor, provider_id, *, key, payload):
 
 def create_terms(actor, key, payload):
     def execute():
+        lock_admin(actor)
         terms, created = NetworkTerms.objects.get_or_create(version=payload["version"], defaults={
             "actor": actor, "text": payload["text"],
         })
@@ -143,16 +185,23 @@ def create_terms(actor, key, payload):
 
 
 def change_policy(actor, key, payload):
+    if "terms_id" in payload and "enforced" in payload:
+        raise ValidationError("Publicá condiciones y cambiá el modo en comandos separados.")
+
     def execute():
+        lock_admin(actor)
         # Serialize policy changes with in-flight eligibility checks and renewals.
         list(Provider.objects.select_for_update().order_by("pk").values_list("pk", flat=True))
         policy, _ = NetworkPolicy.objects.select_for_update().get_or_create(singleton=1)
-        if policy_data()["version"] != payload["version"]:
+        target_id = payload.get("terms_id")
+        if target_id:
+            terms = get_object_or_404(NetworkTerms.objects.select_for_update(), pk=target_id)
+        today = timezone.localdate()
+        if policy_data(terms_id=target_id, date=today)["version"] != payload["version"]:
             raise Conflict("La política o el conjunto de comercios cambió. Recargá antes de confirmar.")
         if "terms_id" in payload:
             if policy.enforced and not payload.get("confirm_exclusions"):
                 raise ValidationError("Confirmá la revisión de los comercios afectados por la nueva versión.")
-            terms = get_object_or_404(NetworkTerms.objects.select_for_update(), pk=payload["terms_id"])
             if terms.published_at is None:
                 terms.published_at = timezone.now()
                 terms.save(update_fields=["published_at"])
@@ -162,7 +211,7 @@ def change_policy(actor, key, payload):
         if policy.enforced and not policy.terms_id:
             raise ValidationError("Publicá las condiciones antes de exigir adhesión.")
         if payload.get("enforced") and not NetworkEnrollmentPeriod.objects.filter(
-            starts_on__lte=timezone.localdate(), ends_on__gt=timezone.localdate(),
+            starts_on__lte=today, ends_on__gt=today,
             provider__status=Publication.PUBLISHED,
         ).exists():
             raise ValidationError("Registrá cobertura vigente de algún negocio publicado antes del corte.")
