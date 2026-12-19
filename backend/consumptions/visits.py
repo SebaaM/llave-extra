@@ -108,7 +108,7 @@ def verify_visit(user, *, qr_token, pin, key, folder_id=None, benefit_id=None, c
             if case is None:
                 raise ValidationError({"case_id": "La ficha no corresponde a esta visita"})
             if VisitVerification.objects.filter(case=case).exists():
-                raise Conflict("La ficha ya tiene una visita verificada")
+                raise Conflict({"case_id": "La ficha ya tiene una visita verificada"})
         verification = VisitVerification.objects.create(
             tourist=actor, provider=provider, collaborator=profile,
             benefit_id=benefit_id, benefit_title=benefit.title if benefit else "",

@@ -126,9 +126,9 @@ export function ConsumePage({ context, mode, command, onComplete, onReferenceDen
         <label htmlFor="provider-pin">PIN del negocio</label><input id="provider-pin" type="password" inputMode="numeric" pattern="[0-9]{6,12}" minLength={6} maxLength={12} autoComplete="off" value={displayedPin} disabled={visit.busy || frozen || blocked} onChange={event => { if (!frozen && !visit.busy) setPin(event.target.value.replace(/\D/g, '').slice(0, 12)) }} required aria-describedby="pin-help" />
         <p id="pin-help" className="form-help">El PIN solo se envía para validar este consumo y no se guarda en el navegador.</p>
         {(error || visit.error) && <p className="form-error" role="alert">{error || visit.error}</p>}
-        {!blocked && sameIntent && visit.errorStatus === 400 && !visit.hadUncertainty && !visit.busy && (visit.benefitError
+        {!blocked && sameIntent && !visit.hadUncertainty && !visit.busy && (visit.benefitError
           ? <button type="button" className="button button-ghost" onClick={() => { setSelection(null); setCaseSelection(null); visit.reselect(); reload() }}>{commercial ? 'Volver a elegir beneficio y folio' : 'Volver a elegir beneficio'}</button>
-          : <button type="button" className="button button-ghost" onClick={visit.correct}>Corregir PIN</button>)}
+          : visit.errorStatus === 400 && <button type="button" className="button button-ghost" onClick={visit.correct}>Corregir PIN</button>)}
         {frozen && <p className="form-help">{visit.uncertain ? 'La respuesta no se confirmó. Reintentá con los mismos datos para recuperar el resultado; otro QR no modifica este envío.' : 'Los datos enviados se conservan. Si la recomendación fue rechazada, abrí un nuevo QR vigente para iniciar otra visita.'}</p>}
         <button className="button button-orange form-submit" disabled={visit.busy || (blocked && !visit.uncertain) || needsBenefit || needsCase}>{visit.busy ? 'Validando…' : 'Validar visita'}</button>
       </>}

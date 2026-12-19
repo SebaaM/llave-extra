@@ -23,3 +23,10 @@ Docker Compose con PostgreSQL/Redis de laboratorio `llaveextra-comisiones-202612
 - Tras agregar el enlace para reabrir el QR de recomendación original, se repitieron lint/tipos/build y `pnpm exec vitest run src/product/ConsumptionPage.test.tsx --maxWorkers=1 --testTimeout=20000`: 25 aprobadas en 5,10 s.
 
 La auditoría de dependencias permanece como comprobación CI; no hubo cambio de dependencias ni lockfiles. No se realizó navegación manual ni integración externa. El corte de producción y las métricas se verifican en T6.
+
+## R1 · Recuperación del folio ya verificado
+
+- El 409 de una ficha CONTACT ya verificada devuelve el campo `case_id`. Una respuesta 409 general de modo o clave sigue siendo un rechazo sin acción de reselección. Tras el conflicto de folio confirmado, el formulario permite recargar opciones y elegir otro folio o visita sin ficha con una nueva clave. Un timeout/503 previo mantiene el envío congelado y permite recuperar el mismo endpoint, cuerpo y clave incluso tras cambiar contexto y modo.
+- El contrato OpenAPI documenta las respuestas 400/401/403/404/409/429 donde corresponden en verificación, opciones y anulación; el 409 de verificación describe `case_id` o detalle general.
+- PostgreSQL/Redis en base de test separada: `uv run --locked pytest -q consumptions/tests/test_visit_verification.py consumptions/tests/test_migrations.py credits/tests`: 56 aprobadas en 82,29 s. Ruff aprobado. Drift y `spectacular --validate --fail-on-warn` aprobados contra la base existente del laboratorio.
+- `pnpm run lint && pnpm run typecheck && pnpm run build`: aprobados; se mantiene la advertencia de tamaño del chunk de Vite. `pnpm exec vitest run src/product/ConsumptionPage.test.tsx src/product/QrFlow.test.tsx src/product/JourneyPage.test.tsx src/product/ProductApp.test.tsx --maxWorkers=1 --testTimeout=20000`: 121 aprobadas en 34,55 s (30 de consumo, incluyendo cinco casos de conflicto nuevo).

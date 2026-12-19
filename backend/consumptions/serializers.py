@@ -70,3 +70,8 @@ class VisitAnnulResponseSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     state = serializers.CharField()
     adjustment_id = serializers.CharField(allow_null=True)
+
+
+class VisitConflictResponseSerializer(serializers.Serializer):
+    detail = serializers.CharField(required=False)
+    case_id = serializers.CharField(required=False)

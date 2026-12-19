@@ -18,6 +18,7 @@ from .serializers import (
     VisitAdminSerializer,
     VisitAnnulResponseSerializer,
     VisitAnnulSerializer,
+    VisitConflictResponseSerializer,
     VisitOptionsSerializer,
     VisitRequestSerializer,
     VisitResponseSerializer,
@@ -49,8 +50,19 @@ class ContactView(APIView):
 class VisitVerifyView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
-    @extend_schema(request=VisitRequestSerializer, responses={201: VisitResponseSerializer},
-                   parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)])
+    @extend_schema(
+        request=VisitRequestSerializer,
+        responses={
+            201: VisitResponseSerializer,
+            400: OpenApiResponse(description="QR, PIN, clave o referencia inválidos"),
+            401: OpenApiResponse(description="Sesión requerida"),
+            403: OpenApiResponse(description="Cliente, email, carpeta o prestador no habilitados"),
+            409: OpenApiResponse(response=VisitConflictResponseSerializer,
+                                 description="Modo cerrado, clave reutilizada o ficha ya verificada (case_id)"),
+            429: OpenApiResponse(description="Control de intentos excedido o no disponible"),
+        },
+        parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)],
+    )
     def post(self, request):
         serializer = VisitRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -60,7 +72,16 @@ class VisitVerifyView(APIView):
 
 
 class VisitOptionsView(ConsumptionOptionsView):
-    @extend_schema(request=ConsumptionOptionsRequestSerializer, responses={200: VisitOptionsSerializer})
+    @extend_schema(
+        request=ConsumptionOptionsRequestSerializer,
+        responses={
+            200: VisitOptionsSerializer,
+            400: OpenApiResponse(description="QR o datos inválidos"),
+            401: OpenApiResponse(description="Sesión requerida"),
+            403: OpenApiResponse(description="Cliente, email, carpeta o prestador no habilitados"),
+            429: OpenApiResponse(description="Control de intentos excedido o no disponible"),
+        },
+    )
     def post(self, request):
         if not request.user.email_verified:
             raise PermissionDenied("Verificá tu email antes de acreditar")
@@ -76,15 +97,30 @@ class VisitOptionsView(ConsumptionOptionsView):
 class VisitAnnulView(APIView):
     permission_classes = [IsProgramAdmin]
 
-    @extend_schema(responses={200: VisitAdminSerializer})
+    @extend_schema(responses={
+        200: VisitAdminSerializer,
+        401: OpenApiResponse(description="Sesión requerida"),
+        403: OpenApiResponse(description="Administrador no habilitado"),
+        404: OpenApiResponse(description="Verificación inexistente"),
+    })
     def get(self, request, verification_id):
         item = get_object_or_404(VisitVerification, pk=verification_id)
         return private_response({"id": str(item.pk), "version": resource_version(item),
                                  "state": "ANNULLED" if item.annulled_at else "VALID",
                                  "repeat_visit": item.repeat_visit, "created_at": item.created_at, "annulled_at": item.annulled_at})
 
-    @extend_schema(request=VisitAnnulSerializer, responses={200: VisitAnnulResponseSerializer},
-                   parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)])
+    @extend_schema(
+        request=VisitAnnulSerializer,
+        responses={
+            200: VisitAnnulResponseSerializer,
+            400: OpenApiResponse(description="Motivo, versión o clave inválidos"),
+            401: OpenApiResponse(description="Sesión requerida"),
+            403: OpenApiResponse(description="Administrador no habilitado"),
+            404: OpenApiResponse(description="Verificación inexistente"),
+            409: OpenApiResponse(description="Versión desactualizada, clave reutilizada o visita anulada"),
+        },
+        parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)],
+    )
     def post(self, request, verification_id):
         serializer = VisitAnnulSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

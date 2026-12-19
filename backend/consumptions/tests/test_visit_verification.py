@@ -84,7 +84,11 @@ def test_qr_links_existing_remote_sale_case(network, visit, declare_first):
     assert first.data["case_id"] == str(case.pk)
     assert not first.data["repeat_visit"] and first.data["award"] == 1000
     assert verify(network, visit, case=case, key="verify").data == first.data
-    assert verify(network, visit, case=case).status_code == 409
+    duplicate = verify(network, visit, case=case)
+    assert duplicate.status_code == 409
+    assert duplicate.data == {"case_id": "La ficha ya tiene una visita verificada"}
+    wrong_body = verify(network, visit, direct=True, key="verify")
+    assert wrong_body.status_code == 409 and "case_id" not in wrong_body.data
     if not declare_first:
         assert command(owner, case, "provider", "declare", outcome="CONSUMED", amount="100.00").status_code == 200
     second_case = open_case(network)

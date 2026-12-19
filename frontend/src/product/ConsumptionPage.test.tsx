@@ -243,3 +243,67 @@ it('permite volver a elegir folio después de un rechazo confirmado y conserva e
   submit(); await screen.findByText(/Esta visita adicional quedó registrada/)
   expect(request.mock.calls[2][1]).toEqual(request.mock.calls[1][1])
 })
+
+const unavailableCase = new ApiError(409, 'Ficha ya verificada', { case_id: 'La ficha ya tiene una visita verificada' })
+const v3Options = (id: string) => ({ benefits: [{ id: 'benefit-a', title: 'Oferta de prueba' }], cases: [
+  { id, benefit_id: 'benefit-a', created_at: '2026-12-17T12:00:00Z' },
+] })
+
+function setupV3Case() {
+  const props = { context: referred, mode: 'ACTIVE' as const, onComplete: vi.fn(), onReferenceDenied: vi.fn(), onDirect: vi.fn() }
+  return { ...render(<ConsumePage {...props} />), props }
+}
+
+async function selectOriginalCase() {
+  await screen.findByLabelText('Consumo comercial')
+  fireEvent.change(screen.getByLabelText('Consumo comercial'), { target: { value: 'case-a' } })
+  fireEvent.change(screen.getByLabelText('PIN del negocio'), { target: { value: '000123' } })
+}
+
+it('permite recargar folios y crear otra intención si una segunda pestaña ya verificó el elegido', async () => {
+  optionsRequest.mockResolvedValueOnce(v3Options('case-a')).mockResolvedValueOnce(v3Options('case-b'))
+  request.mockRejectedValueOnce(unavailableCase)
+    .mockResolvedValueOnce({ verification_id: 'v3-id', case_id: 'case-b', provider_id: 'provider', collaborator_id: 'folder-a', award: 0, balance: 20, repeat_visit: true, created_at: '2026-12-18T12:00:00Z' })
+  setupV3Case()
+  await selectOriginalCase()
+  submit()
+  expect((await screen.findByRole('alert')).textContent).toBe('La ficha ya tiene una visita verificada')
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a elegir beneficio y folio' }))
+  await screen.findByRole('option', { name: /Folio case-b/ })
+  expect(screen.queryByRole('option', { name: /Folio case-a/ })).toBeNull()
+  fireEvent.change(screen.getByLabelText('Consumo comercial'), { target: { value: 'case-b' } })
+  submit()
+  await screen.findByText(/Esta visita adicional quedó registrada/)
+  expect(optionsRequest).toHaveBeenCalledTimes(2)
+  expect(request.mock.calls[0][0]).toBe('/api/v3/consumptions/verify/')
+  expect(request.mock.calls[1][0]).toBe(request.mock.calls[0][0])
+  expect(request.mock.calls[1][1]?.body).toEqual({ qr_token: 'synthetic-qr', pin: '000123', folder_id: 'folder-a', benefit_id: 'benefit-a', case_id: 'case-b' })
+  expect(request.mock.calls[1][1]?.idempotencyKey).not.toBe(request.mock.calls[0][1]?.idempotencyKey)
+})
+
+it.each([new DOMException('Tiempo agotado', 'TimeoutError'), new ApiError(503, 'Servicio no disponible')])('conserva el comando incierto si recibe después un conflicto de folio (%s)', async initialError => {
+  optionsRequest.mockResolvedValue(v3Options('case-a'))
+  request.mockRejectedValueOnce(initialError).mockRejectedValue(unavailableCase)
+  const view = setupV3Case()
+  await selectOriginalCase()
+  submit(); await screen.findByRole('alert')
+  setConsumptionToken('different-qr')
+  view.rerender(<ConsumePage {...view.props} context={{ ...referred, status: 'blocked', error: 'Otro QR' }} mode="LEGACY" />)
+  submit(); await screen.findByText('La ficha ya tiene una visita verificada')
+  expect(screen.queryByRole('button', { name: 'Volver a elegir beneficio y folio' })).toBeNull()
+  expect((screen.getByLabelText('PIN del negocio') as HTMLInputElement).disabled).toBe(true)
+  expect(request.mock.calls[1]).toEqual(request.mock.calls[0])
+  submit()
+  expect(request.mock.calls[2]).toEqual(request.mock.calls[0])
+})
+
+it.each(['Clave reutilizada', 'Circuito cerrado'])('no permite elegir otra ficha ante conflicto genérico (%s)', async message => {
+  optionsRequest.mockResolvedValue(v3Options('case-a'))
+  request.mockRejectedValue(new ApiError(409, message, { detail: message }))
+  setupV3Case()
+  await selectOriginalCase()
+  submit(); await screen.findByText(message)
+  expect(screen.queryByRole('button', { name: 'Volver a elegir beneficio y folio' })).toBeNull()
+  expect((screen.getByLabelText('PIN del negocio') as HTMLInputElement).disabled).toBe(true)
+  expect(optionsRequest).toHaveBeenCalledTimes(1)
+})
