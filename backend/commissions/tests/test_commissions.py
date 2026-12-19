@@ -305,7 +305,7 @@ def test_discrepancy_incident_and_duplicate_reference(network):
 
 
 def test_annul_then_late_report_preserves_evidence(network):
-    admin, _, _, _, _ = network
+    admin, _, profile, _, _ = network
     case = referred(network)
     a, p = prepare(network, case)
     annul_consumption(case.pk, admin, "Se verificó la anulación")
@@ -315,6 +315,19 @@ def test_annul_then_late_report_preserves_evidence(network):
     current = detail(a, ADMIN, case)
     assert current["incident"] and current["payment"]["reference"] == "tardía"
     assert "LATE_PAYMENT_REPORTED" in [event["kind"] for event in current["events"]]
+    collaborator = client(profile.user)
+    collaborator_url = "/api/v1/collaborator/commissions/"
+    for api, path in ((a, ADMIN), (p, PROVIDER), (collaborator, collaborator_url)):
+        rows = api.get(path, {"state": "ANNULLED", "payment_status": "PAID_PENDING_RECEIPT"}).data["results"]
+        assert rows[0]["state"] == "ANNULLED" and rows[0]["payment_status"] == "PAID_PENDING_RECEIPT"
+    item = collaborator.get(collaborator_url).data["results"][0]
+    assert collaborator.post(f"{collaborator_url}{case.pk}/actions/confirm-receipt/",
+                             {"version": item["version"], "payment_id": item["payment_id"]},
+                             format="json", HTTP_IDEMPOTENCY_KEY="late-receipt").status_code == 200
+    assert command(a, ADMIN, case, "close-incident", reason="Recepción confirmada").status_code == 200
+    for api, path in ((a, ADMIN), (p, PROVIDER), (collaborator, collaborator_url)):
+        rows = api.get(path, {"state": "ANNULLED", "payment_status": "RECEIPT_CONFIRMED"}).data["results"]
+        assert rows[0]["state"] == "ANNULLED" and rows[0]["payment_status"] == "RECEIPT_CONFIRMED"
 
 
 def test_history_is_append_only(network):

@@ -28,6 +28,7 @@ from .models import (
     CommissionFollowUp,
     CommissionMessage,
     CommissionMessageRead,
+    CommissionMessageSeen,
     CommissionNote,
     CommissionState,
     EventKind,
@@ -60,7 +61,13 @@ class MessageWriteSerializer(StrictCommandSerializer):
 
 
 class MessageReadSerializer(StrictCommandSerializer):
-    message_id = serializers.RegexField(r"\A[1-9][0-9]{0,18}\Z", trim_whitespace=False)
+    message_id = serializers.RegexField(r"\A[1-9][0-9]{0,18}\Z", trim_whitespace=False, required=False)
+    message_ids = serializers.ListField(child=serializers.RegexField(r"\A[1-9][0-9]{0,18}\Z"), min_length=1, max_length=100, required=False)
+
+    def validate(self, attrs):
+        if ("message_id" in attrs) == ("message_ids" in attrs):
+            raise serializers.ValidationError("Enviá un cursor anterior o los identificadores de mensajes leídos.")
+        return attrs
 
 
 class MessageSerializer(serializers.ModelSerializer):
@@ -316,6 +323,15 @@ class CommissionMessageReadView(CommissionCommunicationView):
         serializer = MessageReadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         actor, commission = _locked_commission_for(request.user, self.role, pk)
+        if "message_ids" in serializer.validated_data:
+            ids = set(serializer.validated_data["message_ids"])
+            messages = list(commission.messages.filter(pk__in=ids).values_list("pk", flat=True))
+            if len(messages) != len(ids):
+                raise NotFound()
+            CommissionMessageSeen.objects.bulk_create([
+                CommissionMessageSeen(message_id=message_id, user=actor) for message_id in messages
+            ], ignore_conflicts=True)
+            return Response({"unread_count": unread_messages(pk, actor).count()})
         message = get_object_or_404(commission.messages, pk=serializer.validated_data["message_id"])
         cursor, _ = CommissionMessageRead.objects.get_or_create(
             commission=commission, user=actor, defaults={"last_message": message},

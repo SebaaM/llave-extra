@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 import { CommissionAdminRowAction, CommissionCommandFeedback } from '../CommissionList'
-import { commissionApi, localDateTime, pesos, stateLabels, paymentProgressLabels, useCommissionCommand, useCommissionRead } from '../commission-data'
+import { commissionApi, localDateTime, pesos, stateLabels, paymentProgressLabels, commissionStateLabel, useCommissionCommand, useCommissionRead } from '../commission-data'
 import type { Commission, CommissionPage } from '../commission-data'
 import { navigate } from '../navigate'
 import { ProductLink } from '../navigation'
@@ -54,11 +54,13 @@ function normalizeQuery(search: string) {
   const params = new URLSearchParams()
   const state = source.get('state') ?? ''
   const stage = source.get('stage') ?? ''
-  const queue = queues.find(([key]) => key === source.get('queue'))?.[0] ?? (state || stage ? 'all' : 'action')
+  const queue = queues.find(([key]) => key === source.get('queue'))?.[0] ?? (state || stage || source.get('payment_status') || source.get('overdue') === 'true' ? 'all' : 'action')
   params.set('queue', queue)
   if (Object.hasOwn(stateLabels, state)) params.set('state', state)
   if (Object.hasOwn(stageLabels, stage)) params.set('stage', stage)
   if (source.get('overdue') === 'true') params.set('overdue', 'true')
+  const payment = source.get('payment_status') ?? ''
+  if (Object.hasOwn(paymentProgressLabels, payment)) params.set('payment_status', payment)
   const outcome = source.get('outcome')
   if (outcome) params.set('outcome', outcome)
   const review = source.get('review')
@@ -95,8 +97,10 @@ function CommissionRow({ row, search }: { row: Commission; search: string }) {
     </div>
     <div className="commission-inbox-status">
       <strong className="admin-state-label" data-tone={rowTone(row)}>
-        {row.incident ? 'Incidencia abierta' : (row.payment_status && paymentProgressLabels[row.payment_status]) || stateLabels[row.state]}
+        {commissionStateLabel(row.state, row.payment_status)}
       </strong>
+      {row.incident && <p>Incidencia abierta</p>}
+      {row.payment_status && <p>{paymentProgressLabels[row.payment_status]}</p>}
       {row.next_step && <p>{row.next_step}</p>}
       {row.approval && <p>Comisión aprobada <strong>{pesos.format(Number(row.approval.amount))}</strong></p>}
       {row.review_on && <p>Revisión <time dateTime={row.review_on}>{row.review_on.split('-').reverse().join('/')}</time></p>}
@@ -153,17 +157,17 @@ function CommissionFilters({ params, apply }: { params: URLSearchParams; apply: 
   const [provider, setProvider] = useState(params.get('provider') ?? '')
   const [collaborator, setCollaborator] = useState(params.get('collaborator') ?? '')
   const [showParties, setShowParties] = useState(Boolean(provider || collaborator))
-  const active = ['search', 'state', 'stage', 'provider', 'collaborator', 'review', 'overdue', 'outcome'].some(key => params.has(key))
+  const active = ['search', 'state', 'stage', 'provider', 'collaborator', 'review', 'overdue', 'outcome', 'payment_status'].some(key => params.has(key))
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
     const next = new URLSearchParams(params)
     const state = String(values.get('state') ?? '')
-    if ((values.get('overdue') || state && state !== params.get('state')) && next.get('queue') !== 'follow-up') {
+    if ((values.get('overdue') || values.get('payment_status') || state && state !== params.get('state')) && next.get('queue') !== 'follow-up') {
       next.set('queue', 'all')
       next.delete('stage')
     }
-    for (const key of ['search', 'state', 'overdue', 'outcome']) {
+    for (const key of ['search', 'state', 'overdue', 'outcome', 'payment_status']) {
       const value = String(values.get(key) ?? '').trim()
       if (value) next.set(key, value)
       else next.delete(key)
@@ -179,6 +183,7 @@ function CommissionFilters({ params, apply }: { params: URLSearchParams; apply: 
     <label>Estado<select name="state" defaultValue={params.get('state') ?? ''}><option value="">Todos los estados</option>
       {Object.entries(stateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select></label>
+    <label>Progreso de pago<select name="payment_status" defaultValue={params.get('payment_status') ?? ''}><option value="">Todos</option>{Object.entries(paymentProgressLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
     <label><input type="checkbox" name="overdue" value="true" defaultChecked={params.get('overdue') === 'true'} /> Solo vencidas</label>
     <label>Resultado<select name="outcome" defaultValue={params.get('outcome') ?? ''}><option value="">Todos</option><option value="CONSUMED">Se concretó</option><option value="NOT_CONSUMED">No consumió</option><option value="NOT_RECEIVED">No fue recibido</option><option value="NO_RESPONSE">Sin respuesta</option></select></label>
     <div className="commission-filter-actions">

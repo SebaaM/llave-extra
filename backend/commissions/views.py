@@ -1,4 +1,15 @@
-from django.db.models import Case, CharField, F, OuterRef, Prefetch, Q, Subquery, Value, When
+from django.db.models import (
+    Case,
+    CharField,
+    Exists,
+    F,
+    OuterRef,
+    Prefetch,
+    Q,
+    Subquery,
+    Value,
+    When,
+)
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -202,6 +213,22 @@ class PrivateView(APIView):
 
 
 def filter_deadlines(cases, params):
+    if status := params.get("payment_status"):
+        confirmed = CommissionEvent.objects.filter(commission_id=OuterRef("pk"), kind=Event.RECEIPT_CONFIRMED,
+                                                   basis_id=OuterRef("commission__payment_id"))
+        late = Q(commission__payment__kind=Event.LATE_PAYMENT_REPORTED)
+        matching = Q(commission__payment__isnull=False) & (
+            (late & Q(commission__payment__amount=F("commission__payment__basis__amount")))
+            | (~late & Q(commission__approval__isnull=False, commission__payment__amount=F("commission__approval__amount")))
+        )
+        cases = cases.annotate(payment_progress=Case(
+            When(commission__isnull=True, then=Value(None)),
+            When(commission__state=State.COMPLETED, commission__payment__isnull=False, then=Value("RECONCILED")),
+            When(matching & Q(Exists(confirmed)), then=Value("RECEIPT_CONFIRMED")),
+            When(matching, then=Value("PAID_PENDING_RECEIPT")),
+            When(commission__payment__isnull=False, then=Value("REPORTED_MISMATCH")),
+            default=Value("UNPAID"), output_field=CharField(),
+        )).filter(payment_progress=status)
     if "outcome" in params:
         cases = cases.filter(commission__declaration__outcome=params["outcome"])
     if "overdue" in params:
@@ -227,7 +254,7 @@ class PaymentPolicyView(PrivateView):
 class CommissionListView(PrivateView):
     def get(self, request):
         serializer_class = CommissionAdminFilterSerializer if self.admin else CommissionFilterSerializer
-        filters = serializer_class(data=request.query_params)
+        filters = serializer_class(data=request.query_params.dict())
         filters.is_valid(raise_exception=True)
         cases = _cases(request.user, admin=self.admin)
         params = filters.validated_data

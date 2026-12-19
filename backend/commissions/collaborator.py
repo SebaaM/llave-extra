@@ -1,6 +1,17 @@
 from decimal import Decimal
 
-from django.db.models import BooleanField, Case, CharField, DecimalField, F, Sum, Value, When
+from django.db.models import (
+    BooleanField,
+    Case,
+    CharField,
+    DecimalField,
+    F,
+    OuterRef,
+    Subquery,
+    Sum,
+    Value,
+    When,
+)
 from django.urls import path
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -10,11 +21,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import User
-from consumptions.models import ConsumptionCase
+from consumptions.models import CaseEvent, ConsumptionCase
 
 from .communication_queries import unread_commission_messages
 from .models import CommissionState
-from .serializers import CommissionFilterSerializer, DeadlineDataSerializer
+from .serializers import CommissionFilterSerializer, DeadlineDataSerializer, PaymentSerializer
 
 
 class IsCollaborator(BasePermission):
@@ -34,6 +45,8 @@ class CollaboratorCommissionItemSerializer(DeadlineDataSerializer):
     payment_id = serializers.CharField(allow_null=True)
     can_confirm_receipt = serializers.BooleanField()
     outcome = serializers.CharField(allow_null=True)
+    first_contact_channel = serializers.CharField(allow_null=True)
+    payment = PaymentSerializer(allow_null=True)
     contact_open = serializers.BooleanField()
     visit_verified_at = serializers.DateTimeField(allow_null=True)
     visit_annulled_at = serializers.DateTimeField(allow_null=True)
@@ -76,13 +89,14 @@ class CollaboratorCommissionView(APIView):
         )
         from .views import filter_deadlines
 
-        filters = CommissionFilterSerializer(data=request.query_params)
+        filters = CommissionFilterSerializer(data=request.query_params.dict())
         filters.is_valid(raise_exception=True)
         params = filters.validated_data
         collaborator_id = request.user.pk
         rows = ConsumptionCase.objects.filter(collaborator__user_id=collaborator_id).select_related(
             "provider", "commission__approval", "commission__payment__basis", "commission__declaration", "legacy_consumption", "verification",
         ).annotate(
+            first_contact_channel=Subquery(CaseEvent.objects.filter(case_id=OuterRef('pk'), kind=CaseEvent.Kind.CONTACT_STARTED).values('channel')[:1]),
             commission_state=Case(
                 When(commission__isnull=True, legacy_consumption__annulled_at__isnull=False, then=Value(CommissionState.ANNULLED)),
                 When(commission__isnull=True, benefit_demo=True, then=Value(CommissionState.DEMO)),
@@ -123,6 +137,8 @@ class CollaboratorCommissionView(APIView):
         results = [{
             "id": str(row.pk),
             "contact_open": row.contact_open,
+            "first_contact_channel": row.first_contact_channel,
+            "payment": row.commission.payment if hasattr(row, "commission") else None,
             "outcome": row.commission.declaration.outcome if hasattr(row, "commission") and row.commission.declaration else None,
             "visit_verified_at": row.verification.created_at if hasattr(row, "verification") else None,
             "visit_annulled_at": row.verification.annulled_at if hasattr(row, "verification") else None,

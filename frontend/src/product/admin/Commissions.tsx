@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { ApiError, currentSessionVersion } from '../api'
 import { AdminCommissionActions, CommissionCommandFeedback, CommissionFacts, CommissionHistory } from '../CommissionList'
 import { CommissionFollowUp, CommissionMessages, CommissionNotificationSettings } from '../CommissionCommunication'
-import { commissionApi, commissionPath, isDenied, localDateTime, useCommissionCommand, useCommissionRead, stateLabels, paymentProgressLabels } from '../commission-data'
+import { commissionApi, commissionPath, isDenied, localDateTime, useCommissionCommand, useCommissionRead, commissionStateLabel, paymentProgressLabels } from '../commission-data'
 import type { CommandControl, Commission, Rule, Rules } from '../commission-data'
 import { ProductLink } from '../navigation'
 import { messageOf } from '../shared'
@@ -186,7 +186,7 @@ const detailTabs = [
 function CommissionRecord({ id, tab, search }: { id: string; tab: string; search: string }) {
   const [revision, setRevision] = useState(0)
   const [denied, setDenied] = useState(false)
-  const [messagesRead, setMessagesRead] = useState(false)
+  const [messagesUnread, setMessagesUnread] = useState<number | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const actions = useRef<HTMLDivElement>(null)
@@ -196,7 +196,7 @@ function CommissionRecord({ id, tab, search }: { id: string; tab: string; search
   const deny = useCallback(() => setDenied(true), [])
   const { data, loading, error } = useCommissionRead(load, revision, deny)
   const command = useCommissionCommand('admin', reload, deny)
-  const readMessages = useCallback(() => setMessagesRead(true), [])
+  const readMessages = useCallback((unreadCount: number) => setMessagesUnread(unreadCount), [])
   const path = `${basePath}/${encodeURIComponent(id)}`
   const back = `${basePath}${search}#registro-${encodeURIComponent(id)}`
   const selectedTab = detailTabs.some(([key]) => key === tab) ? tab : ''
@@ -228,7 +228,8 @@ function CommissionRecord({ id, tab, search }: { id: string; tab: string; search
         </div>
         <div className="commission-record-status">
           {data.incident && <strong className="admin-state-label" data-tone="closed">Incidencia abierta</strong>}
-          <strong className="admin-state-label" data-tone={data.state === 'COMPLETED' ? 'positive' : undefined}>{(data.payment_status && paymentProgressLabels[data.payment_status]) || stateLabels[data.state]}</strong>
+          <strong className="admin-state-label" data-tone={data.state === 'COMPLETED' ? 'positive' : undefined}>{commissionStateLabel(data.state, data.payment_status)}</strong>
+          {data.payment_status && <p>{paymentProgressLabels[data.payment_status]}</p>}
           {data.next_step && <p>{data.next_step}</p>}
         </div>
         <dl className="commission-facts">
@@ -240,7 +241,7 @@ function CommissionRecord({ id, tab, search }: { id: string; tab: string; search
       </header>
       <nav className="commission-local-nav" aria-label="Información de la comisión">
         {authorizedTabs.map(([key, label]) => <ProductLink key={key} href={`${path}${key ? `/${key}` : ''}${search}`} aria-current={actualTab === key ? 'page' : undefined}>
-          {data.origin === 'CONTACT' && key === 'historial' ? 'Auditoría bancaria' : data.origin === 'CONTACT' && key === 'mensajes' ? 'Conversación' : label}{key === 'mensajes' && !messagesRead && !!data.unread_count && <small>{data.unread_count} sin leer</small>}
+          {data.origin === 'CONTACT' && key === 'historial' ? 'Auditoría bancaria' : data.origin === 'CONTACT' && key === 'mensajes' ? 'Conversación' : label}{key === 'mensajes' && !!(messagesUnread ?? data.unread_count) && <small>{messagesUnread ?? data.unread_count} sin leer</small>}
         </ProductLink>)}
       </nav>
       <div ref={content} tabIndex={-1} className="commission-card commission-expanded commission-record-content" role="group" aria-label={detailTabs.find(([key]) => key === actualTab)?.[1]}>

@@ -399,3 +399,24 @@ it('declara la hora de Ushuaia y el plazo comercial con versión de política', 
       service_end_at: '2026-12-19T13:30:00-03:00', payment_policy_version: 'policy-1' },
   })))
 })
+
+it('mantiene el estado anulado junto al progreso de pago y permite filtrar la recepción', async () => {
+  const annulled = { ...row, state: 'ANNULLED', payment_status: 'RECEIPT_CONFIRMED', actions: [], next_step: 'Consumo anulado' }
+  mockApi.mockImplementation(async url => {
+    if (url.startsWith(adminList + '?') || url.startsWith(providerList + '?')) return { ...page, results: [annulled] }
+    return lookups(url)
+  })
+  const user = userEvent.setup()
+  const rendered = renderCommissions()
+  const adminRow = (await screen.findByRole('link', { name: 'Café con descuento' })).closest('li')!
+  expect(within(adminRow).getByText('Anulado')).toBeTruthy()
+  expect(within(adminRow).getByText('Recepción confirmada')).toBeTruthy()
+  await user.selectOptions(screen.getByLabelText('Progreso de pago'), 'RECEIPT_CONFIRMED')
+  await user.click(screen.getByRole('button', { name: 'Filtrar' }))
+  await waitFor(() => expect(mockApi.mock.calls.some(([url]) => url.includes('payment_status=RECEIPT_CONFIRMED'))).toBe(true))
+  rendered.unmount()
+  render(<ReferredConsumptions />)
+  const providerRow = (await screen.findByRole('button', { name: /Café con descuento/ })).closest('article')!
+  expect(within(providerRow).getByText('Anulado')).toBeTruthy()
+  expect(within(providerRow).getByText('Recepción confirmada')).toBeTruthy()
+})

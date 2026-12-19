@@ -223,6 +223,7 @@ class CommissionSummaryFiltersSerializer(serializers.Serializer):
 
 
 class CommissionFilterSerializer(CommissionSummaryFiltersSerializer):
+    payment_status = serializers.ChoiceField(choices=('UNPAID', 'REPORTED_MISMATCH', 'PAID_PENDING_RECEIPT', 'RECEIPT_CONFIRMED', 'RECONCILED'), required=False)
     overdue = serializers.BooleanField(required=False)
     outcome = serializers.ChoiceField(choices=Outcome.choices, required=False)
     contact_reference = serializers.UUIDField(required=False)

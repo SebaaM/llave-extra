@@ -16,7 +16,7 @@ def test_backfill_keeps_historical_identity():
     latest = executor.loader.graph.leaf_nodes()
     without_cases = [node for node in latest if node[0] not in ("consumptions", "commissions")]
     after = without_cases + [
-        ("commissions", "0009_commissionpaymentpolicy_and_more"), ("consumptions", "0004_visit_history"),
+        ("commissions", "0010_commissionmessageseen"), ("consumptions", "0004_visit_history"),
     ]
     without_cases.append(("commissions", "0006_alter_benefitcommissionrule_version"))
     before = without_cases + [("consumptions", None)]

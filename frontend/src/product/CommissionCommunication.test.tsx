@@ -93,13 +93,15 @@ it('intercala eventos y mensajes, pagina con cursor y marca mensajes vistos en p
     requests.push({ url, body: options?.body ? JSON.parse(String(options.body)) : null })
     if (url.endsWith('/read/')) return json({ unread_count: 0 })
     return json({ ...emptyPage, results: [], can_write: true, unread_count: 1,
-      timeline: url.includes('cursor=older') ? [message] : [automatic],
+      timeline: url.includes('cursor=older') ? [message] : [automatic, { ...message, id: 'message-2', message_id: '2', text: 'Mensaje reciente' }],
       timeline_next: url.includes('cursor=older') ? null : 'older' })
   }))
   render(<CommissionMessages scope="provider" id="thread-1" />)
   expect(await screen.findByText('Pago informado')).toBeTruthy()
+  await waitFor(() => expect(requests.some(request => JSON.stringify(request.body) === '{"message_ids":["2"]}')).toBe(true))
+  expect(requests.some(request => JSON.stringify(request.body) === '{"message_ids":["1"]}')).toBe(false)
   screen.getByRole('button', { name: 'Más antiguos' }).click()
   expect(await screen.findByText(entry.text)).toBeTruthy()
-  await waitFor(() => expect(requests.some(request => JSON.stringify(request.body) === '{"message_id":"1"}')).toBe(true))
+  await waitFor(() => expect(requests.some(request => JSON.stringify(request.body) === '{"message_ids":["1"]}')).toBe(true))
   expect(requests.some(request => request.url.includes('?page=1&cursor=older'))).toBe(true)
 })

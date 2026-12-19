@@ -36,10 +36,16 @@ export type CommissionEvent = {
 type DeadlineSnapshot = { deadline_choice?: string; deadline_days?: number | null; service_end_at?: string | null }
 type Approval = DeadlineSnapshot & { base_amount: string; rate: string; amount: string; created_at: string }
 export type PaymentProgress = 'UNPAID' | 'REPORTED_MISMATCH' | 'PAID_PENDING_RECEIPT' | 'RECEIPT_CONFIRMED' | 'RECONCILED'
-export const paymentProgressLabels: Partial<Record<PaymentProgress, string>> = {
+export const paymentProgressLabels: Record<PaymentProgress, string> = {
+  UNPAID: 'Sin transferencia informada',
+  REPORTED_MISMATCH: 'Importe informado discrepante',
   PAID_PENDING_RECEIPT: 'Pagada · pendiente de confirmación',
-  RECEIPT_CONFIRMED: 'Recepción confirmada · pendiente de conciliación',
+  RECEIPT_CONFIRMED: 'Recepción confirmada',
   RECONCILED: 'Pago conciliado',
+}
+export function commissionStateLabel(state: keyof typeof stateLabels, payment?: PaymentProgress | null) {
+  if (state === 'TO_PAY' && (payment === 'PAID_PENDING_RECEIPT' || payment === 'RECEIPT_CONFIRMED')) return 'Comisión en seguimiento'
+  return stateLabels[state]
 }
 export type Commission = {
   origin?: 'CONTACT' | 'LEGACY'

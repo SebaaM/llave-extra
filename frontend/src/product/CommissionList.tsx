@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { ApiError } from './api'
 import { ErrorSummary, FieldError } from './admin/ValidationErrors'
 import { emptyErrors, fieldErrorProps, formErrors } from './admin/validation'
-import { commissionApi, commissionPath, localDateTime, pesos, stateLabels, paymentProgressLabels, useCommissionCommand, useCommissionRead } from './commission-data'
+import { commissionApi, commissionPath, localDateTime, pesos, stateLabels, paymentProgressLabels, commissionStateLabel, useCommissionCommand, useCommissionRead } from './commission-data'
 import type { CommandControl, Commission, CommissionEvent, CommissionPage, CommissionScope } from './commission-data'
 import { CommissionMessages } from './CommissionCommunication'
 import { ProductLink } from './navigation'
@@ -228,7 +228,7 @@ function CommissionDetail({ detail, command, loading }: {
   return <>
     <CommissionFacts detail={detail} />
     {Boolean(detail.contact_references?.length) && <p>Referencias de contacto: {detail.contact_references?.join(", ")}</p>}
-    {detail.origin === 'CONTACT' ? <CommissionMessages scope="provider" id={detail.id} /> : <CommissionHistory detail={detail} />}
+    {detail.origin === 'CONTACT' ? <CommissionMessages key={detail.version} scope="provider" id={detail.id} /> : <CommissionHistory detail={detail} />}
     {!loading && actions.length > 0 && <section className="commission-actions">
       <h3>Qué podés hacer</h3>
       {actions.length > 1 && <label>Acción<select value={action} onChange={event => setSelected(event.target.value as Action | '')} disabled={command.busy || command.uncertain}>
@@ -279,6 +279,7 @@ export function CommissionList({ scope, messageHref }: {
     const params = new URLSearchParams()
     if (state) params.set('state', state)
     if (data.get('overdue')) params.set('overdue', 'true')
+    if (data.get('payment_status')) params.set('payment_status', String(data.get('payment_status')))
     if (data.get('outcome')) params.set('outcome', String(data.get('outcome')))
     if (contact_reference) params.set('contact_reference', contact_reference)
     setExpanded(null)
@@ -294,6 +295,7 @@ export function CommissionList({ scope, messageHref }: {
       <label>Estado<select name="state"><option value="">Todos los estados</option>
         {Object.entries(stateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>
+      <label>Progreso de pago<select name="payment_status"><option value="">Todos</option>{Object.entries(paymentProgressLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label><input type="checkbox" name="overdue" /> Solo vencidas</label>
       <label>Resultado<select name="outcome"><option value="">Todos</option><option value="CONSUMED">Se concretó</option><option value="NOT_CONSUMED">No consumió</option><option value="NOT_RECEIVED">No fue recibido</option><option value="NO_RESPONSE">Sin respuesta</option></select></label>
       <label>Referencia de contacto<input name="contact_reference" type="text" /></label>
@@ -312,7 +314,8 @@ export function CommissionList({ scope, messageHref }: {
               <span>{row.rate_fixed_at_origin ? "Contactado el" : "Validado el"} <time dateTime={row.created_at}>{localDateTime(row.created_at)}</time></span>
               <span className="commission-folio">Folio {row.id}</span></span>
             <span className="commission-parties"><span>Colaborador <strong>{row.collaborator_name}</strong></span></span>
-            <span className="commission-summary-state"><strong className={`commission-state state-${row.state.toLowerCase()}`}>{(row.payment_status && paymentProgressLabels[row.payment_status]) || stateLabels[row.state]}{row.state === 'COMPLETED' && (!row.approval || Number(row.approval.amount) === 0) ? ' · Sin comisión' : ''}</strong>
+            <span className="commission-summary-state"><strong className={`commission-state state-${row.state.toLowerCase()}`}>{commissionStateLabel(row.state, row.payment_status)}{row.state === 'COMPLETED' && (!row.approval || Number(row.approval.amount) === 0) ? ' · Sin comisión' : ''}</strong>
+              {row.payment_status && <span>{paymentProgressLabels[row.payment_status]}</span>}
               {row.next_step && <span>{row.next_step}</span>}
               {row.incident && <span className="commission-incident">Incidencia abierta</span>}</span>
             <span aria-hidden="true" className="commission-chevron">⌄</span>

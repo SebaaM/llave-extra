@@ -304,6 +304,18 @@ class CommissionMessageRead(models.Model):
         ]
 
 
+class CommissionMessageSeen(models.Model):
+    message = models.ForeignKey(CommissionMessage, verbose_name="Mensaje", on_delete=models.PROTECT)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="Lector", on_delete=models.PROTECT)
+
+    class Meta:
+        verbose_name = "Mensaje de comisión leído"
+        verbose_name_plural = "Mensajes de comisión leídos"
+        constraints = [
+            models.UniqueConstraint(fields=["message", "user"], name="commission_message_seen_user"),
+        ]
+
+
 class CommissionFollowUp(models.Model):
     commission = models.OneToOneField(
         Commission, verbose_name="Comisión", on_delete=models.PROTECT, related_name="follow_up", primary_key=True,

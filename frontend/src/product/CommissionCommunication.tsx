@@ -56,7 +56,7 @@ function ReadingStatus({ loading, error, retry }: { loading: boolean; error: str
   return loading ? <p className="commission-muted" role="status">Cargando…</p> : null
 }
 
-export function CommissionMessages({ scope, id, onRead }: { scope: CommissionAccessScope; id: string; onRead?: () => void }) {
+export function CommissionMessages({ scope, id, onRead }: { scope: CommissionAccessScope; id: string; onRead?: (unreadCount: number) => void }) {
   const title = useId()
   const path = `${commissionPath(id)}messages/`
   const [cursors, setCursors] = useState<string[]>([])
@@ -65,7 +65,7 @@ export function CommissionMessages({ scope, id, onRead }: { scope: CommissionAcc
   const [revision, setRevision] = useState(0)
   const [permissionLost, setPermissionLost] = useState(false)
   const listHeading = useRef<HTMLHeadingElement>(null)
-  const readThrough = useRef('')
+  const readPages = useRef(new Set<string>())
   const reload = useCallback(() => setRevision(value => value + 1), [])
   const done = useCallback(() => { setText(''); setPage(1); setCursors([]); reload() }, [reload])
   const cursor = cursors[page - 2]
@@ -74,7 +74,8 @@ export function CommissionMessages({ scope, id, onRead }: { scope: CommissionAcc
   const { data, error, loading } = useCommissionRead(load, revision, deny)
   const command = useCommissionCommand(scope, done, deny, path)
   const hasTimeline = Boolean(data?.timeline)
-  const latest = data?.timeline ? data.timeline.find(entry => entry.message_id)?.message_id : data?.results[0]?.id
+  const readBody = data?.timeline ? { message_ids: data.timeline.flatMap(entry => entry.message_id ? [entry.message_id] : []) } : { message_id: data?.results[0]?.id }
+  const readKey = (hasTimeline ? readBody.message_ids?.length : readBody.message_id) ? JSON.stringify(readBody) : ''
 
   useEffect(() => {
     if (page !== 1 || permissionLost) return
@@ -85,19 +86,19 @@ export function CommissionMessages({ scope, id, onRead }: { scope: CommissionAcc
   }, [page, permissionLost, reload])
 
   useEffect(() => {
-    if ((!hasTimeline && page !== 1) || permissionLost || loading || !latest || !data?.unread_count || readThrough.current === latest) return
+    if ((!hasTimeline && page !== 1) || permissionLost || loading || !readKey || !data?.unread_count || readPages.current.has(readKey)) return
     const controller = new AbortController()
     const mark = () => {
-      if (document.visibilityState === 'hidden' || readThrough.current === latest) return
-      readThrough.current = latest
-      void commissionApi<{ unread_count: number }>(scope, `${path}read/`, { method: 'POST', body: { message_id: latest }, signal: controller.signal })
-        .then(result => { if (!controller.signal.aborted && result.unread_count === 0) onRead?.() })
-        .catch(() => { if (readThrough.current === latest) readThrough.current = '' })
+      if (document.visibilityState === 'hidden' || readPages.current.has(readKey)) return
+      readPages.current.add(readKey)
+      void commissionApi<{ unread_count: number }>(scope, `${path}read/`, { method: 'POST', body: JSON.parse(readKey), signal: controller.signal })
+        .then(result => { if (!controller.signal.aborted) onRead?.(result.unread_count) })
+        .catch(() => { readPages.current.delete(readKey) })
     }
     mark()
     document.addEventListener('visibilitychange', mark)
     return () => { document.removeEventListener('visibilitychange', mark); controller.abort() }
-  }, [data?.unread_count, hasTimeline, latest, loading, onRead, page, path, permissionLost, scope])
+  }, [data?.unread_count, hasTimeline, readKey, loading, onRead, page, path, permissionLost, scope])
 
   function go(next: number) {
     if (next > page && data?.timeline_next) setCursors(previous => [...previous.slice(0, page - 1), data.timeline_next!])
