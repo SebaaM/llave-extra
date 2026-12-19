@@ -16,7 +16,7 @@ def test_backfill_keeps_historical_identity():
     latest = executor.loader.graph.leaf_nodes()
     without_cases = [node for node in latest if node[0] not in ("consumptions", "commissions")]
     after = without_cases + [
-        ("commissions", "0007_commission_case"), ("consumptions", "0002_guard_and_backfill"),
+        ("commissions", "0007_commission_case"), ("consumptions", "0004_visit_history"),
     ]
     without_cases.append(("commissions", "0006_alter_benefitcommissionrule_version"))
     before = without_cases + [("consumptions", None)]
@@ -111,6 +111,13 @@ def test_backfill_keeps_historical_identity():
             assert case.first_contact_at is case.commercial_rate is None
             assert case.commercial_source == ""
             assert not case.contact_open
+        Verification = new.get_model("consumptions", "VisitVerification")
+        assert Verification.objects.count() == 5
+        for credit in new.get_model("credits", "Consumption").objects.all():
+            visit = Verification.objects.get(pk=credit.pk)
+            assert visit.credit_id == credit.pk and visit.created_at == credit.created_at
+            assert visit.annulled_at == credit.annulled_at and visit.annul_reason == credit.annul_reason
+            assert visit.case_id == (credit.pk if credit.collaborator_id else None)
         migrated = new.get_model("commissions", "Commission").objects.get(pk=commission.pk)
         assert migrated.case_id == expected[0].pk
         assert str(migrated.verified_rate) == str(commission.verified_rate)

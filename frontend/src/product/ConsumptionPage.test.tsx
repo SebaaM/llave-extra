@@ -189,3 +189,57 @@ describe('validación de visitas desde el contexto actual', () => {
     const intent = await import('./qr-intent'); expect(intent.consumptionToken).toBe('another-session-qr')
   })
 })
+
+describe('verificación comercial v3', () => {
+  it('exige elegir una ficha y avisa que una visita adicional no suma créditos ni progreso', async () => {
+    optionsRequest.mockResolvedValue({ benefits: [{ id: 'benefit-a', title: 'Oferta de prueba' }], cases: [
+      { id: 'case-a', benefit_id: 'benefit-a', created_at: '2026-12-17T12:00:00Z' },
+      { id: 'case-b', benefit_id: 'benefit-a', created_at: '2026-12-18T12:00:00Z' },
+    ] })
+    request.mockResolvedValue({ verification_id: 'v3-id', case_id: 'case-b', provider_id: 'provider', collaborator_id: 'folder-a', award: 0, balance: 1700, repeat_visit: true, created_at: '2026-12-18T12:00:00Z' })
+    render(<ConsumePage context={referred} mode="ACTIVE" onComplete={vi.fn()} onReferenceDenied={vi.fn()} onDirect={vi.fn()} />)
+    await screen.findByLabelText('Consumo comercial')
+    expect(screen.getByText(/Las visitas adicionales al mismo comercio/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('PIN del negocio'), { target: { value: '000123' } })
+    submit()
+    expect(request).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Consumo comercial'), { target: { value: 'case-b' } })
+    submit()
+    await screen.findByText(/Esta visita adicional quedó registrada/)
+    expect(optionsRequest.mock.calls[0][0]).toBe('/api/v3/consumptions/options/')
+    expect(request.mock.calls[0][0]).toBe('/api/v3/consumptions/verify/')
+    expect(request.mock.calls[0][1]?.body).toEqual({ qr_token: 'synthetic-qr', pin: '000123', folder_id: 'folder-a', benefit_id: 'benefit-a', case_id: 'case-b' })
+  })
+  it('usa v3 en una visita directa y no confunde una primera visita de cero créditos con repetición', async () => {
+    request.mockResolvedValue({ verification_id: 'v3-id', case_id: null, provider_id: 'provider', collaborator_id: null, award: 0, balance: 20, repeat_visit: false, created_at: '2026-12-18T12:00:00Z' })
+    render(<ConsumePage context={direct} mode="ACTIVE" onComplete={vi.fn()} onReferenceDenied={vi.fn()} onDirect={vi.fn()} />)
+    expect(screen.getByRole('link', { name: 'reabrí el QR de quien te recomendó' })).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('PIN del negocio'), { target: { value: '000123' } })
+    submit()
+    await screen.findByText('Tu visita quedó registrada con una acreditación de 0 créditos.')
+    expect(request.mock.calls[0][0]).toBe('/api/v3/consumptions/verify/')
+    expect(request.mock.calls[0][1]?.body).toEqual({ qr_token: 'synthetic-qr', pin: '000123' })
+  })
+})
+
+it('permite volver a elegir folio después de un rechazo confirmado y conserva el envío incierto', async () => {
+  optionsRequest.mockResolvedValue({ benefits: [{ id: 'benefit-a', title: 'Oferta de prueba' }], cases: [
+    { id: 'case-a', benefit_id: 'benefit-a', created_at: '2026-12-17T12:00:00Z' },
+  ] })
+  request.mockRejectedValueOnce(new ApiError(400, 'Ficha incompatible', { case_id: 'Ficha incompatible' }))
+    .mockRejectedValueOnce(new DOMException('Tiempo agotado', 'TimeoutError'))
+    .mockResolvedValueOnce({ verification_id: 'v3-id', case_id: null, provider_id: 'provider', collaborator_id: 'folder-a', award: 0, balance: 20, repeat_visit: true, created_at: '2026-12-18T12:00:00Z' })
+  render(<ConsumePage context={referred} mode="ACTIVE" onComplete={vi.fn()} onReferenceDenied={vi.fn()} onDirect={vi.fn()} />)
+  await screen.findByLabelText('Consumo comercial')
+  fireEvent.change(screen.getByLabelText('Consumo comercial'), { target: { value: 'case-a' } })
+  fireEvent.change(screen.getByLabelText('PIN del negocio'), { target: { value: '000123' } })
+  submit()
+  fireEvent.click(await screen.findByRole('button', { name: 'Volver a elegir beneficio y folio' }))
+  await screen.findByLabelText('Consumo comercial')
+  fireEvent.change(screen.getByLabelText('Consumo comercial'), { target: { value: 'none' } })
+  submit(); await screen.findByRole('alert')
+  expect(request.mock.calls[1][1]?.idempotencyKey).not.toBe(request.mock.calls[0][1]?.idempotencyKey)
+  expect(request.mock.calls[1][1]?.body).not.toHaveProperty('case_id')
+  submit(); await screen.findByText(/Esta visita adicional quedó registrada/)
+  expect(request.mock.calls[2][1]).toEqual(request.mock.calls[1][1])
+})

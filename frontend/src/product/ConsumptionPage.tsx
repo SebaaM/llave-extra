@@ -11,31 +11,32 @@ import type { VisitCommand } from './useVisitCommand'
 import { messageOf } from './shared'
 
 type BenefitOption = { id: string; title: string }
-type Options = { qr: string; folder: string; revision: number; benefits: BenefitOption[]; error: string }
+type CaseOption = { id: string; benefit_id: string; created_at: string }
+type Options = { qr: string; folder: string; revision: number; commercial: boolean; benefits: BenefitOption[]; cases: CaseOption[]; error: string }
 
-function useBenefitOptions(qr: string | null, folder: string | undefined) {
+function useBenefitOptions(qr: string | null, folder: string | undefined, commercial: boolean) {
   const [revision, setRevision] = useState(0)
   const [options, setOptions] = useState<Options | null>(null)
   useEffect(() => {
     if (!qr || !folder) return
     const controller = new AbortController(), version = currentSessionVersion()
-    const publish = (benefits: BenefitOption[], error: string) => {
+    const publish = (benefits: BenefitOption[], cases: CaseOption[], error: string) => {
       if (!controller.signal.aborted && currentSessionVersion() === version) {
-        setOptions({ qr, folder, revision, benefits, error })
+        setOptions({ qr, folder, revision, commercial, benefits, cases, error })
       }
     }
-    api<{ benefits: BenefitOption[] }>('/api/v2/consumptions/options/', {
+    api<{ benefits: BenefitOption[]; cases?: CaseOption[] }>(commercial ? '/api/v3/consumptions/options/' : '/api/v2/consumptions/options/', {
       method: 'POST', body: { qr_token: qr, folder_id: folder }, signal: controller.signal,
-    }).then(data => publish(data.benefits, '')).catch(error => publish([], messageOf(error)))
+    }).then(data => publish(data.benefits, data.cases ?? [], '')).catch(error => publish([], [], messageOf(error)))
     return () => controller.abort()
-  }, [qr, folder, revision])
+  }, [qr, folder, revision, commercial])
   return {
-    options: options?.qr === qr && options.folder === folder && options.revision === revision ? options : null,
+    options: options?.qr === qr && options.folder === folder && options.revision === revision && options.commercial === commercial ? options : null,
     reload: () => setRevision(value => value + 1),
   }
 }
 
-export function ConsumePage({ context, command, onComplete, onReferenceDenied, onDirect }: { context: QrContext; command?: VisitCommand; onComplete: (receipt: ConsumptionResult | null) => void; onReferenceDenied: () => void; onDirect: () => void }) {
+export function ConsumePage({ context, mode, command, onComplete, onReferenceDenied, onDirect }: { context: QrContext; mode?: 'LEGACY' | 'ACTIVE' | 'PAUSED'; command?: VisitCommand; onComplete: (receipt: ConsumptionResult | null) => void; onReferenceDenied: () => void; onDirect: () => void }) {
   const localCommand = useVisitCommand()
   const visit = command ?? localCommand
   const mounted = useRef(true)
@@ -55,18 +56,24 @@ export function ConsumePage({ context, command, onComplete, onReferenceDenied, o
   const displayedPin = visit.pending?.body.pin ?? pin
   const qr = boundBody?.qr_token ?? consumptionToken
   const boundFolder = boundBody ? boundBody.folder_id : folderId
-  const { options, reload } = useBenefitOptions(qr, boundFolder)
+  const commercial = boundBody ? !!boundBody.commercial : mode !== undefined && mode !== 'LEGACY'
+  const { options, reload } = useBenefitOptions(qr, boundFolder, commercial)
   const benefits = options?.benefits ?? []
+  const [caseSelection, setCaseSelection] = useState<{ qr: string; folder: string; benefit: string; id: string } | null>(null)
   const matchingSelection = selection?.qr === qr && selection.folder === boundFolder ? selection.id : ''
   const benefitId = boundBody?.benefit_id ?? (benefits.length === 1 ? benefits[0].id : matchingSelection)
   const needsBenefit = !!boundFolder && !boundBody && !benefits.some(item => item.id === benefitId)
+  const cases = (options?.cases ?? []).filter(item => item.benefit_id === benefitId)
+  const selectedCase = caseSelection?.qr === qr && caseSelection.folder === boundFolder && caseSelection.benefit === benefitId ? caseSelection.id : undefined
+  const caseId = boundBody?.case_id ?? (selectedCase && selectedCase !== "none" ? selectedCase : undefined)
+  const needsCase = commercial && !boundBody && cases.length > 0 && selectedCase !== "none" && !cases.some(item => item.id === selectedCase)
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (visit.busy || visit.result || (blocked && !visit.uncertain) || needsBenefit) return
+    if (visit.busy || visit.result || (blocked && !visit.uncertain) || needsBenefit || needsCase) return
     if (!qr) { setError('Volvé a escanear el QR del negocio.'); return }
     if (!/^[0-9]{6,12}$/.test(displayedPin)) { setError('Ingresá el PIN de 6 a 12 dígitos del negocio.'); return }
     setError('')
-    const result = await visit.submit({ qr_token: qr, pin: displayedPin, ...(boundFolder ? { folder_id: boundFolder, benefit_id: benefitId } : {}) })
+    const result = await visit.submit({ qr_token: qr, pin: displayedPin, ...(boundFolder ? { folder_id: boundFolder, benefit_id: benefitId } : {}), ...(caseId ? { case_id: caseId } : {}), ...(commercial ? { commercial: true } : {}) })
     if (result.denied) onReferenceDenied()
     if (result.completed) {
       setPin('')
@@ -93,7 +100,10 @@ export function ConsumePage({ context, command, onComplete, onReferenceDenied, o
         {blocked ? <p role={context.error || correctionDrift ? 'alert' : 'status'}>{context.error || (correctionDrift ? 'El QR o la recomendación cambió. Abrí de nuevo el QR para iniciar otra visita.' : 'Comprobando la recomendación antes de validar tu visita…')}</p> : context.collaborator ? <>
           <p>Visita recomendada por {context.collaborator.name}</p>
           {!frozen && !visit.attempted && <button type="button" className="button button-ghost" onClick={onDirect}>Continuar sin esta recomendación</button>}
-        </> : <p>Lo descubrí por mi cuenta</p>}
+        </> : <>
+          <p>Lo descubrí por mi cuenta</p>
+          {commercial && !frozen && !visit.attempted && <p>Si tenés un folio de una recomendación, <ProductLink href="/referencia">reabrí el QR de quien te recomendó</ProductLink> antes de validar. También podés continuar con una visita directa.</p>}
+        </>}
         {blocked && <ProductLink href="/referencia">Revisar recomendación</ProductLink>}
         {boundFolder && !blocked && <>
           {!options && !boundBody && <p role="status">Buscando los beneficios de esta recomendación…</p>}
@@ -103,14 +113,24 @@ export function ConsumePage({ context, command, onComplete, onReferenceDenied, o
             <option value="">Elegí un beneficio</option>{benefits.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
           </select></>}
         </>}
+        {commercial && !!boundFolder && !blocked && !frozen && <p className="form-help">Si tu folio pertenece a otra recomendación, volvé a escanear su QR antes de confirmar.</p>}
+        {commercial && !!boundFolder && !blocked && cases.length > 0 && <>
+          <label htmlFor="visit-case">Consumo comercial</label>
+          <select id="visit-case" value={caseId ?? selectedCase ?? ''} required disabled={!!boundBody || visit.busy} onChange={event => setCaseSelection({ qr, folder: boundFolder, benefit: benefitId, id: event.target.value })}>
+            <option value="">Elegí un folio</option>
+            {cases.map(item => <option key={item.id} value={item.id}>Folio {item.id} · {new Date(item.created_at).toLocaleDateString('es-AR')}</option>)}
+            <option value="none">Visita sin ficha comercial</option>
+          </select>
+        </>}
+        {commercial && <p className="form-help">Las visitas adicionales al mismo comercio se registran sin créditos nuevos ni avance de Mi viaje.</p>}
         <label htmlFor="provider-pin">PIN del negocio</label><input id="provider-pin" type="password" inputMode="numeric" pattern="[0-9]{6,12}" minLength={6} maxLength={12} autoComplete="off" value={displayedPin} disabled={visit.busy || frozen || blocked} onChange={event => { if (!frozen && !visit.busy) setPin(event.target.value.replace(/\D/g, '').slice(0, 12)) }} required aria-describedby="pin-help" />
         <p id="pin-help" className="form-help">El PIN solo se envía para validar este consumo y no se guarda en el navegador.</p>
         {(error || visit.error) && <p className="form-error" role="alert">{error || visit.error}</p>}
         {!blocked && sameIntent && visit.errorStatus === 400 && !visit.hadUncertainty && !visit.busy && (visit.benefitError
-          ? <button type="button" className="button button-ghost" onClick={() => { setSelection(null); visit.reselect(); reload() }}>Volver a elegir beneficio</button>
+          ? <button type="button" className="button button-ghost" onClick={() => { setSelection(null); setCaseSelection(null); visit.reselect(); reload() }}>{commercial ? 'Volver a elegir beneficio y folio' : 'Volver a elegir beneficio'}</button>
           : <button type="button" className="button button-ghost" onClick={visit.correct}>Corregir PIN</button>)}
         {frozen && <p className="form-help">{visit.uncertain ? 'La respuesta no se confirmó. Reintentá con los mismos datos para recuperar el resultado; otro QR no modifica este envío.' : 'Los datos enviados se conservan. Si la recomendación fue rechazada, abrí un nuevo QR vigente para iniciar otra visita.'}</p>}
-        <button className="button button-orange form-submit" disabled={visit.busy || (blocked && !visit.uncertain) || needsBenefit}>{visit.busy ? 'Validando…' : 'Validar visita'}</button>
+        <button className="button button-orange form-submit" disabled={visit.busy || (blocked && !visit.uncertain) || needsBenefit || needsCase}>{visit.busy ? 'Validando…' : 'Validar visita'}</button>
       </>}
     </form>
   </main>

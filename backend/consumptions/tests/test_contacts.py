@@ -11,6 +11,7 @@ from accounts.bank import replace_bank_details
 from accounts.models import User
 from commissions.models import BenefitCommissionRule, Commission, CommissionEvent, CommissionRule
 from consumptions.models import CaseEvent, ConsumptionCase, ContactCommand, ContactInteraction
+from consumptions.tests.factories import legacy_credit
 from credits.models import Consumption
 from providers.models import Benefit, FolderBenefit, Provider, ProviderMembership, Publication
 from referrals.models import CollaboratorProfile, FolderAccess
@@ -173,7 +174,7 @@ def test_append_only_and_immutable_identity(network):
 def test_legacy_capture_and_live_annulment_projection(network):
     tourist, provider, benefit, profiles = network
     admin = User.objects.create_superuser("admin@example.test")
-    visit = Consumption.objects.create(
+    visit = legacy_credit(
         tourist=tourist, provider=provider, collaborator=profiles[0], benefit_id=benefit.pk,
         benefit_title=benefit.title, award=0, rule_snapshot={},
     )

@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from commissions.models import Commission, CommissionEvent, CommissionState
 from commissions.services import record_referral
-from credits.models import Consumption
+from consumptions.tests.factories import legacy_credit
 from providers.models import Provider
 from referrals.models import CollaboratorProfile
 
@@ -26,7 +26,7 @@ def history():
         tourist = User.objects.create_user(
             f"tourist-{uuid.uuid4().hex}@example.test", email_verified=True,
         )
-        item = Consumption.objects.create(
+        item = legacy_credit(
             tourist=tourist, provider=provider, collaborator=owner,
             benefit_id=uuid.uuid4() if title else None, benefit_title=title, benefit_demo=demo, award=0, rule_snapshot={},
         )

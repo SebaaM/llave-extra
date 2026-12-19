@@ -164,3 +164,7 @@ T2 prepara las fichas LEGACY para los consumos existentes, incluidos los registr
 
 
 Las fichas comerciales CONTACT muestran fecha de contacto y tasa fijada. El Prestador declara venta o cierre sin venta, sin necesidad de QR para la comisión. La aprobación y conciliación conservan controles bancarios existentes. El Prestador puede buscar una referencia de contacto de su negocio. El circuito permanece en LEGACY hasta integración.
+
+### Verificaciones presenciales
+
+T4 prepara una operación administrativa versionada y auditada para anular una verificación física. Cuando otorgó créditos, aplica la reversión E4 y el eventual ajuste con hitos. Tras una visita adicional, solo se anula esa visita. Si una venta CONTACT se declaró remotamente, la anulación de su presencia no revierte la obligación ni el pago comercial; el historial de la comisión registra la anulación física. Las analíticas y la interfaz administrativa para seleccionar una verificación se integrarán con T6. El programa mantiene LEGACY durante la preparación.

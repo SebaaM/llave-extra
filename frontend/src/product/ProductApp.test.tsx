@@ -429,6 +429,7 @@ describe('Sesión y cuenta del Cliente', () => {
     render(<ProductApp />)
     const stamp = await screen.findByRole('button', { name: /Comercio despublicado/ })
     expect(screen.getByRole('progressbar', { name: 'Progreso de visitas válidas' }).getAttribute('value')).toBe('1')
+    await waitFor(() => expect(finishProfile).toBeTypeOf('function'))
     await act(async () => finishProfile(json({ detail: 'Error en el perfil' }, 503)))
     expect(screen.getByText(/No pudimos cargar tu nombre/)).toBeTruthy()
     expect(screen.getByRole('button', { name: /Comercio despublicado/ })).toBe(stamp)

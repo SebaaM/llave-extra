@@ -128,6 +128,7 @@ class EventKind(models.TextChoices):
     INCIDENT_CLOSED = "INCIDENT_CLOSED", "Incidencia cerrada"
     ANNULLED = "ANNULLED", "Consumo anulado"
     BANK_REVEALED = "BANK_REVEALED", "Datos bancarios consultados"
+    VISIT_ANNULLED = "VISIT_ANNULLED", "Verificación presencial anulada"
 
 
 class Outcome(models.TextChoices):

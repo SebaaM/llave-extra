@@ -110,3 +110,27 @@ class ContactCommand(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["actor", "key"], name="commercial_contact_command_key"),
         ]
+
+class VisitVerification(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tourist = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="Cliente", on_delete=models.PROTECT)
+    provider = models.ForeignKey("providers.Provider", verbose_name="Prestador", on_delete=models.PROTECT)
+    collaborator = models.ForeignKey("referrals.CollaboratorProfile", verbose_name="Colaborador", null=True, on_delete=models.PROTECT)
+    benefit_id = models.UUIDField("Identificador histórico del beneficio", null=True)
+    benefit_title = models.CharField("Título histórico", max_length=200, blank=True)
+    demo = models.BooleanField("Demostración", default=False)
+    created_at = models.DateTimeField("Fecha", default=timezone.now)
+    case = models.OneToOneField(ConsumptionCase, verbose_name="Ficha", null=True, on_delete=models.PROTECT, related_name="verification")
+    credit = models.OneToOneField("credits.Consumption", verbose_name="Acreditación", null=True, on_delete=models.PROTECT, related_name="verification")
+    repeat_visit = models.BooleanField("Visita adicional", default=False)
+    annulled_at = models.DateTimeField("Fecha de anulación", null=True)
+    annulled_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="Anulado por", null=True, on_delete=models.PROTECT, related_name="annulled_verifications")
+    annul_reason = models.TextField("Motivo", blank=True)
+
+    class Meta:
+        verbose_name = "Verificación de visita"
+        verbose_name_plural = "Verificaciones de visitas"
+        constraints = [
+            models.CheckConstraint(condition=Q(repeat_visit=True, credit__isnull=True) | Q(repeat_visit=False, credit__isnull=False), name="visit_credit_complete"),
+            models.CheckConstraint(condition=Q(annulled_at__isnull=True, annulled_by__isnull=True, annul_reason="") | (Q(annulled_at__isnull=False, annulled_by__isnull=False) & ~Q(annul_reason="")), name="visit_annul_complete"),
+        ]

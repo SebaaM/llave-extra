@@ -135,8 +135,10 @@ def record_referral_case(case, *, rate, source):
 def record_annulment(consumption, actor, reason):
     if not connection.in_atomic_block:
         raise RuntimeError("La ficha debe anularse en la misma transacción que el consumo.")
-    ConsumptionCase.objects.select_for_update().filter(pk=consumption.pk).first()
-    commission = Commission.objects.select_for_update().filter(pk=consumption.pk).first()
+    case = ConsumptionCase.objects.select_for_update().filter(legacy_consumption_id=consumption.pk).first()
+    if case is None:
+        return
+    commission = Commission.objects.select_for_update().filter(case=case).first()
     if commission is None:
         return
     commission.state = State.ANNULLED

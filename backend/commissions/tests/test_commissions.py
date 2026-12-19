@@ -15,6 +15,7 @@ from analytics.periods import ANALYTICS_TIMEZONE
 from commissions.models import Commission, CommissionCommand, CommissionEvent, CommissionFollowUp
 from commissions.services import record_referral
 from consumptions.models import ConsumptionCase
+from consumptions.tests.factories import legacy_credit
 from credits.models import Consumption
 from credits.services import annul_consumption
 from providers.models import Provider, ProviderMembership
@@ -48,7 +49,7 @@ def network():
 def referred(network, *, tourist=None, provider=None, benefit=True, demo=False, referred=True):
     _, existing_tourist, profile, existing_provider, _ = network
     with transaction.atomic():
-        consumption = Consumption.objects.create(
+        consumption = legacy_credit(
             tourist=tourist or existing_tourist, provider=provider or existing_provider,
             collaborator=profile if referred else None, benefit_id=uuid.uuid4() if benefit else None,
             benefit_title="Beneficio guardado" if benefit else "", benefit_demo=demo, award=0, rule_snapshot={},

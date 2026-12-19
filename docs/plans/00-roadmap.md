@@ -108,3 +108,5 @@ T2 incorpora la ficha comercial, migración de referidos y el comando de contact
 
 
 T3 (preparación del nuevo circuito): comisión vinculada a la ficha comercial, venta remota y cierre de intención. El modo LEGACY sigue habilitado hasta el corte de integración.
+
+T4 registra visitas múltiples con QR/PIN y folio comercial opcional, preservando la acreditación única y los hitos de E4. La migración conserva la identidad histórica y retira el trigger temporal LEGACY, que queda como escritura explícita. El modo predeterminado continúa LEGACY; la activación y las nuevas métricas serán parte de T6.

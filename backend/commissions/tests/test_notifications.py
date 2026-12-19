@@ -22,7 +22,7 @@ from commissions.notifications import (
     process_commission_mail,
 )
 from commissions.services import record_referral
-from credits.models import Consumption
+from consumptions.tests.factories import legacy_credit
 from providers.models import Provider, ProviderMembership
 from referrals.models import CollaboratorProfile
 
@@ -47,7 +47,7 @@ def case():
     ProviderMembership.objects.create(provider=provider, user=provider_user)
     profile = CollaboratorProfile.objects.create(user=collaborator, enabled=True)
     with transaction.atomic():
-        consumption = Consumption.objects.create(
+        consumption = legacy_credit(
             tourist=tourist, provider=provider, collaborator=profile, benefit_id=uuid.uuid4(),
             benefit_title="Beneficio de prueba", award=0, rule_snapshot={},
         )
