@@ -48,3 +48,11 @@ class ResetSerializer(TokenSerializer):
     def validate_password(self, value):
         validate_password(value)
         return value
+
+
+class MeSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    email = serializers.EmailField()
+    role = serializers.CharField()
+    email_verified = serializers.BooleanField()
+    commercial_consumptions_mode = serializers.ChoiceField(choices=("LEGACY", "ACTIVE", "PAUSED"))

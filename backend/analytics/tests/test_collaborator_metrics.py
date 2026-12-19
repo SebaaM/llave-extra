@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from commissions.models import Commission, CommissionEvent, CommissionState
+from consumptions.tests.factories import legacy_credit
 from credits.models import Consumption
 from providers.models import Benefit, FolderBenefit, Provider, Publication
 from referrals.models import CollaboratorProfile, FolderAccess
@@ -55,7 +56,7 @@ def create_visit(alias, provider, *, collaborator, benefit=None, created_at=None
     tourist = create_user(alias)
     when = created_at or local_time("2026-11-05")
     with patch("django.utils.timezone.now", return_value=when):
-        return Consumption.objects.create(
+        return legacy_credit(
             tourist=tourist,
             provider=provider,
             collaborator=collaborator,
@@ -225,7 +226,7 @@ def test_collaborator_commissions_endpoint_keeps_its_existing_history_and_amount
         benefit=benefit,
     )
     commission = Commission.objects.create(
-        consumption=consumption,
+        case_id=consumption.pk,
         verified_rate="7.00",
         verified_source="BENEFIT",
     )

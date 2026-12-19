@@ -11,6 +11,7 @@ from accounts.models import User
 from accounts.security import issue_session
 from administration.models import AdminAudit
 from commissions.models import Commission, CommissionEvent, CommissionState
+from consumptions.tests.factories import legacy_credit
 from credits.models import Consumption
 from providers.models import Benefit, Provider, ProviderMembership
 from referrals.models import CollaboratorProfile
@@ -80,7 +81,7 @@ def create_consumption(
             annul_reason="Prueba de anulación",
         )
     with patch("django.utils.timezone.now", return_value=created_at):
-        return Consumption.objects.create(**values)
+        return legacy_credit(**values)
 
 
 @pytest.mark.django_db
@@ -436,7 +437,7 @@ def test_pending_counts_follow_business_and_ignore_period_filters(provider_accou
             f"analytics-pending-{alias}", provider, local_time("2026-11-01"),
             collaborator=collaborator, benefit=benefit,
         )
-        commission = Commission.objects.create(consumption=consumption)
+        commission = Commission.objects.create(case_id=consumption.pk)
         if state == CommissionState.TO_PAY:
             commission.declaration = CommissionEvent.objects.create(
                 commission=commission, actor=user, actor_name="Prestador", kind="DECLARED",

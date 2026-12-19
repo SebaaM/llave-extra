@@ -40,7 +40,10 @@ class BenefitCommissionRule(models.Model):
         "providers.Benefit", verbose_name="Beneficio", primary_key=True, on_delete=models.CASCADE,
     )
     rate = models.PositiveSmallIntegerField("Porcentaje", null=True)
-    version = models.UUIDField("Versión", default=uuid.uuid4, editable=False)
+    commissionable = models.BooleanField("Comisionable", default=False)
+    commercial_rate = models.PositiveSmallIntegerField("Porcentaje comercial", null=True)
+    commercial_version = models.UUIDField("Versión comercial", null=True, editable=False)
+    version = models.UUIDField("Versión", default=uuid.uuid4, null=True, editable=False)
 
     class Meta:
         verbose_name = "Regla de comisión del beneficio"
@@ -49,13 +52,17 @@ class BenefitCommissionRule(models.Model):
             models.CheckConstraint(
                 condition=Q(rate__isnull=True) | Q(rate__in=(3, 7, 10)), name="benefit_commission_rate_valid",
             ),
+            models.CheckConstraint(
+                condition=Q(commercial_rate__isnull=True) | Q(commercial_rate__in=(3, 7, 10)),
+                name="benefit_commercial_rate_valid",
+            ),
         ]
 
 
 class Commission(models.Model):
-    consumption = models.OneToOneField(
-        "credits.Consumption", verbose_name="Consumo", on_delete=models.PROTECT,
-        primary_key=True, related_name="commission",
+    case = models.OneToOneField(
+        "consumptions.ConsumptionCase", verbose_name="Consumo", on_delete=models.PROTECT,
+        primary_key=True, related_name="commission", db_column="consumption_id",
     )
     state = models.CharField(
         "Estado", max_length=24, choices=CommissionState.choices, default=CommissionState.AWAITING_PROVIDER,
@@ -121,11 +128,14 @@ class EventKind(models.TextChoices):
     INCIDENT_CLOSED = "INCIDENT_CLOSED", "Incidencia cerrada"
     ANNULLED = "ANNULLED", "Consumo anulado"
     BANK_REVEALED = "BANK_REVEALED", "Datos bancarios consultados"
+    VISIT_ANNULLED = "VISIT_ANNULLED", "Verificación presencial anulada"
 
 
 class Outcome(models.TextChoices):
     CONSUMED = "CONSUMED", "Se concretó"
     NOT_CONSUMED = "NOT_CONSUMED", "No consumió"
+    NOT_RECEIVED = "NOT_RECEIVED", "No fue recibido"
+    NO_RESPONSE = "NO_RESPONSE", "Sin respuesta"
 
 
 class RuleSource(models.TextChoices):
@@ -172,7 +182,7 @@ class CommissionEvent(models.Model):
             models.CheckConstraint(
                 condition=~Q(kind="DECLARED")
                 | Q(outcome="CONSUMED", amount__isnull=False)
-                | Q(outcome="NOT_CONSUMED", amount__isnull=True),
+                | Q(outcome__in=("NOT_CONSUMED", "NOT_RECEIVED", "NO_RESPONSE"), amount__isnull=True),
                 name="commission_declaration_complete",
             ),
             models.CheckConstraint(

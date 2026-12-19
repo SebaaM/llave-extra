@@ -5,18 +5,17 @@ from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from analytics.periods import ANALYTICS_TIMEZONE
-from credits.models import Consumption
+from consumptions.models import ConsumptionCase
 
 from .models import CommissionState as State
 
 INCIDENT = Q(commission__incident=True)
 PAYABLE = Q(
-    state=Consumption.State.VALID,
     benefit_demo=False,
     commission__state=State.TO_PAY,
     commission__incident=False,
     commission__approval__amount__gt=0,
-)
+) & (Q(origin=ConsumptionCase.Origin.CONTACT) | Q(legacy_consumption__state="VALID"))
 UNREPORTED = PAYABLE & Q(commission__payment__isnull=True)
 REPORTED = PAYABLE & Q(commission__payment__isnull=False)
 STAGES = {"unreported": UNREPORTED, "reported": REPORTED, "incident": INCIDENT}
@@ -37,6 +36,8 @@ def filter_parties(cases, filters):
 
 def filter_admin_worklist(cases, filters):
     cases = filter_parties(cases, filters)
+    if "contact_reference" in filters:
+        cases = cases.filter(interactions__pk=filters["contact_reference"])
     if "state" in filters:
         cases = cases.filter(commission_state=filters["state"])
     if term := filters.get("search"):
@@ -64,7 +65,7 @@ def filter_admin_worklist(cases, filters):
 
 
 def worklist_summary(filters):
-    cases = filter_parties(Consumption.objects.filter(collaborator__isnull=False), filters)
+    cases = filter_parties(ConsumptionCase.objects.filter(collaborator__isnull=False), filters)
     totals = cases.aggregate(
         unreported_count=Count("pk", filter=UNREPORTED),
         unreported_amount=Sum("commission__approval__amount", filter=UNREPORTED, default=Decimal("0.00")),

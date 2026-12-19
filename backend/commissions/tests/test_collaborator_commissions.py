@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from commissions.models import Commission, CommissionEvent, CommissionState
 from commissions.services import record_referral
-from credits.models import Consumption
+from consumptions.tests.factories import legacy_credit
 from providers.models import Provider
 from referrals.models import CollaboratorProfile
 
@@ -26,7 +26,7 @@ def history():
         tourist = User.objects.create_user(
             f"tourist-{uuid.uuid4().hex}@example.test", email_verified=True,
         )
-        item = Consumption.objects.create(
+        item = legacy_credit(
             tourist=tourist, provider=provider, collaborator=owner,
             benefit_id=uuid.uuid4() if title else None, benefit_title=title, benefit_demo=demo, award=0, rule_snapshot={},
         )
@@ -37,7 +37,7 @@ def history():
     historical = consume(profile, title="", with_commission=False)
     pending = consume(profile, title="Oferta histórica", with_commission=False)
     consume(other_profile, title="Privado ajeno")
-    commission = Commission.objects.create(consumption=pending, verified_rate="7.00", verified_source="BENEFIT")
+    commission = Commission.objects.create(case_id=pending.pk, verified_rate="7.00", verified_source="BENEFIT")
     declared = CommissionEvent.objects.create(
         commission=commission, actor=collaborator, actor_name="Prestador", kind="DECLARED",
         created_at=datetime.now(UTC), outcome="CONSUMED", amount="100.00",
@@ -74,7 +74,7 @@ def test_collaborator_history_is_scoped_and_contains_only_read_fields(history):
     assert first == {
         "id": str(pending.pk), "created_at": first["created_at"], "provider_name": "Negocio de prueba",
         "benefit_title": "Oferta histórica", "state": "TO_PAY", "rate": "7.00",
-        "approved_amount": "7.00", "payment_reported": True,
+        "approved_amount": "7.00", "payment_reported": True, "rate_fixed_at_origin": False,
         "unread_count": 0, "can_message": True,
     }
     assert "cliente" not in str(response.data).lower()

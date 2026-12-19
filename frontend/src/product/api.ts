@@ -1,10 +1,12 @@
-export type User = { id: number; email: string; role: 'TOURIST' | 'COLLABORATOR' | 'PROVIDER' | 'ADMIN'; email_verified: boolean }
+export type User = { id: number; email: string; role: 'TOURIST' | 'COLLABORATOR' | 'PROVIDER' | 'ADMIN'; email_verified: boolean; commercial_consumptions_mode?: 'LEGACY' | 'ACTIVE' | 'PAUSED' }
 export type Folder = { collaborator_id: string; granted_at: string }
-export type Provider = { id: string; slug: string; name: string; category: string; description: string; address: string; hours: string; contact: string; map_url: string; website: string; image_url: string | null; status: string; demo: boolean }
+export type Provider = { id: string; slug: string; name: string; category: string; description: string; address: string; hours: string; contact: string; contact_whatsapp?: string; contact_email?: string; contact_version?: string; map_url: string; website: string; image_url: string | null; status: string; demo: boolean }
 export type Benefit = { id: string; title: string; description: string; conditions: string; valid_from: string | null; valid_until: string | null; image_url: string | null; status: string; demo: boolean }
+export type PrivateBenefitDetail = Benefit & { provider?: Provider; contact_enabled?: boolean }
 // Nombre actual del comercio en lectura propia; puede faltar en respuestas anteriores.
 export type Consumption = { id: string; provider_id: string; provider_name?: string | null; collaborator_id: string | null; award: number; state: string; created_at: string }
-export type ConsumptionResult = Consumption & { balance: number }
+export type ConsumptionResult = Consumption & { balance: number; verification_id?: string; case_id?: string | null; repeat_visit?: boolean }
+export type VerificationResult = Omit<ConsumptionResult, 'id' | 'state' | 'verification_id' | 'case_id' | 'repeat_visit'> & { verification_id: string; case_id: string | null; repeat_visit: boolean }
 export type PersonalDetails = { first_name: string; last_name: string; complete: boolean }
 export const profilePath = '/api/v1/auth/profile/'
 export type Wallet = { balance: number; redemptions_frozen: boolean }
@@ -98,8 +100,8 @@ function readSessionIdentity(token: string): SessionIdentity | null {
 
 function endpoint(path: string) {
   const url = new URL(path, window.location.origin)
-  const consumptionV2 = ['/api/v2/consumptions/', '/api/v2/consumptions/options/'].includes(url.pathname)
-  if (url.origin !== window.location.origin || (!url.pathname.startsWith('/api/v1/') && !consumptionV2)) throw new Error('Ruta de API no autorizada')
+  const versionedConsumption = ['/api/v2/consumptions/', '/api/v2/consumptions/options/', '/api/v3/consumptions/contacts/', '/api/v3/consumptions/options/', '/api/v3/consumptions/verify/'].includes(url.pathname)
+  if (url.origin !== window.location.origin || (!url.pathname.startsWith('/api/v1/') && !versionedConsumption)) throw new Error('Ruta de API no autorizada')
   return url
 }
 async function jsonOrError(response: Response) {

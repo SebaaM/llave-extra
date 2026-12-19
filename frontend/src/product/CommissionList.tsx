@@ -63,7 +63,7 @@ function CommissionAction({ detail, action, command }: { detail: Commission; act
     const body: Record<string, string | boolean | null> = { version: detail.version }
     for (const name of fields) {
       if (name === 'receipt_checked' || name === 'receipt_confirmed') body[name] = data.has(name)
-      else if (name === 'amount' && outcome === 'NOT_CONSUMED') body[name] = null
+      else if (name === 'amount' && action === 'declare' && outcome !== 'CONSUMED') body[name] = null
       else body[name] = String(data.get(name) ?? '').trim()
     }
     command.submit(path, body)
@@ -86,9 +86,9 @@ function CommissionAction({ detail, action, command }: { detail: Commission; act
                 {localDateTime(approval.created_at)} · {pesos.format(Number(approval.amount))}
               </option>)}
             </select> : name === 'outcome' ? <select name={name} value={outcome} onChange={event => setOutcome(event.target.value)} required {...props}>
-              <option value="">Elegí un resultado</option><option value="CONSUMED">Se concretó</option><option value="NOT_CONSUMED">No consumió</option>
+              <option value="">Elegí un resultado</option><option value="CONSUMED">Se concretó</option><option value="NOT_CONSUMED">No consumió</option><option value="NOT_RECEIVED">No fue recibido</option><option value="NO_RESPONSE">Sin respuesta</option>
             </select> : name === 'reason' ? <textarea name={name} required={action !== 'approve'} rows={2} {...props} />
-              : name === 'amount' ? <input name={name} inputMode="decimal" type="number" step="0.01" min="0" disabled={outcome === 'NOT_CONSUMED'} required={outcome !== 'NOT_CONSUMED'} key={outcome}
+              : name === 'amount' ? <input name={name} inputMode="decimal" type="number" step="0.01" min="0" disabled={action === 'declare' && outcome !== 'CONSUMED'} required={action !== 'declare' || outcome === 'CONSUMED'} key={outcome}
                 defaultValue={action === 'approve' ? detail.declaration?.amount ?? '' : action === 'report-payment' ? paymentApproval?.amount ?? '' : ''} {...props} />
                 : <input name={name} type={name === 'date' ? 'date' : 'text'} required {...props} />}
           </>}
@@ -106,7 +106,7 @@ function PaymentDate({ value }: { value: string }) {
 
 function EventFacts({ event, approval }: { event: CommissionEvent; approval?: CommissionEvent }) {
   return <div className="commission-event-facts">
-    {event.outcome && <span>{event.outcome === 'CONSUMED' ? 'Se concretó' : 'No consumió'}</span>}
+    {event.outcome && <span>{outcomeLabel(event.outcome)}</span>}
     {event.base_amount != null && <span>Base {pesos.format(Number(event.base_amount))}</span>}
     {event.rate != null && <span>Porcentaje {event.rate} %</span>}
     {event.amount != null && <span>Importe {pesos.format(Number(event.amount))}</span>}
@@ -168,10 +168,10 @@ export function CommissionFacts({ detail, comparePayment }: { detail: Commission
   const paymentApproval = detail.payment ? detail.events.find(event => event.id === detail.payment?.approval_id) : undefined
   const marked = comparePayment ? 'commission-different-amount' : undefined
   return <dl className="commission-facts">
-      <div><dt>Declaración</dt><dd>{detail.declaration ? (detail.declaration.outcome === 'CONSUMED' ? 'Se concretó' : 'No consumió') : 'Pendiente'}</dd></div>
+      <div><dt>Declaración</dt><dd>{detail.declaration ? (outcomeLabel(detail.declaration.outcome)) : 'Pendiente'}</dd></div>
       {detail.declaration?.amount != null && <div><dt>Importe declarado</dt><dd>{pesos.format(Number(detail.declaration.amount))}</dd></div>}
       {detail.approval && <div><dt>Base aprobada</dt><dd>{pesos.format(Number(detail.approval.base_amount))}</dd></div>}
-      <div><dt>{detail.approval ? 'Porcentaje aplicado' : detail.rate_fixed_at_validation ? 'Porcentaje fijado al validar' : 'Porcentaje vigente'}</dt><dd>{detail.approval ? `${detail.approval.rate} %` : detail.current_rate == null ? 'Sin configurar' : `${detail.current_rate} %`}</dd></div>
+      <div><dt>{detail.approval ? 'Porcentaje aplicado' : detail.rate_fixed_at_origin ? 'Porcentaje fijado al contactar' : detail.rate_fixed_at_validation ? 'Porcentaje fijado al validar' : 'Porcentaje vigente'}</dt><dd>{detail.approval ? `${detail.approval.rate} %` : detail.current_rate == null ? 'Sin configurar' : `${detail.current_rate} %`}</dd></div>
       {detail.approval && <div className={marked}><dt>Comisión aprobada</dt><dd>{pesos.format(Number(detail.approval.amount))}</dd></div>}
       {detail.payment && <>
         <div><dt>Fecha de transferencia</dt><dd><PaymentDate value={detail.payment.date} /></dd></div>
@@ -204,6 +204,7 @@ function CommissionDetail({ detail, command, loading }: {
   const action = actions.includes(selected as Action) ? selected as Action : actions.length === 1 ? actions[0] : ''
   return <>
     <CommissionFacts detail={detail} />
+    {Boolean(detail.contact_references?.length) && <p>Referencias de contacto: {detail.contact_references?.join(", ")}</p>}
     <CommissionHistory detail={detail} />
     {!loading && actions.length > 0 && <section className="commission-actions">
       <h3>Qué podés hacer</h3>
@@ -249,9 +250,14 @@ export function CommissionList({ scope, messageHref }: {
 
   function filter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const state = String(new FormData(event.currentTarget).get('state') ?? '')
+    const data = new FormData(event.currentTarget)
+    const state = String(data.get('state') ?? '')
+    const contact_reference = String(data.get('contact_reference') ?? '').trim()
+    const params = new URLSearchParams()
+    if (state) params.set('state', state)
+    if (contact_reference) params.set('contact_reference', contact_reference)
     setExpanded(null)
-    setView({ filters: state ? new URLSearchParams({ state }).toString() : '', page: 1 })
+    setView({ filters: params.toString(), page: 1 })
   }
   function goTo(page: number) {
     setExpanded(null)
@@ -263,6 +269,7 @@ export function CommissionList({ scope, messageHref }: {
       <label>Estado<select name="state"><option value="">Todos los estados</option>
         {Object.entries(stateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>
+      <label>Referencia de contacto<input name="contact_reference" type="text" /></label>
       <button type="submit" className="button button-dark">Filtrar</button>
     </form>
     <CommissionCommandFeedback command={command} />
@@ -275,7 +282,7 @@ export function CommissionList({ scope, messageHref }: {
         return <article className="commission-card" key={row.id}>
           <h2><button className="commission-summary" id={`${panelId}-toggle`} type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setExpanded(open ? null : row.id)}>
             <span className="commission-identification"><strong>{row.benefit_title || 'Beneficio no registrado'}</strong>
-              <span>Validado el <time dateTime={row.created_at}>{localDateTime(row.created_at)}</time></span>
+              <span>{row.rate_fixed_at_origin ? "Contactado el" : "Validado el"} <time dateTime={row.created_at}>{localDateTime(row.created_at)}</time></span>
               <span className="commission-folio">Folio {row.id}</span></span>
             <span className="commission-parties"><span>Colaborador <strong>{row.collaborator_name}</strong></span></span>
             <span className="commission-summary-state"><strong className={`commission-state state-${row.state.toLowerCase()}`}>{stateLabels[row.state]}{row.state === 'COMPLETED' && (!row.approval || Number(row.approval.amount) === 0) ? ' · Sin comisión' : ''}</strong>
@@ -298,4 +305,8 @@ export function CommissionList({ scope, messageHref }: {
       </nav>
     </>}
   </section>
+}
+
+function outcomeLabel(outcome: string) {
+  return ({ CONSUMED: "Se concretó", NOT_CONSUMED: "No consumió", NOT_RECEIVED: "No fue recibido", NO_RESPONSE: "Sin respuesta" } as Record<string, string>)[outcome]
 }

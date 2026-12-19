@@ -5,12 +5,13 @@ from .models import Benefit, Provider
 
 
 class PublicProviderSerializer(serializers.ModelSerializer):
+    contact_version = serializers.CharField(read_only=True)
     image_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Provider
         fields = (
-            "id", "slug", "name", "category", "description", "address", "hours", "contact",
+            "id", "slug", "name", "category", "description", "address", "hours", "contact", "contact_whatsapp", "contact_email", "contact_version",
             "map_url", "website", "demo", "image_url",
         )
 

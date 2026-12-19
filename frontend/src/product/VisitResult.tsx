@@ -5,10 +5,10 @@ export function VisitResult({ result }: { result: ConsumptionResult }) {
   const valid = result.state === 'VALID'
   return <section className={`client-visit-result${valid ? ' client-visit-result-valid' : ''}`} role="status" aria-live="polite">
     {valid ? <>
-      <div className="client-result-stamp" aria-hidden="true">✓</div>
-      <p className="eyebrow">UN NUEVO SELLO EN TU VIAJE</p><h2>Visita verificada</h2>
+      <div className={result.repeat_visit ? 'qr-symbol' : 'client-result-stamp'} aria-hidden="true">✓</div>
+      <p className="eyebrow">{result.repeat_visit ? 'VISITA REGISTRADA' : 'UN NUEVO SELLO EN TU VIAJE'}</p><h2>Visita verificada</h2>
       <p className="client-result-award">{result.award.toLocaleString('es-AR')} créditos acreditados</p>
-      {result.award === 0 && <p>Tu visita quedó registrada con una acreditación de 0 créditos.</p>}
+      {result.repeat_visit ? <p>Esta visita adicional quedó registrada sin créditos nuevos ni avance de Mi viaje.</p> : result.award === 0 && <p>Tu visita quedó registrada con una acreditación de 0 créditos.</p>}
       <dl><dt>Saldo confirmado</dt><dd>{result.balance.toLocaleString('es-AR')} créditos</dd></dl>
       {result.collaborator_id && <p>Folio de la visita <code>{result.id}</code></p>}
     </> : <>

@@ -14,6 +14,7 @@ type Item = {
   benefit_title: string | null
   state: string
   rate: string | null
+  rate_fixed_at_origin?: boolean
   approved_amount: string | null
   payment_reported: boolean
   unread_count?: number
@@ -41,7 +42,7 @@ export function CollaboratorCommissions() {
       {data.results.length === 0 ? <p>No hay consumos referidos en tu historial.</p> : <div className="commission-list">
         {data.results.map(item => <article className="commission-card collaborator-commission-row" key={item.id}>
           <div className="collaborator-commission-title"><strong>{item.benefit_title || 'Beneficio no registrado'}</strong><span>{item.provider_name}</span></div>
-          <div className="collaborator-commission-meta"><span>Validado el <time dateTime={item.created_at}>{localDateTime(item.created_at)}</time></span>
+          <div className="collaborator-commission-meta"><span>{item.rate_fixed_at_origin ? "Contactado el" : "Validado el"} <time dateTime={item.created_at}>{localDateTime(item.created_at)}</time></span>
             <strong className={`commission-state state-${item.state.toLowerCase()}`}>{item.state === 'TO_PAY' && item.approved_amount == null ? 'Pendiente de aprobación' : labels[item.state] || item.state}</strong></div>
           <dl className="commission-facts">
             <div><dt>Comisión aprobada</dt><dd>{item.approved_amount == null ? 'Aún sin aprobar' : pesos.format(Number(item.approved_amount))}</dd></div>

@@ -14,6 +14,8 @@ from accounts.models import User
 from analytics.periods import ANALYTICS_TIMEZONE
 from commissions.models import Commission, CommissionCommand, CommissionEvent, CommissionFollowUp
 from commissions.services import record_referral
+from consumptions.models import ConsumptionCase
+from consumptions.tests.factories import legacy_credit
 from credits.models import Consumption
 from credits.services import annul_consumption
 from providers.models import Provider, ProviderMembership
@@ -47,7 +49,7 @@ def network():
 def referred(network, *, tourist=None, provider=None, benefit=True, demo=False, referred=True):
     _, existing_tourist, profile, existing_provider, _ = network
     with transaction.atomic():
-        consumption = Consumption.objects.create(
+        consumption = legacy_credit(
             tourist=tourist or existing_tourist, provider=provider or existing_provider,
             collaborator=profile if referred else None, benefit_id=uuid.uuid4() if benefit else None,
             benefit_title="Beneficio guardado" if benefit else "", benefit_demo=demo, award=0, rule_snapshot={},
@@ -344,6 +346,7 @@ def test_annulment_wins_against_stale_approval_on_the_same_consumption(network):
     with ThreadPoolExecutor(max_workers=1) as pool:
         with transaction.atomic():
             Consumption.objects.select_for_update().get(pk=case.pk)
+            ConsumptionCase.objects.select_for_update().get(pk=case.pk)
             future = pool.submit(approve)
             _wait_for_lock(worker_pid.get(timeout=8))
             annul_consumption(case.pk, admin, "Anulación concurrente")
@@ -480,3 +483,14 @@ def test_late_evidence_after_another_approval_was_reconciled(network):
     assert opening.basis_id == evidence.pk
     assert command(a, ADMIN, case, "close-incident", reason="Se verificó la evidencia tardía").status_code == 200
     assert commission.events.filter(kind="INCIDENT_CLOSED").latest("id").basis_id == opening.pk
+
+def test_legacy_annulled_credit_excluded_from_payable_even_with_stale_commission(network):
+    admin, *_ = network
+    case = referred(network)
+    a, _ = prepare(network, case)
+    assert a.get(ADMIN + "summary/").data["unreported"]["count"] == 1
+    # Represent previously inconsistent historical data without invoking normal annulment.
+    Consumption.objects.filter(pk=case.pk).update(
+        state="ANNULLED", annulled_at=timezone.now(), annulled_by=admin, annul_reason="Dato antiguo",
+    )
+    assert a.get(ADMIN + "summary/").data["unreported"]["count"] == 0

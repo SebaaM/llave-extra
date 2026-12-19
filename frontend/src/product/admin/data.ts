@@ -15,7 +15,7 @@ const media: Field = { name: 'image', label: 'Imagen', help: 'La vista previa mu
 const providerFields: Field[] = [
   { name: 'slug', label: 'Identificador para la URL', help: 'Usá un identificador breve y reconocible. Se usa en el enlace público del negocio.', required: true }, { name: 'name', label: 'Nombre', required: true },
   { name: 'category', label: 'Categoría', required: true }, { name: 'description', label: 'Descripción', kind: 'textarea' },
-  { name: 'address', label: 'Dirección' }, { name: 'hours', label: 'Horarios' }, { name: 'contact', label: 'Contacto' },
+  { name: 'address', label: 'Dirección' }, { name: 'hours', label: 'Horarios' }, { name: 'contact', label: 'Contacto' }, { name: 'contact_whatsapp', label: 'WhatsApp (número internacional)', help: 'Incluí el signo + y el código de país, sin espacios.' }, { name: 'contact_email', label: 'Correo electrónico de contacto', kind: 'email' },
   { name: 'latitude', label: 'Latitud', kind: 'coordinate', help: 'Ingresá un valor entre −90 y 90 en grados decimales. Completá también la longitud.' },
   { name: 'longitude', label: 'Longitud', kind: 'coordinate', help: 'Ingresá un valor entre −180 y 180 en grados decimales. Completá también la latitud.' },
   { name: 'map_url', label: 'Enlace al mapa', kind: 'url' }, { name: 'website', label: 'Sitio web', kind: 'url' }, media,
@@ -96,6 +96,7 @@ const auditActions: Record<string, string> = {
   'orders.prepare': 'Pedido preparado', 'orders.deliver': 'Pedido entregado', 'orders.refund': 'Reintegro solicitado',
   'cancellations.approve': 'Cancelación aprobada', 'cancellations.reject': 'Cancelación rechazada',
   'payment-operations.retry': 'Operación de pago reprogramada', 'credit-rules.remove': 'Regla de créditos eliminada',
+  'benefit-commercial-policy.update': 'Política comercial del beneficio actualizada',
   'benefit-commission-rate.update': 'Porcentaje de comisión del beneficio actualizado',
   'commissions.message': 'Mensaje de comisión registrado',
   'commissions.follow-up': 'Seguimiento interno actualizado',
