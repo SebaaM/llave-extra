@@ -157,12 +157,17 @@ def test_concurrent_renewals_one_period_per_command(network):
     with ThreadPoolExecutor(max_workers=2) as executor:
         assert sorted(executor.map(send, range(2))) == [201, 409]
     first = NetworkEnrollmentPeriod.objects.get()
+    summary = enrollment_data(provider)
+    assert summary["next_expires_on"] == summary["renewal_starts_on"] == str(first.ends_on)
     renewal = command(client, root, {
         **body, "version": enrollment_data(provider)["version"], "reference": "renovacion",
     }, "renew")
     assert renewal.status_code == 201, renewal.data
     assert renewal.data["starts_on"] == str(first.ends_on)
     assert NetworkEnrollmentPeriod.objects.count() == 2
+    summary = enrollment_data(provider)
+    assert summary["next_expires_on"] == str(first.ends_on)
+    assert summary["renewal_starts_on"] == renewal.data["ends_on"]
 
 
 def test_period_invalid_financial_snapshot_rejected(network):

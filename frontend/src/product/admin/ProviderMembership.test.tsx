@@ -6,7 +6,7 @@ import { ProviderMembershipDetail } from './ProviderMembershipDetail'
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
 const enrollment = { provider_name: 'Comercio de prueba', version: 'enrollment-v1', enforced: false, eligible: true,
-  accepted: false, current: null, periods: [], terms: { id: 'terms-1', version: 'v1', text: 'Condición sintética.', published_at: '2026-12-17' } }
+  accepted: false, current: null, next_expires_on: null, renewal_starts_on: null, periods: [], terms: { id: 'terms-1', version: 'v1', text: 'Condición sintética.', published_at: '2026-12-17' } }
 
 beforeEach(() => { invalidatePrivateState(); setAccessToken('test-owner') })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
@@ -103,4 +103,26 @@ it('recarga la versión tras un 409 y exige un consentimiento nuevo', async () =
   await screen.findByText('Condiciones aceptadas.')
   expect(requests[1].key).not.toBe(requests[0].key)
   expect(requests[1].body).toEqual({ terms_id: 'terms-2', accepted: true })
+})
+
+it('muestra vencimiento y fecha efectiva de una renovación anticipada', async () => {
+  const requests: Record<string, string>[] = []
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      requests.push(JSON.parse(String(init.body)))
+      return json({})
+    }
+    if (String(input).includes('network-plans')) return json({ results: [{ id: 'plan-1', name: 'Mensual', price: '100.00', months: 1, active: true, version: 'plan-v1' }] })
+    return json({ ...enrollment, next_expires_on: '2027-01-17', renewal_starts_on: '2027-02-17' })
+  }))
+  render(<ProviderMembershipDetail providerId="provider-1" />)
+  expect(await screen.findByText(/Modo preparación: todavía no se exige adhesión/)).toBeTruthy()
+  expect(screen.getByText(/Próximo vencimiento: 2027-01-17/)).toBeTruthy()
+  const start = screen.getByLabelText('Inicio efectivo de la renovación') as HTMLInputElement
+  expect(start.readOnly).toBe(true)
+  expect(start.value).toBe('2027-02-17')
+  fireEvent.change(screen.getByLabelText('Fecha de cobro'), { target: { value: '2026-12-17' } })
+  fireEvent.change(screen.getByLabelText('Referencia de cobro'), { target: { value: 'renovacion-sintetica' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar cobro' }))
+  await waitFor(() => expect(requests[0]?.starts_on).toBe('2027-02-17'))
 })

@@ -20,7 +20,8 @@ export function ProviderMembershipDetail({ providerId }: { providerId: string })
     <ProductLink href={`/gestion/prestadores/${providerId}`}>Volver al negocio</ProductLink>
     <h2>{enrollment.provider_name}</h2>
     <p>{enrollment.current ? `Plan vigente: ${enrollment.current.plan_name} hasta ${enrollment.current.ends_on} (exclusivo)` : 'Sin período vigente'}</p>
-    <p>{enrollment.accepted ? 'Condiciones aceptadas' : 'Aceptación pendiente'} · {enrollment.eligible ? 'Adhesión habilitada' : 'Adhesión no habilitada'}</p>
+    <p>{enrollment.accepted ? 'Condiciones aceptadas' : 'Aceptación pendiente'} · {!enrollment.enforced ? 'Modo preparación: todavía no se exige adhesión' : enrollment.eligible ? 'Adhesión habilitada' : 'Adhesión no habilitada'}</p>
+    <p>Próximo vencimiento: {enrollment.next_expires_on ?? 'sin períodos futuros'} {enrollment.next_expires_on && '(fin exclusivo)'}</p>
     <h3>Historial de períodos</h3>
     <ul>{enrollment.periods.map(period => <li key={period.id}>{period.plan_name} · {period.starts_on} a {period.ends_on} · ARS {period.price} · Cobrado el {period.paid_on} · {period.reference}</li>)}</ul>
     <form onSubmit={event => {
@@ -33,10 +34,10 @@ export function ProviderMembershipDetail({ providerId }: { providerId: string })
       <fieldset disabled={command.busy || !!command.pending || !plans.length}>
         <legend>Registrar cobro manual</legend>
         <label>Plan <select name="plan_id" required>{plans.map(plan => <option key={plan.id} value={plan.id}>{plan.name} · ARS {plan.price}</option>)}</select></label>
-        <label>Inicio contratado <input name="starts_on" type="date" required /></label>
+        {enrollment.renewal_starts_on ? <label>Inicio efectivo de la renovación <input name="starts_on" type="date" readOnly value={enrollment.renewal_starts_on} /></label> : <label>Inicio contratado <input name="starts_on" type="date" required /></label>}
         <label>Fecha de cobro <input name="paid_on" type="date" required /></label>
         <label>Referencia de cobro <input name="reference" required maxLength={160} /></label>
-        <p>Si existe cobertura contratada vigente, la renovación comienza al terminar esa cobertura.</p>
+        {enrollment.renewal_starts_on && <p>La renovación comienza al terminar la última cobertura contratada.</p>}
         <button className="button button-dark">Registrar cobro</button>
       </fieldset>
     </form>

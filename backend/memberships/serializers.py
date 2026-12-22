@@ -93,6 +93,8 @@ class EnrollmentRead(serializers.Serializer):
     terms = TermsRead(allow_null=True)
     accepted = serializers.BooleanField()
     current = PeriodRead(allow_null=True)
+    next_expires_on = serializers.DateField(allow_null=True)
+    renewal_starts_on = serializers.DateField(allow_null=True)
     periods = PeriodRead(many=True)
 
 

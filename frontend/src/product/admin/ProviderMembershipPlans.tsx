@@ -8,7 +8,7 @@ import { useAdhesionCommand } from './useAdhesionCommand'
 export type Plan = { id: string; name: string; months: number; price: string; active: boolean; version: string }
 export type Terms = { id: string; version: string; text: string; published_at: string | null }
 type Period = { id: string; plan_name: string; starts_on: string; ends_on: string; price: string; paid_on: string; reference: string }
-export type Enrollment = { provider_name: string; version: string; enforced: boolean; eligible: boolean; accepted: boolean; terms: Terms | null; current: Period | null; periods: Period[] }
+export type Enrollment = { provider_name: string; version: string; enforced: boolean; eligible: boolean; accepted: boolean; terms: Terms | null; current: Period | null; next_expires_on: string | null; renewal_starts_on: string | null; periods: Period[] }
 type Policy = { enforced: boolean; terms: Terms | null; target_terms: Terms | null; excluded: { id: string; name: string }[]; published_providers: { id: string; name: string }[]; version: string }
 
 export function ProviderMembershipPlans() {

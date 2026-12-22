@@ -59,6 +59,7 @@ def enrollment_data(provider):
     ).exists())
     today = timezone.localdate()
     current = next((period for period in periods if period.starts_on <= today < period.ends_on), None)
+    future_ends = [period.ends_on for period in periods if period.ends_on > today]
     version = signed_digest("network-enrollment", {
         "provider": str(provider.pk), "periods": [period_data(period) for period in periods],
         "policy": resource_version(policy) if policy else None, "accepted": accepted, "date": today,
@@ -67,6 +68,8 @@ def enrollment_data(provider):
             "enforced": bool(policy and policy.enforced), "eligible": effective_network_enrollment(provider.pk),
             "terms": terms_data(policy.terms if policy else None), "accepted": accepted,
             "current": period_data(current) if current else None,
+            "next_expires_on": str(min(future_ends)) if future_ends else None,
+            "renewal_starts_on": str(max(future_ends)) if future_ends else None,
             "periods": [period_data(period) for period in periods]}
 
 
