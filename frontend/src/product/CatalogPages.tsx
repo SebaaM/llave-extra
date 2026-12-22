@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { useEffect, useMemo, useState } from 'react'
-import { ApiError } from './api'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { api, ApiError } from './api'
 import { ButtonLink } from './Layout'
 import { ProductLink } from './navigation'
 import { navigate } from './navigate'
@@ -135,7 +135,7 @@ function CopyAddress({ address }: { address: string }) {
   return <div className="client-copy-address"><p className="client-address">{address}</p><button type="button" disabled={copying} onClick={() => void copy()}>{copying ? 'Copiando…' : 'Copiar dirección'}</button><p role="status" aria-live="polite">{result}</p></div>
 }
 
-export function BenefitDetail({ id }: { id: string }) {
+export function BenefitDetail({ id, tourist = false }: { id: string; tourist?: boolean }) {
   const [state, setState] = useState<{ key: object | null; benefit: PublicBenefit | null; disabled: boolean; error: string }>({ key: null, benefit: null, disabled: false, error: '' })
   const [revision, setRevision] = useState(0)
   const key = useMemo(() => ({ id, revision }), [id, revision])
@@ -159,6 +159,12 @@ export function BenefitDetail({ id }: { id: string }) {
   }, [])
   const current = state.key === key ? state : { benefit: null, disabled: false, error: '' }
   const benefit = current.benefit
+  const recorded = useRef<string | null>(null)
+  useEffect(() => {
+    if (!benefit || recorded.current === benefit.id) return
+    recorded.current = benefit.id
+    void api("/api/v3/consumptions/activity/view/", { method: "POST", auth: tourist, body: { event_key: crypto.randomUUID(), benefit_id: benefit.id } }).catch(() => {})
+  }, [benefit, tourist])
   return <main id="contenido" className="catalog-page client-catalog-page"><div className="content-width">
     <ProductLink className="back-link" href="/beneficios">← Volver a beneficios</ProductLink>
     {state.key !== key && <p role="status">Consultando beneficio…</p>}

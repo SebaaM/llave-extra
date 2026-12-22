@@ -4,7 +4,7 @@ from math import ceil
 from django.db.models import Count
 from django.db.models.functions import TruncDate
 
-from credits.models import Consumption
+from consumptions.models import VisitVerification
 from referrals.models import FolderAccess
 
 from .periods import ANALYTICS_TIMEZONE, BUSINESSES_PAGE_SIZE
@@ -29,11 +29,11 @@ def attributed_visit_report(period, *, collaborator_id=None, page=1, include_ser
         raise ValueError("El parámetro page debe ser un entero positivo.")
 
     accesses = FolderAccess.objects.filter(**period.datetime_filters())
-    visits = Consumption.objects.filter(
+    visits = VisitVerification.objects.filter(
         **period.datetime_filters(),
-        state=Consumption.State.VALID,
+        annulled_at__isnull=True,
         collaborator__isnull=False,
-        benefit_demo=False,
+        demo=False,
         provider__demo=False,
     )
     if collaborator_id is not None:

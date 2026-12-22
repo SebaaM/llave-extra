@@ -8,7 +8,6 @@ DEBUG = False
 BANK_DETAILS_ENCRYPTION_KEY = os.environ.get("BANK_DETAILS_ENCRYPTION_KEY", "")
 REQUIRE_REFERRED_BENEFIT = os.environ.get("REQUIRE_REFERRED_BENEFIT", "true").strip().lower() != "false"
 ALLOWED_HOSTS = [host for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if host]
-COMMERCIAL_CONSUMPTIONS_MODE = "LEGACY"
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
@@ -56,6 +55,9 @@ REST_FRAMEWORK = {
 SPECTACULAR_SETTINGS = {
     "TITLE": "Llave Extra API", "DESCRIPTION": "API versionada de Llave Extra.", "VERSION": "1.0.0",
     "ENUM_NAME_OVERRIDES": {
+        "CommercialModeEnum": ["LEGACY", "ACTIVE", "PAUSED"],
+        "CommercialModeTransitionEnum": ["ACTIVE", "PAUSED"],
+        "OrderModeEnum": "shop.models.Order.Mode",
         "CommissionStateEnum": "commissions.models.CommissionState",
         "MilestoneJobStatusEnum": "credits.models.MilestoneJob.Status",
         "MilestoneProgressStatusEnum": ["upcoming", "pending", "awarded", "review"],
@@ -79,6 +81,8 @@ def positive_env(name: str, default: int) -> int:
 
 
 RATE_LIMITS = {
+    "activity_view": (positive_env("RATE_ACTIVITY_VIEW_MAX", 120), 300),
+    "activity_scan": (positive_env("RATE_ACTIVITY_SCAN_MAX", 30), 300),
     "register": (positive_env("RATE_REGISTER_MAX", 10), positive_env("RATE_REGISTER_WINDOW", 300)),
     "login": (positive_env("RATE_LOGIN_MAX", 10), positive_env("RATE_LOGIN_WINDOW", 300)),
     "reset": (positive_env("RATE_RESET_MAX", 5), positive_env("RATE_RESET_WINDOW", 3600)),

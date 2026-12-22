@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from commissions.models import Commission, CommissionEvent, CommissionState
+from consumptions.models import VisitVerification
 from consumptions.tests.factories import legacy_credit
 from credits.models import Consumption
 from providers.models import Benefit, FolderBenefit, Provider, Publication
@@ -194,7 +195,7 @@ def test_report_totals_and_businesses_share_one_postgres_snapshot(collaborator_a
         nonlocal inserted
         result = execute(sql, params, many, context)
         lowered_sql = sql.lower()
-        if not inserted and Consumption._meta.db_table.lower() in lowered_sql and "count(" in lowered_sql:
+        if not inserted and VisitVerification._meta.db_table.lower() in lowered_sql and "count(" in lowered_sql:
             inserted = True
             create_visit("analytics-snapshot-between-reads", provider, collaborator=profile, benefit=benefit)
         return result
@@ -299,4 +300,4 @@ def test_page_offset_beyond_postgres_bigint_is_rejected_before_report_query(coll
         response = client.get(VISITS_URL, {**PERIOD, "page": "99999999999999999999"})
 
     assert response.status_code == 400
-    assert not any(Consumption._meta.db_table.lower() in query["sql"].lower() for query in queries.captured_queries)
+    assert not any(VisitVerification._meta.db_table.lower() in query["sql"].lower() for query in queries.captured_queries)

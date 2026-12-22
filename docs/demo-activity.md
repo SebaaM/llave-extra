@@ -79,3 +79,7 @@ docker compose -p llaveextra-demo exec -e SHOP_PAYMENT_PROVIDER=fake backend pyt
 ```
 
 Las rutas personalizadas deben permanecer ignoradas; `docs/activity-demo*.local.json` está excluido. Una colisión de cuenta/ID ajeno o un archivo de otra base detiene la carga sin sobrescribirlos. Si se pierde el archivo de una carga existente, restaurarlo: no se rotan contraseñas automáticamente.
+
+## Extensión de actividad T6
+
+La carga manual conserva las claves y el archivo privado de la demo anterior. Un checkpoint por Cliente permite registrar aperturas QR, escaneos y vistas privadas con UUID deterministas por evento. Con el circuito aún en LEGACY no se agregan visitas repetidas. Después del corte, el siguiente comando manual agrega a los Clientes demo elegibles una visita adicional de un negocio previamente acreditado, sin afectar saldo, hitos ni stock, usando un checkpoint separado. Los nuevos Clientes demo usan el servicio compatible con el modo persistido. No se genera ni liquida una comisión real, ni se modifica el modo o la configuración del catálogo. Las fichas de ventas comerciales positivas y sus pagos se ensayan con datos sintéticos dentro de las pruebas del laboratorio.

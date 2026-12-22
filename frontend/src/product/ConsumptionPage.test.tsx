@@ -8,9 +8,10 @@ import type { QrContext } from './qr-context'
 import { useVisitCommand } from './useVisitCommand'
 
 vi.mock('./api', async importOriginal => ({ ...await importOriginal<typeof import('./api')>(), api: (path: string, options?: Parameters<typeof api>[1]) =>
-  (path.endsWith('/options/') ? optionsRequest : request)(path, options) }))
+  (path.endsWith('/options/') ? optionsRequest : path.endsWith('/activity/scan/') ? scanRequest : request)(path, options) }))
 const request = vi.fn<typeof api>()
 const optionsRequest = vi.fn<typeof api>()
+const scanRequest = vi.fn<typeof api>()
 const result = { id: 'visit', provider_id: 'provider', collaborator_id: null, award: 450, balance: 1700, state: 'VALID', created_at: '2026-10-28T12:00:00Z' }
 const direct: QrContext = { owner: 1, version: 1, revision: 1, status: 'none', collaborator: null, page: null, pageNumber: 1, error: '', missing: [] }
 const referred: QrContext = { ...direct, status: 'ready', collaborator: { id: 'folder-a', name: 'Ana' } }
@@ -22,6 +23,7 @@ function setup(context = direct) {
   return { ...view, props, onComplete, onReferenceDenied }
 }
 beforeEach(() => {
+  scanRequest.mockReset().mockResolvedValue(undefined)
   request.mockReset(); optionsRequest.mockReset().mockResolvedValue({ benefits: [{ id: 'benefit-a', title: 'Oferta de prueba' }] })
   setConsumptionToken('synthetic-qr')
 })

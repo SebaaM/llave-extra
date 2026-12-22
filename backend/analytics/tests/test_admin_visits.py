@@ -11,6 +11,7 @@ from accounts.models import User
 from accounts.security import issue_session
 from administration.models import AdminAudit
 from analytics.periods import AnalyticsPeriod, parse_period
+from consumptions.tests.factories import legacy_credit
 from credits.models import Consumption
 from providers.models import Benefit, DemoSeedState, Provider
 from referrals.models import CollaboratorProfile, FolderAccess
@@ -83,7 +84,7 @@ def create_consumption(
             annul_reason="Prueba de anulación",
         )
     with patch("django.utils.timezone.now", return_value=created_at):
-        return Consumption.objects.create(**values)
+        return legacy_credit(**values)
 
 
 @pytest.mark.django_db

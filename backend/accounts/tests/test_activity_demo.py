@@ -13,6 +13,7 @@ from accounts.demo_activity import activity
 from accounts.demo_activity.catalog import PREFIX, email, identity
 from accounts.management.commands.seed_activity_demo import LOCK_ID
 from accounts.models import User
+from consumptions.models import BenefitInteraction, CommercialMode, VisitVerification
 from credits.models import AdjustmentCase, Consumption, Wallet, WalletEntry
 from providers.models import CatalogConfig, DemoSeedState, Provider
 from referrals.models import CollaboratorProfile
@@ -69,6 +70,9 @@ def test_demo_populates_backoffice_and_financial_states_without_external_http(de
     assert CollaboratorProfile.objects.count() == 10
     assert Product.objects.count() == 12
     assert Consumption.objects.count() > 150
+    assert VisitVerification.objects.count() == Consumption.objects.count()
+    assert BenefitInteraction.objects.filter(kind="COLLABORATOR_QR_OPEN").exists()
+    assert BenefitInteraction.objects.filter(kind="PROVIDER_QR_SCAN", demo=True).exists()
     assert Consumption.objects.filter(collaborator__isnull=True).exists()
     assert Consumption.objects.filter(collaborator__isnull=False).exists()
     assert Consumption.objects.filter(state="ANNULLED").exists()
@@ -292,4 +296,29 @@ def test_default_volume_and_repeat_are_financially_consistent(demo):
     before = snapshot()
     call_command("seed_activity_demo", stdout=StringIO())
     assert snapshot() == before
+    assert_accounting()
+
+
+def test_extends_activity_after_cut_without_duplicate_credits(demo):
+    load(20)
+    before = snapshot()
+    previous_events = BenefitInteraction.objects.count()
+    state = CommercialMode.objects.create(mode="ACTIVE")
+    load(20)
+    assert VisitVerification.objects.filter(repeat_visit=True, demo=True).exists()
+    assert snapshot() == before
+    repeated = VisitVerification.objects.count()
+    load(20)
+    assert VisitVerification.objects.count() == repeated
+    assert BenefitInteraction.objects.count() == previous_events
+    assert snapshot() == before
+    assert CommercialMode.objects.get(pk=1).revision == state.revision
+    CommercialMode.objects.filter(pk=1).update(mode="PAUSED")
+    load(20)
+    assert snapshot() == before
+    historical = set(Consumption.objects.values_list("pk", flat=True))
+    load(24)
+    assert historical < set(Consumption.objects.values_list("pk", flat=True))
+    assert CommercialMode.objects.get(pk=1).mode == "PAUSED"
+    assert CommercialMode.objects.get(pk=1).revision == state.revision
     assert_accounting()

@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User as CurrentUser
 from commissions.services import digest
+from credits.services import _fingerprint
 
 
 @pytest.mark.django_db(transaction=True)
@@ -15,9 +16,7 @@ def test_backfill_keeps_historical_identity():
     executor = MigrationExecutor(connection)
     latest = executor.loader.graph.leaf_nodes()
     without_cases = [node for node in latest if node[0] not in ("consumptions", "commissions")]
-    after = without_cases + [
-        ("commissions", "0010_commissionmessageseen"), ("consumptions", "0004_visit_history"),
-    ]
+    after = latest
     without_cases.append(("commissions", "0006_alter_benefitcommissionrule_version"))
     before = without_cases + [("consumptions", None)]
     executor.migrate(before)
@@ -41,12 +40,26 @@ def test_backfill_keeps_historical_identity():
             item = Consumption.objects.create(
                 tourist=tourist, provider=provider, collaborator=profile if referred else None,
                 benefit_id=uuid.uuid4() if benefit else None, benefit_title="Histórico" if benefit else "",
-                benefit_demo=demo, award=0, rule_snapshot={},
+                benefit_demo=demo, award=100 if i == 0 else 0, rule_snapshot={},
                 **({"state": "ANNULLED", "annulled_at": timezone.now(), "annulled_by": admin,
                     "annul_reason": "Histórico anulado"} if annulled else {}),
             )
             if referred:
                 expected.append(item)
+        wallet = old.get_model("credits", "Wallet").objects.create(tourist=tourist, balance=100)
+        entry = old.get_model("credits", "WalletEntry").objects.create(
+            wallet=wallet, kind="EARN", delta=100, reference=f"consumption:{expected[0].pk}:earn",
+        )
+        credit_body = {"folder_id": str(profile.pk), "benefit_id": str(expected[0].benefit_id),
+                       "qr_token": "historical-qr", "pin": "123456"}
+        credit_response = {"id": str(expected[0].pk), "provider_id": str(expected[0].provider_id),
+                           "collaborator_id": str(profile.pk), "award": 100, "balance": 100,
+                           "state": "VALID", "created_at": expected[0].created_at.isoformat()}
+        old.get_model("credits", "ConsumptionIdempotency").objects.create(
+            actor=tourist, operation="consume", key="historical-credit",
+            fingerprint=_fingerprint(credit_body["folder_id"], credit_body["qr_token"], credit_body["pin"], credit_body["benefit_id"]),
+            status_code=201, response=credit_response,
+        )
         Commission = old.get_model("commissions", "Commission")
         Event = old.get_model("commissions", "CommissionEvent")
         Command = old.get_model("commissions", "CommissionCommand")
@@ -146,5 +159,15 @@ def test_backfill_keeps_historical_identity():
         assert migrated_delivery.message_id == message.pk and migrated_delivery.state == "PENDING"
         assert not new.get_model("consumptions", "CaseEvent").objects.exists()
         assert not new.get_model("consumptions", "ContactInteraction").objects.exists()
+        assert not new.get_model("consumptions", "BenefitInteraction").objects.exists()
+        assert not new.get_model("consumptions", "CommercialMode").objects.exists()
+        assert new.get_model("credits", "Wallet").objects.get(pk=wallet.pk).balance == 100
+        assert new.get_model("credits", "WalletEntry").objects.get(pk=entry.pk).delta == 100
+        assert api.get("/api/v1/admin/analytics/benefit-activity/").data["totals"]["verified_visits"] == 3
+        tourist_api = APIClient()
+        tourist_api.force_authenticate(CurrentUser.objects.get(pk=tourist.pk))
+        credit_replay = tourist_api.post("/api/v2/consumptions/", credit_body, format="json",
+                                         HTTP_IDEMPOTENCY_KEY="historical-credit")
+        assert credit_replay.status_code == 201 and credit_replay.data == credit_response
     finally:
         MigrationExecutor(connection).migrate(latest)

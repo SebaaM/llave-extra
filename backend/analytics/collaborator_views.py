@@ -25,7 +25,7 @@ from analytics.visit_series import (
     preceding_period,
     visit_series,
 )
-from credits.models import Consumption
+from consumptions.models import VisitVerification
 from providers.access import selected_providers
 from providers.models import DemoSeedState
 from referrals.models import CollaboratorProfile, FolderAccess
@@ -84,10 +84,10 @@ def collaborator_visit_report(profile, period, *, page, today=None):
     if offset > POSTGRES_BIGINT_MAX:
         raise ValueError("El parámetro page excede el límite de paginación.")
     visible_provider_ids = selected_providers(profile.pk).order_by().values("pk")
-    scoped_visits = exclude_activity_demo_tourists(Consumption.objects.filter(
+    scoped_visits = exclude_activity_demo_tourists(VisitVerification.objects.filter(
         collaborator_id=profile.pk,
-        state=Consumption.State.VALID,
-        benefit_demo=False,
+        annulled_at__isnull=True,
+        demo=False,
         provider__demo=False,
     ))
     visits = scoped_visits.filter(**period.datetime_filters())

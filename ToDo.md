@@ -150,7 +150,8 @@
 
 - [x] T1: configurar canales explícitos del Prestador y política administrativa de elegibilidad/tasa comercial, compatible con la tasa anterior.
 - [x] T2: preparar ficha comercial, migración histórica, contactos idempotentes y detalle privado de beneficio con entrada comercial desactivada.
-- [ ] Completar métricas, QA de integración y activación T6 según el [plan](docs/superpowers/plans/2026-12-17-nuevo-circuito-consumos-comisiones.md).
+- [x] T6: registrar actividad comercial, informe de visitas y comercios, alerta de visitas adicionales y modo persistido monotónico.
+- [ ] Completar QA integrado en navegador, revisión independiente y corte operativo autorizado de T6 según el [plan](docs/superpowers/plans/2026-12-17-nuevo-circuito-consumos-comisiones.md).
 
 
 - [x] T3: comisión sobre ficha comercial y declaración remota implementadas en preparación; mantener LEGACY hasta integración. T4 incorpora verificación física independiente.

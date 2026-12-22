@@ -83,3 +83,27 @@ it('muestra cinco comercios de la primera página y enlaza el período del resul
   await act(async () => { releaseOld?.() })
   expect(screen.queryByText('97')).toBeNull()
 })
+
+
+it('muestra visitas adicionales del período y enlaza su desglose sin inferir residencia', async () => {
+  const requests: URLSearchParams[] = []
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input), 'http://localhost')
+    if (url.pathname.includes('analytics/benefit-activity')) {
+      requests.push(url.searchParams)
+      const count = url.searchParams.get('from') === recentVisitDates(7).from ? 3 : 9
+      return json({ totals: { repeat_visits: count }, businesses: { count: 0, results: [], page: 1, page_size: 25 } })
+    }
+    if (url.pathname.includes('analytics/visits')) return json({ detail: 'Informe no disponible' }, 503)
+    return json(snapshot)
+  }))
+  render(<Dashboard />)
+  const heading = await screen.findByRole('heading', { name: 'Visitas adicionales sin créditos' })
+  const area = heading.closest('section')!
+  expect(within(area).getByText('9')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '7 días' }))
+  await screen.findByText('3', { selector: '.admin-panel strong' })
+  expect(screen.getByRole('link', { name: 'Ver desglose por comercio' }).getAttribute('href'))
+    .toBe('/gestion/analitica/visitas?' + new URLSearchParams(recentVisitDates(7)))
+  expect(requests.at(-1)?.get('from')).toBe(recentVisitDates(7).from)
+})

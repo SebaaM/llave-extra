@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
+from consumptions.mode import effective_mode
 from referrals.access import redeem_qr
 
 from .authentication import SessionJWTAuthentication
@@ -168,7 +169,7 @@ class MeView(APIView):
         user = request.user
         return private_response({"id": user.pk, "email": user.email, "role": user.role,
                                  "email_verified": user.email_verified,
-                                 "commercial_consumptions_mode": settings.COMMERCIAL_CONSUMPTIONS_MODE})
+                                 "commercial_consumptions_mode": effective_mode()})
 
 
 @method_decorator(csrf_protect, name="dispatch")

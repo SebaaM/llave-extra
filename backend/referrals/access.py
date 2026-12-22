@@ -67,7 +67,7 @@ def locked_folder_access(user: User, profile_id):
         yield profile
 
 
-def redeem_qr(user: User, raw: str) -> FolderAccess:
+def redeem_qr(user: User, raw: str, event_key=None) -> FolderAccess:
     if not user.is_authenticated or not user.pk:
         raise PermissionDenied("Solo turistas activos pueden acceder")
     profile_id, version = parse_qr(raw)
@@ -80,4 +80,8 @@ def redeem_qr(user: User, raw: str) -> FolderAccess:
                 or profile.user.role != User.Role.COLLABORATOR or profile.qr_version != version):
             raise ValidationError({"token": "Referencia inválida"})
         grant, _ = FolderAccess.objects.get_or_create(tourist=locked_user, collaborator=profile, qr_version=version)
+        if event_key is not None:
+            from consumptions.activity import store_event
+            from consumptions.models import BenefitInteraction
+            store_event(locked_user, event_key, BenefitInteraction.Kind.COLLABORATOR_QR_OPEN, collaborator=profile)
         return grant

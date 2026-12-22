@@ -23,8 +23,8 @@ from credits.services import (
 from providers.access import locked_provider_eligibility
 from providers.models import Benefit
 
+from .mode import effective_mode
 from .models import ConsumptionCase, VisitVerification
-from .services import contact_entry_enabled
 
 
 def record_legacy_verification(credit):
@@ -84,7 +84,7 @@ def verify_visit(user, *, qr_token, pin, key, folder_id=None, benefit_id=None, c
         raise Conflict("La clave ya se utilizó con otros datos")
     if not actor.email_verified:
         raise PermissionDenied("Verificá tu email antes de acreditar")
-    if not contact_entry_enabled():
+    if effective_mode(locked=True) == "LEGACY":
         raise Conflict("La verificación comercial no está disponible")
     if bool(folder_id) != bool(benefit_id) or (case_id and not folder_id):
         raise ValidationError({"benefit_id": "Elegí un beneficio de la recomendación vigente"})

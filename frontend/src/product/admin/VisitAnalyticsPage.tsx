@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { BenefitActivity } from './BenefitActivity'
 import { ApiError } from '../api'
 import { messageOf } from '../shared'
 import { financeReportPath, RecentReportPeriods, ReportPeriodSummary } from './AnalyticsPeriod'
@@ -207,6 +208,7 @@ function VisitAnalyticsReport({ search, focusHeading }: { search: string; focusH
         <div><dt>Clientes vinculados</dt><dd data-unavailable={linkedClients?.status !== 'available'}>{linkedClientsValue}</dd></div>
       </dl>
       <ReportPeriodSummary period={reportData.period} destination={financeReportPath} linkLabel="Ver actividad financiera de estas fechas" />
+      <BenefitActivity key={reportData.period.from + reportData.period.to + appliedCollaboratorId} from={reportData.period.from} to={reportData.period.to} collaborator={appliedCollaboratorId || undefined} />
     </>}
     <form className="admin-filters admin-visit-filters" aria-label="Filtros de visitas" onSubmit={applyFilters}>
       <RecentReportPeriods applied={reportData?.period} onSelect={({ from, to }) => {

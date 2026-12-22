@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { api, currentSessionVersion } from './api'
 import type { ConsumptionResult } from './api'
 import type { QrContext } from './qr-context'
-import { consumptionToken } from './qr-intent'
+import { consumptionEventKey, consumptionToken } from './qr-intent'
 import { ProductLink } from './navigation'
 import { VisitResult } from './VisitResult'
 import { useVisitCommand } from './useVisitCommand'
@@ -58,6 +58,13 @@ export function ConsumePage({ context, mode, command, onComplete, onReferenceDen
   const boundFolder = boundBody ? boundBody.folder_id : folderId
   const commercial = boundBody ? !!boundBody.commercial : mode !== undefined && mode !== 'LEGACY'
   const { options, reload } = useBenefitOptions(qr, boundFolder, commercial)
+  const scanned = useRef<string | null>(null)
+  const scanEvent = consumptionEventKey
+  useEffect(() => {
+    if (!qr || !scanEvent || scanned.current === scanEvent || blocked || visit.result || boundBody) return
+    scanned.current = scanEvent
+    void api("/api/v3/consumptions/activity/scan/", { method: "POST", body: { event_key: scanEvent, qr_token: qr, ...(boundFolder ? { folder_id: boundFolder } : {}) } }).catch(() => {})
+  }, [qr, scanEvent, boundFolder, blocked, visit.result, boundBody])
   const benefits = options?.benefits ?? []
   const [caseSelection, setCaseSelection] = useState<{ qr: string; folder: string; benefit: string; id: string } | null>(null)
   const matchingSelection = selection?.qr === qr && selection.folder === boundFolder ? selection.id : ''

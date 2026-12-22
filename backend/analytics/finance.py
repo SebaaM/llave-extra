@@ -224,20 +224,21 @@ def _credit_metric(kind, period):
     return _metric(int(totals["total"] or 0))
 
 def _valid_visits(period):
+    from consumptions.models import VisitVerification
     demo_benefit = Benefit.objects.filter(
         pk=OuterRef("benefit_id"),
         provider_id=OuterRef("provider_id"),
         demo=True,
     )
-    visits = Consumption.objects.filter(
-        state=Consumption.State.VALID,
+    visits = VisitVerification.objects.filter(
+        annulled_at__isnull=True,
         **period.datetime_filters(),
     ).annotate(
         _demo_benefit=Exists(demo_benefit),
         _demo_activity=Exists(_activity_demo_users("tourist_id")),
     ).filter(
         provider__demo=False,
-        benefit_demo=False,
+        demo=False,
         _demo_benefit=False,
         _demo_activity=False,
     )

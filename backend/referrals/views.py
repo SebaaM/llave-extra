@@ -4,7 +4,7 @@ import qrcode
 from django.conf import settings
 from django.http import HttpResponse
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework import permissions, status
+from rest_framework import permissions, serializers, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -31,15 +31,19 @@ def private(response):
     return response
 
 
+class RedeemSerializer(TokenSerializer):
+    event_key = serializers.UUIDField(required=False)
+
+
 class RedeemView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
-    @extend_schema(request=TokenSerializer, responses={200: RedeemResponseSerializer})
+    @extend_schema(request=RedeemSerializer, responses={200: RedeemResponseSerializer})
     def post(self, request):
         rate_limit("redeem", f"{request.META.get('REMOTE_ADDR', 'unknown')}:{request.user.pk}")
-        serializer = TokenSerializer(data=request.data)
+        serializer = RedeemSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        grant = redeem_qr(request.user, serializer.validated_data["token"])
+        grant = redeem_qr(request.user, serializer.validated_data["token"], serializer.validated_data.get("event_key"))
         return private(Response({"collaborator_id": str(grant.collaborator_id),
                                  "collaborator_name": collaborator_name(grant.collaborator),
                                  "granted_at": grant.created_at}, status=status.HTTP_200_OK))

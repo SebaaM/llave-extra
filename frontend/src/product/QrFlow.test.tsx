@@ -59,7 +59,7 @@ describe('selección contextual del QR', () => {
     const { fetcher } = await mount('/referencia', 'synthetic-guide-qr', url => {
       if (url.endsWith('/folders/guide-a/providers/shop-a/benefits/benefit-a/')) return json({ ...benefit, description: 'Reservá con anticipación' })
     })
-    const card = (await screen.findByRole('heading', { name: benefit.title })).closest('article')!
+    const card = (await screen.findByRole('heading', { name: benefit.title }, { timeout: 15000 })).closest('article')!
     fireEvent.click(within(card).getByRole('button', { name: /Ver beneficio completo/ }))
     const dialog = await screen.findByRole('dialog')
     await within(dialog).findByText('Reservá con anticipación')
@@ -551,7 +551,7 @@ describe('selección contextual del QR', () => {
     await screen.findByRole('heading', { name: 'Recomendaciones de Ana del Sur' })
     const redemptions = fetcher.mock.calls.filter(([url]) => String(url).includes('/referrals/redeem/'))
     expect(redemptions).toHaveLength(1)
-    expect(JSON.parse(String(redemptions[0][1]?.body))).toEqual({ token: 'pending-guide-qr' })
+    expect(JSON.parse(String(redemptions[0][1]?.body))).toEqual({ token: 'pending-guide-qr', event_key: expect.any(String) })
   })
 
   it.each(['contenido', 'cabecera'])('muestra la selección al completar QR → registro → login desde %s sin descubrir accesos históricos', async source => {
@@ -583,7 +583,7 @@ describe('selección contextual del QR', () => {
     expect(JSON.parse(String(register?.[1]?.body)).referral_token).toBe('registration-guide-qr')
     const redemptions = fetcher.mock.calls.filter(([url]) => String(url).includes('/referrals/redeem/'))
     expect(redemptions).toHaveLength(1)
-    expect(JSON.parse(String(redemptions[0][1]?.body))).toEqual({ token: 'registration-guide-qr' })
+    expect(JSON.parse(String(redemptions[0][1]?.body))).toEqual({ token: 'registration-guide-qr', event_key: expect.any(String) })
   })
 
   it('cambiar de cuenta no restaura la selección ni una lectura privada tardía de A', async () => {

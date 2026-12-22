@@ -18,8 +18,9 @@ from providers.models import Benefit
 from .models import CaseEvent, ConsumptionCase, ContactChannel, ContactCommand, ContactInteraction
 
 
-def contact_entry_enabled():
-    return settings.COMMERCIAL_CONSUMPTIONS_MODE == "ACTIVE"
+def contact_entry_enabled(*, locked=False):
+    from .mode import effective_mode
+    return effective_mode(locked=locked) == "ACTIVE"
 
 
 def record_legacy_case(consumption):
@@ -68,7 +69,7 @@ def record_contact(user, *, folder_id, benefit_id, channel, contact_version, key
     if prior and not hmac.compare_digest(prior.fingerprint, fingerprint):
         raise Conflict("La clave ya se utilizó con otros datos.")
     # Recheck access and contact version even on a replay: the receipt enables external navigation.
-    if not contact_entry_enabled() and not prior:
+    if not contact_entry_enabled(locked=True) and not prior:
         raise Conflict("El registro de contactos no está disponible.")
     with locked_provider_eligibility(actor, folder_id, None, benefit_id=benefit_id) as (profile, provider):
         if not hmac.compare_digest(provider.contact_version, contact_version):

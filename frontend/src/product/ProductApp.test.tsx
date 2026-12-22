@@ -526,7 +526,7 @@ describe('Sesión y cuenta del Cliente', () => {
     expect(redemptions).toHaveLength(1)
     expect(redemptions[0]?.method).toBe('POST')
     expect(new Headers(redemptions[0]?.headers).get('Authorization')).toBe('Bearer access-demo')
-    expect(JSON.parse(String(redemptions[0]?.body))).toEqual({ token })
+    expect(JSON.parse(String(redemptions[0]?.body))).toEqual({ token, event_key: expect.any(String) })
     expect(JSON.stringify([sessionStorage, localStorage])).not.toContain(token)
   })
 

@@ -236,3 +236,11 @@
   .admin-report .admin-filters input[type=date] { display: block; padding-inline: 7px; }
   .admin-report-table :is(th, td):last-child { width: 32%; }
 }
+
+
+.admin-benefit-activity.is-compact { background: var(--admin-surface-tint, #f5f7f1); margin-top: 20px; }
+.admin-benefit-activity.is-compact strong { font-variant-numeric: tabular-nums; font-size: 1.5rem; }
+.admin-benefit-activity .admin-filters > div { flex: 1 1 12rem; min-width: 0; }
+.admin-benefit-activity .admin-filters > div .button { margin: 6px 0 12px; }
+.admin-benefit-activity .admin-report-table { overflow-x: auto; }
+.admin-benefit-activity .admin-report-table table { min-width: 44rem; }

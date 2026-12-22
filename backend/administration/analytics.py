@@ -227,3 +227,56 @@ class AdminFinanceAnalyticsView(APIView):
             raise ValidationError({"detail": str(exc)}) from exc
 
         return Response(data)
+
+
+class ActivityTotalsSerializer(serializers.Serializer):
+    benefit_views = serializers.IntegerField()
+    contact_clicks = serializers.IntegerField()
+    whatsapp_clicks = serializers.IntegerField()
+    email_clicks = serializers.IntegerField()
+    collaborator_qr_opens = serializers.IntegerField()
+    provider_qr_scans = serializers.IntegerField()
+    verified_visits = serializers.IntegerField()
+    repeat_visits = serializers.IntegerField()
+    declared_sales = serializers.IntegerField()
+
+
+class ActivityBusinessSerializer(ActivityTotalsSerializer):
+    provider_id = serializers.UUIDField()
+    provider_name = serializers.CharField()
+
+
+class BenefitActivitySerializer(serializers.Serializer):
+    period = inline_serializer(name="BenefitActivityPeriod", fields={
+        "from": serializers.DateField(), "to": serializers.DateField(), "timezone": serializers.CharField(),
+    })
+    totals = ActivityTotalsSerializer()
+    businesses = inline_serializer(name="ActivityBusinesses", fields={
+        "count": serializers.IntegerField(), "page": serializers.IntegerField(),
+        "page_size": serializers.IntegerField(), "results": ActivityBusinessSerializer(many=True),
+    })
+
+
+class BenefitActivityView(APIView):
+    permission_classes = [IsProgramAdmin]
+
+    @extend_schema(parameters=[
+        OpenApiParameter("from", OpenApiTypes.DATE, OpenApiParameter.QUERY),
+        OpenApiParameter("to", OpenApiTypes.DATE, OpenApiParameter.QUERY),
+        OpenApiParameter("provider_id", OpenApiTypes.UUID, OpenApiParameter.QUERY),
+        OpenApiParameter("collaborator_id", OpenApiTypes.UUID, OpenApiParameter.QUERY),
+        OpenApiParameter("benefit_id", OpenApiTypes.UUID, OpenApiParameter.QUERY),
+        OpenApiParameter("page", OpenApiTypes.INT, OpenApiParameter.QUERY),
+    ], responses=BenefitActivitySerializer)
+    def get(self, request):
+        from analytics.activity import benefit_activity
+        from analytics.periods import parse_uuid_filter
+        try:
+            data = benefit_activity(parse_period(request.query_params), page=parse_page(request.query_params),
+                                    **{name: parse_uuid_filter(request.query_params, name)
+                                       for name in ("provider_id", "collaborator_id", "benefit_id")})
+        except ValueError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+        response = Response(data)
+        response["Cache-Control"] = "private, no-store"
+        return response

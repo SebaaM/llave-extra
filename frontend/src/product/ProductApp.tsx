@@ -319,7 +319,7 @@ export default function ProductApp() {
     if (path === '/tienda' || path === '/tienda/') return <ShopPage />
     if (path.startsWith('/tienda/')) return <ShopDetail slug={path.slice('/tienda/'.length).replace(/\/$/, '')} />
     if (path === '/beneficios') return <CatalogPage search={search} />
-    if (path.startsWith('/beneficios/')) return <BenefitDetail id={path.slice('/beneficios/'.length)} />
+    if (path.startsWith('/beneficios/')) return <BenefitDetail id={path.slice('/beneficios/'.length)} tourist={user?.role === "TOURIST"} />
     if (path === '/creditos-imagenes') return <CreditsPage />
     if (path === '/contacto' || path === '/contacto/') return <ContactPage settings={site.settings} />
     if (!authReady) return <main id="contenido" className="product-loading" role="status">Preparando tu viaje…</main>

@@ -44,7 +44,7 @@ describe('catálogo público', () => {
     const jump = screen.getByRole('link', { name: 'Cómo funciona ↓' })
     expect(jump.getAttribute('href')).toBe(`#${journey.id}`)
     expect(within(journey).getByRole('heading', { name: 'Cómo funciona' })).toBeTruthy()
-    expect(within(journey).getByText(/Cada negocio suma una visita y acredita créditos una sola vez/)).toBeTruthy()
+    expect(within(journey).getByText(/Cada negocio suma una visita a tu progreso y acredita créditos una sola vez/)).toBeTruthy()
     expect(within(journey).getByText(/el canje aún no está habilitado/)).toBeTruthy()
     expect(within(journey).getByRole('link', { name: 'Conocer la tienda' }).getAttribute('href')).toBe('/tienda')
     const steps = within(journey).getByRole('list', { name: 'Pasos de tu recorrido' })

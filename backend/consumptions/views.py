@@ -1,9 +1,10 @@
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
-from rest_framework import permissions
+from rest_framework import permissions, serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
 
+from accounts.security import rate_limit
 from accounts.views import client_origin, private_response
 from administration.concurrency import resource_version
 from administration.permissions import IsProgramAdmin
@@ -128,3 +129,75 @@ class VisitAnnulView(APIView):
         result = annul_verification(verification_id, request.user, key=request.headers.get("Idempotency-Key", ""),
                                     **serializer.validated_data)
         return private_response(result.data, result.status_code)
+
+
+class CommercialModeSerializer(serializers.Serializer):
+    mode = serializers.ChoiceField(choices=("LEGACY", "ACTIVE", "PAUSED"))
+    version = serializers.CharField(max_length=64)
+
+
+class CommercialModeTransitionSerializer(serializers.Serializer):
+    mode = serializers.ChoiceField(choices=("ACTIVE", "PAUSED"))
+    version = serializers.CharField(max_length=64)
+    reason = serializers.CharField(max_length=500)
+
+
+class CommercialModeView(APIView):
+    permission_classes = [IsProgramAdmin]
+
+    @extend_schema(responses=CommercialModeSerializer)
+    def get(self, request):
+        from .mode import mode_data
+        return private_response(mode_data())
+
+    @extend_schema(request=CommercialModeTransitionSerializer, responses=CommercialModeSerializer,
+                   parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)])
+    def post(self, request):
+        from .mode import transition_mode
+        serializer = CommercialModeTransitionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result = transition_mode(request.user, key=request.headers.get("Idempotency-Key"), **serializer.validated_data)
+        return private_response(result.data, result.status_code)
+
+
+class BenefitViewEventSerializer(serializers.Serializer):
+    event_key = serializers.UUIDField()
+    benefit_id = serializers.UUIDField()
+    folder_id = serializers.UUIDField(required=False)
+
+
+class ProviderScanEventSerializer(serializers.Serializer):
+    event_key = serializers.UUIDField()
+    qr_token = serializers.CharField(max_length=4096, write_only=True)
+    folder_id = serializers.UUIDField(required=False)
+
+
+class BenefitViewEventView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(request=BenefitViewEventSerializer, responses={204: None})
+    def post(self, request):
+        from .activity import record_view
+        serializer = BenefitViewEventSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        rate_limit("activity_view", f"origin:{client_origin(request)}")
+        if request.user.is_authenticated:
+            rate_limit("activity_view", f"account:{request.user.pk}")
+        record_view(request.user, data["event_key"], data["benefit_id"], data.get("folder_id"))
+        return private_response(None, 204)
+
+
+class ProviderScanEventView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(request=ProviderScanEventSerializer, responses={204: None})
+    def post(self, request):
+        from .activity import record_scan
+        serializer = ProviderScanEventSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        rate_limit("activity_scan", f"origin:{client_origin(request)}")
+        rate_limit("activity_scan", f"account:{request.user.pk}")
+        record_scan(request.user, data["event_key"], data["qr_token"], data.get("folder_id"))
+        return private_response(None, 204)

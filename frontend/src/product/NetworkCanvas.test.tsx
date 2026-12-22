@@ -57,12 +57,13 @@ describe('vista previa de la red', () => {
       fireEvent.click(trigger)
       const dialog = screen.getByRole('dialog')
       await within(dialog).findByText('Ficha ' + id)
-      expect(paths.at(-1)).toBe(base + id + '/')
+      expect(paths.filter(path => path.startsWith(base)).at(-1)).toBe(base + id + '/')
       expect(within(dialog).getByText(/31 de enero de 2027/)).toBeTruthy()
       fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar detalle' }))
       expect(document.activeElement).toBe(trigger)
     }
-    expect(paths.every(path => path.startsWith('/api/v1/folders/guia/'))).toBe(true)
+    expect(paths.every(path => path.startsWith("/api/v1/folders/guia/") || path === "/api/v3/consumptions/activity/view/")).toBe(true)
+    expect(paths.filter(path => path === "/api/v3/consumptions/activity/view/")).toHaveLength(3)
   })
 
   it('cancela la ficha de la lista móvil al cambiar de colaborador y descarta una respuesta tardía', async () => {

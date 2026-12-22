@@ -10,7 +10,7 @@ from accounts.bank import replace_bank_details
 from accounts.models import User
 from administration.models import AdminAudit
 from commissions.models import BenefitCommissionRule, Commission, PaymentReference
-from consumptions.models import ConsumptionCase, VisitVerification
+from consumptions.models import CommercialMode, ConsumptionCase, VisitVerification
 from consumptions.tests import test_contacts
 from credits.models import (
     Consumption,
@@ -200,26 +200,25 @@ def test_legacy_v2_receipt_and_v3_entry_modes(network, visit, settings):
     tourist, _, benefit, profiles = network
     api = client(tourist)
     payload = {"folder_id": str(profiles[0].pk), "benefit_id": str(benefit.pk), "qr_token": visit, "pin": "123456"}
-    settings.COMMERCIAL_CONSUMPTIONS_MODE = "LEGACY"
     assert verify(network, visit, direct=True).status_code == 409
     old = api.post("/api/v2/consumptions/", payload, format="json", HTTP_IDEMPOTENCY_KEY="legacy")
     assert old.status_code == 201
     assert VisitVerification.objects.get().pk == Consumption.objects.get().pk
     assert VisitVerification.objects.get().case_id == ConsumptionCase.objects.get().pk
-    settings.COMMERCIAL_CONSUMPTIONS_MODE = "ACTIVE"
+    CommercialMode.objects.create(mode="ACTIVE")
     rejected = api.post("/api/v2/consumptions/", payload, format="json", HTTP_IDEMPOTENCY_KEY="old-client-new")
     assert rejected.status_code == 409 and "Actualizá" in str(rejected.data)
     assert api.post("/api/v2/consumptions/", payload, format="json", HTTP_IDEMPOTENCY_KEY="legacy").data == old.data
     next_visit = verify(network, visit, key="next")
     assert next_visit.status_code == 201 and next_visit.data["repeat_visit"]
-    settings.COMMERCIAL_CONSUMPTIONS_MODE = "PAUSED"
+    CommercialMode.objects.filter(pk=1).update(mode="PAUSED")
     rejected = api.post("/api/v1/consumptions/", {"qr_token": visit, "pin": "123456"}, format="json",
                         HTTP_IDEMPOTENCY_KEY="old-client-paused")
     assert rejected.status_code == 409 and "Actualizá" in str(rejected.data)
     assert verify(network, visit, key="next").data == next_visit.data
-    assert verify(network, visit, direct=True).status_code == 409
+    assert verify(network, visit, direct=True).status_code == 201
     assert api.get("/api/v1/auth/me/").data["commercial_consumptions_mode"] == "PAUSED"
-    assert VisitVerification.objects.count() == 2
+    assert VisitVerification.objects.count() == 3
     assert Wallet.objects.get().balance == 1000
 
 
