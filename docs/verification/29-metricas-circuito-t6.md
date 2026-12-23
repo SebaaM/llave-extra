@@ -51,3 +51,14 @@ Base `bf64d00`. Se corrigieron los dos hallazgos importantes y los menores de pr
 - `pnpm lint`, `pnpm typecheck`, `pnpm build`: exit 0, build 13,18 s. Vite conserva advertencia de tamaño de bundle. `git diff --check` sin errores.
 
 Se conserva la QA sintética base documentada. Los casos nuevos de cambio de modo, foco, pausa y replay se verificaron por automatización. Pendiente re-review independiente de R1 y posterior publicación/despliegue compatible; el circuito operativo y las comunicaciones/pagos reales quedan fuera de este laboratorio.
+
+## Corrección de auditoría de dependencias — Parse5
+
+El fallo de auditoría frontend del PR 48 identificó [GHSA-wp8c-jm64-5g84 / CVE-2026-133245](https://github.com/advisories/GHSA-wp8c-jm64-5g84), severidad alta, revisado por GitHub el 21/12/2026. Versiones afectadas `>=7.0.0 <8.1.1`; corregida `8.1.1`. `jsdom@30.1.3` admite `parse5` en `^8.0.1`, de modo que el cambio mínimo queda dentro del rango de la dependencia ascendente, sin override. El lockfile actualiza únicamente `parse5` de `8.0.1` a `8.1.1` y su dependencia obligatoria `entities` de `8.1.0` a `9.0.0`. No se modifican manifiestos, evaluador ni excepciones.
+
+Verificación nativa Windows con Node `24.19.0` y pnpm `11.22.0`, en la copia aislada de métricas:
+
+- `pnpm update parse5 --depth 3 --lockfile-only`: exit 0; diff de lockfile acotado a ambos paquetes (8 inserciones/8 eliminaciones). `pnpm install --frozen-lockfile`: exit 0. `pnpm why parse5`: una única versión `8.1.1`, transitiva por `jsdom@30.1.3` (dev) y `vitest@5.0.5`.
+- `pnpm audit --audit-level moderate --json` sobre el lockfile corregido: exit 0, un aviso low, cero moderate/high/critical. `node scripts/check-audit-report.mjs <informe temporal> 0`: exit 0, política aceptada con cero excepciones temporales. El informe JSON queda fuera del repositorio.
+- `pnpm lint`, `pnpm typecheck`, `pnpm build`: exit 0. Build 5,85 s con el aviso preexistente del tamaño de bundle.
+- `pnpm exec vitest run src/product/ConsumptionPage.test.tsx src/product/ProductApp.test.tsx src/product/QrFlow.test.tsx src/product/admin/Commissions.test.tsx --maxWorkers=1 --testTimeout=120000`: 125/125 pruebas en jsdom, 4 archivos, duración 62,52 s. `git diff --check` limpio. La verificación de CI se realizará tras entregar el commit.
