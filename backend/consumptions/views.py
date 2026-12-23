@@ -59,7 +59,7 @@ class VisitVerifyView(APIView):
             401: OpenApiResponse(description="Sesión requerida"),
             403: OpenApiResponse(description="Cliente, email, carpeta o prestador no habilitados"),
             409: OpenApiResponse(response=VisitConflictResponseSerializer,
-                                 description="Modo cerrado, clave reutilizada o ficha ya verificada (case_id)"),
+                                 description="Modo incompatible (commercial_mode), clave reutilizada o ficha ya verificada (case_id)"),
             429: OpenApiResponse(description="Control de intentos excedido o no disponible"),
         },
         parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)],

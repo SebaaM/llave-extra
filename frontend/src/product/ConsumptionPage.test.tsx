@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConsumePage } from './ConsumptionPage'
@@ -308,4 +308,64 @@ it.each(['Clave reutilizada', 'Circuito cerrado'])('no permite elegir otra ficha
   expect(screen.queryByRole('button', { name: 'Volver a elegir beneficio y folio' })).toBeNull()
   expect((screen.getByLabelText('PIN del negocio') as HTMLInputElement).disabled).toBe(true)
   expect(optionsRequest).toHaveBeenCalledTimes(1)
+})
+
+describe('cambio de modo comercial en validación', () => {
+  const account = (mode: 'LEGACY' | 'ACTIVE' | 'PAUSED') => ({ id: 1, email: 'cliente@example.test', role: 'TOURIST' as const, email_verified: true, commercial_consumptions_mode: mode })
+  const commercialResult = { ...result, verification_id: 'verified', case_id: null, repeat_visit: false }
+
+  it('bloquea un comando nuevo hasta confirmar modo y recupera una lectura de foco fallida', async () => {
+    let finish!: (value: ReturnType<typeof account>) => void
+    const refreshMode = vi.fn().mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+      .mockRejectedValueOnce(new Error('red')).mockResolvedValueOnce(account('PAUSED'))
+    request.mockResolvedValue(commercialResult)
+    render(<ConsumePage context={direct} refreshMode={refreshMode} onComplete={vi.fn()} onReferenceDenied={vi.fn()} onDirect={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText('PIN del negocio'), { target: { value: '000123' } })
+    submit()
+    expect(request).not.toHaveBeenCalled()
+    await waitFor(() => expect(refreshMode).toHaveBeenCalledTimes(1))
+    await act(async () => finish(account('LEGACY')))
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    await screen.findByRole('button', { name: 'Reintentar comprobación' })
+    submit()
+    expect(request).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar comprobación' }))
+    await act(async () => {})
+    submit()
+    await screen.findByRole('heading', { name: 'Visita verificada' })
+    expect(request.mock.calls[0][0]).toBe('/api/v3/consumptions/verify/')
+  })
+
+  it('libera solo el rechazo de modo definitivo y vuelve a elegir con otra clave', async () => {
+    const refreshMode = vi.fn().mockResolvedValueOnce(account('LEGACY')).mockResolvedValueOnce(account('ACTIVE'))
+    request.mockRejectedValueOnce(new ApiError(409, 'Actualizá', { detail: 'Actualizá', commercial_mode: 'ACTIVE' })).mockResolvedValueOnce(commercialResult)
+    render(<ConsumePage context={direct} refreshMode={refreshMode} onComplete={vi.fn()} onReferenceDenied={vi.fn()} onDirect={vi.fn()} />)
+    await act(async () => {})
+    fireEvent.change(screen.getByLabelText('PIN del negocio'), { target: { value: '000123' } })
+    await act(async () => submit())
+    expect(refreshMode).toHaveBeenCalledTimes(2)
+    submit()
+    await screen.findByRole('heading', { name: 'Visita verificada' })
+    expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/v1/consumptions/', '/api/v3/consumptions/verify/'])
+    expect(request.mock.calls[1][1]?.idempotencyKey).not.toBe(request.mock.calls[0][1]?.idempotencyKey)
+  })
+
+  it('recupera un comando LEGACY incierto durante ACTIVE sin cambiar su ruta, cuerpo ni clave', async () => {
+    const refreshMode = vi.fn().mockResolvedValueOnce(account('LEGACY')).mockRejectedValueOnce(new Error('red')).mockResolvedValueOnce(account('ACTIVE'))
+    request.mockRejectedValueOnce(new TypeError('respuesta perdida'))
+      .mockRejectedValueOnce(new ApiError(409, 'Actualizá', { commercial_mode: 'ACTIVE' }))
+      .mockResolvedValueOnce(result)
+    render(<ConsumePage context={direct} refreshMode={refreshMode} onComplete={vi.fn()} onReferenceDenied={vi.fn()} onDirect={vi.fn()} />)
+    await act(async () => {})
+    fireEvent.change(screen.getByLabelText('PIN del negocio'), { target: { value: '000123' } })
+    await act(async () => submit())
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    await act(async () => submit())
+    expect(screen.getByText(/La respuesta no se confirmó/)).toBeTruthy()
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    await act(async () => submit())
+    await screen.findByRole('heading', { name: 'Visita verificada' })
+    expect(request.mock.calls[1]).toEqual(request.mock.calls[0])
+    expect(request.mock.calls[2]).toEqual(request.mock.calls[0])
+  })
 })

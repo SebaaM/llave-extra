@@ -85,7 +85,7 @@ def verify_visit(user, *, qr_token, pin, key, folder_id=None, benefit_id=None, c
     if not actor.email_verified:
         raise PermissionDenied("Verificá tu email antes de acreditar")
     if effective_mode(locked=True) == "LEGACY":
-        raise Conflict("La verificación comercial no está disponible")
+        raise Conflict({"detail": "La verificación comercial no está disponible", "commercial_mode": "LEGACY"})
     if bool(folder_id) != bool(benefit_id) or (case_id and not folder_id):
         raise ValidationError({"benefit_id": "Elegí un beneficio de la recomendación vigente"})
     provider_id, version = parse_provider_qr(qr_token)

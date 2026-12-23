@@ -43,7 +43,8 @@ export const paymentProgressLabels: Record<PaymentProgress, string> = {
   RECEIPT_CONFIRMED: 'Recepción confirmada',
   RECONCILED: 'Pago conciliado',
 }
-export function commissionStateLabel(state: keyof typeof stateLabels, payment?: PaymentProgress | null) {
+export function commissionStateLabel(state: keyof typeof stateLabels, payment?: PaymentProgress | null, origin?: Commission['origin']) {
+  if (state === 'AWAITING_PROVIDER' && origin === 'CONTACT') return 'Falta declaración del Prestador'
   if (state === 'TO_PAY' && (payment === 'PAID_PENDING_RECEIPT' || payment === 'RECEIPT_CONFIRMED')) return 'Comisión en seguimiento'
   return stateLabels[state]
 }

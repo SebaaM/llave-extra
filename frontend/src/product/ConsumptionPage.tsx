@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, currentSessionVersion } from './api'
-import type { ConsumptionResult } from './api'
+import type { ConsumptionResult, User } from './api'
 import type { QrContext } from './qr-context'
 import { consumptionEventKey, consumptionToken } from './qr-intent'
 import { ProductLink } from './navigation'
@@ -36,7 +36,7 @@ function useBenefitOptions(qr: string | null, folder: string | undefined, commer
   }
 }
 
-export function ConsumePage({ context, mode, command, onComplete, onReferenceDenied, onDirect }: { context: QrContext; mode?: 'LEGACY' | 'ACTIVE' | 'PAUSED'; command?: VisitCommand; onComplete: (receipt: ConsumptionResult | null) => void; onReferenceDenied: () => void; onDirect: () => void }) {
+export function ConsumePage({ context, mode, refreshMode, command, onComplete, onReferenceDenied, onDirect }: { context: QrContext; mode?: User['commercial_consumptions_mode']; refreshMode?: () => Promise<User | undefined>; command?: VisitCommand; onComplete: (receipt: ConsumptionResult | null) => void; onReferenceDenied: () => void; onDirect: () => void }) {
   const localCommand = useVisitCommand()
   const visit = command ?? localCommand
   const mounted = useRef(true)
@@ -44,6 +44,36 @@ export function ConsumePage({ context, mode, command, onComplete, onReferenceDen
     mounted.current = true
     return () => { mounted.current = false }
   }, [])
+  const [confirmedMode, setConfirmedMode] = useState<User['commercial_consumptions_mode']>(undefined)
+  const [modeStatus, setModeStatus] = useState(refreshMode ? 'pending' : 'ready')
+  const modeRequest = useRef(0)
+  const modeReady = useRef(!refreshMode)
+  const refresh = useCallback(async () => {
+    if (!refreshMode) return
+    const sequence = ++modeRequest.current
+    modeReady.current = false
+    setModeStatus('pending')
+    try {
+      const account = await refreshMode()
+      if (!mounted.current || sequence !== modeRequest.current) return
+      if (!account) throw new Error('Sesión no disponible')
+      setConfirmedMode(account.commercial_consumptions_mode ?? 'LEGACY')
+      modeReady.current = true
+      setModeStatus('ready')
+    } catch {
+      if (mounted.current && sequence === modeRequest.current) setModeStatus('error')
+    }
+  }, [refreshMode])
+  useLayoutEffect(() => {
+    if (!refreshMode) return
+    let active = true
+    queueMicrotask(() => { if (active) void refresh() })
+    const visible = () => { if (document.visibilityState === 'visible') void refresh() }
+    const focus = () => { void refresh() }
+    window.addEventListener('focus', focus)
+    document.addEventListener('visibilitychange', visible)
+    return () => { active = false; modeRequest.current += 1; window.removeEventListener('focus', focus); document.removeEventListener('visibilitychange', visible) }
+  }, [refresh, refreshMode])
   const [pin, setPin] = useState(() => visit.pending?.body.pin ?? '')
   const [error, setError] = useState('')
   const [selection, setSelection] = useState<{ qr: string; folder: string; id: string } | null>(null)
@@ -56,8 +86,10 @@ export function ConsumePage({ context, mode, command, onComplete, onReferenceDen
   const displayedPin = visit.pending?.body.pin ?? pin
   const qr = boundBody?.qr_token ?? consumptionToken
   const boundFolder = boundBody ? boundBody.folder_id : folderId
-  const commercial = boundBody ? !!boundBody.commercial : mode !== undefined && mode !== 'LEGACY'
-  const { options, reload } = useBenefitOptions(qr, boundFolder, commercial)
+  const effectiveMode = refreshMode ? confirmedMode : mode
+  const commercial = boundBody ? !!boundBody.commercial : effectiveMode !== undefined && effectiveMode !== 'LEGACY'
+  const waitingForMode = modeStatus !== 'ready' && !visit.pending
+  const { options, reload } = useBenefitOptions(waitingForMode ? null : qr, boundFolder, commercial)
   const scanned = useRef<string | null>(null)
   const scanEvent = consumptionEventKey
   useEffect(() => {
@@ -76,11 +108,14 @@ export function ConsumePage({ context, mode, command, onComplete, onReferenceDen
   const needsCase = commercial && !boundBody && cases.length > 0 && selectedCase !== "none" && !cases.some(item => item.id === selectedCase)
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (visit.busy || visit.result || (blocked && !visit.uncertain) || needsBenefit || needsCase) return
+    if (visit.busy || visit.result || (!visit.pending && (waitingForMode || !modeReady.current)) || (blocked && !visit.uncertain) || needsBenefit || needsCase) return
     if (!qr) { setError('Volvé a escanear el QR del negocio.'); return }
     if (!/^[0-9]{6,12}$/.test(displayedPin)) { setError('Ingresá el PIN de 6 a 12 dígitos del negocio.'); return }
     setError('')
     const result = await visit.submit({ qr_token: qr, pin: displayedPin, ...(boundFolder ? { folder_id: boundFolder, benefit_id: benefitId } : {}), ...(caseId ? { case_id: caseId } : {}), ...(commercial ? { commercial: true } : {}) })
+    if (result.modeConflict && mounted.current) {
+      setSelection(null); setCaseSelection(null); reload(); void refresh()
+    }
     if (result.denied) onReferenceDenied()
     if (result.completed) {
       setPin('')
@@ -111,6 +146,7 @@ export function ConsumePage({ context, mode, command, onComplete, onReferenceDen
           <p>Lo descubrí por mi cuenta</p>
           {commercial && !frozen && !visit.attempted && <p>Si tenés un folio de una recomendación, <ProductLink href="/referencia">reabrí el QR de quien te recomendó</ProductLink> antes de validar. También podés continuar con una visita directa.</p>}
         </>}
+        {waitingForMode && (modeStatus === 'error' ? <><p className="form-error" role="alert">No pudimos comprobar el modo de validación.</p><button type="button" className="button button-ghost" onClick={refresh}>Reintentar comprobación</button></> : <p role="status">Comprobando cómo validar tu visita…</p>)}
         {blocked && <ProductLink href="/referencia">Revisar recomendación</ProductLink>}
         {boundFolder && !blocked && <>
           {!options && !boundBody && <p role="status">Buscando los beneficios de esta recomendación…</p>}
@@ -137,7 +173,7 @@ export function ConsumePage({ context, mode, command, onComplete, onReferenceDen
           ? <button type="button" className="button button-ghost" onClick={() => { setSelection(null); setCaseSelection(null); visit.reselect(); reload() }}>{commercial ? 'Volver a elegir beneficio y folio' : 'Volver a elegir beneficio'}</button>
           : visit.errorStatus === 400 && <button type="button" className="button button-ghost" onClick={visit.correct}>Corregir PIN</button>)}
         {frozen && <p className="form-help">{visit.uncertain ? 'La respuesta no se confirmó. Reintentá con los mismos datos para recuperar el resultado; otro QR no modifica este envío.' : 'Los datos enviados se conservan. Si la recomendación fue rechazada, abrí un nuevo QR vigente para iniciar otra visita.'}</p>}
-        <button className="button button-orange form-submit" disabled={visit.busy || (blocked && !visit.uncertain) || needsBenefit || needsCase}>{visit.busy ? 'Validando…' : 'Validar visita'}</button>
+        <button className="button button-orange form-submit" disabled={visit.busy || waitingForMode || (blocked && !visit.uncertain) || needsBenefit || needsCase}>{visit.busy ? 'Validando…' : 'Validar visita'}</button>
       </>}
     </form>
   </main>

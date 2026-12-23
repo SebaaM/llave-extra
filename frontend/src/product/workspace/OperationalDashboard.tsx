@@ -197,7 +197,7 @@ function PendingActions({ role, unresolved, pending, onRetry }: {
     <div className="od-primary-action">
       <div className="od-action-title">
         {count !== undefined && <strong className="od-action-count">{formatCount(count)}</strong>}
-        <h3>{isProvider ? 'Consumos por verificar' : 'Beneficios no disponibles'}</h3>
+        <h3>{isProvider ? 'Consumos por declarar' : 'Beneficios no disponibles'}</h3>
       </div>
       <p>{isProvider ? 'Consulta los consumos referidos que todavía necesitan revisión.' : 'Revisa tu selección para que siga siendo útil a quienes la consultan.'}</p>
       <ProductLink href={isProvider ? referralPath : '/colaborador/recomendaciones'} className="od-button">

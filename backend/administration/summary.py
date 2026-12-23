@@ -13,8 +13,8 @@ from .permissions import IsProgramAdmin
 
 class CollaboratorSummarySerializer(serializers.Serializer):
     collaborator_id = serializers.UUIDField()
-    linked_clients = serializers.IntegerField()
-    valid_attributed_consumptions = serializers.IntegerField()
+    linked_clients = serializers.IntegerField(help_text="Clientes históricos distintos; independiente de las visitas y de E6.1.")
+    valid_attributed_consumptions = serializers.IntegerField(help_text="Verificaciones presenciales válidas, incluidas repetidas sin acreditación; excluye DEMO y anuladas.")
 
 
 class CollaboratorSummaryView(APIView):

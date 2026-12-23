@@ -97,7 +97,7 @@ function CommissionRow({ row, search }: { row: Commission; search: string }) {
     </div>
     <div className="commission-inbox-status">
       <strong className="admin-state-label" data-tone={rowTone(row)}>
-        {commissionStateLabel(row.state, row.payment_status)}
+        {commissionStateLabel(row.state, row.payment_status, row.origin)}
       </strong>
       {row.incident && <p>Incidencia abierta</p>}
       {row.payment_status && <p>{paymentProgressLabels[row.payment_status]}</p>}

@@ -35,7 +35,7 @@ export function useVisitCommand() {
       publish({ ...empty(), attempted: true })
     }
   }, [publish])
-  const submit = useCallback(async (body: Body): Promise<{ completed: ConsumptionResult | false; denied: boolean }> => {
+  const submit = useCallback(async (body: Body): Promise<{ completed: ConsumptionResult | false; denied: boolean; modeConflict?: boolean }> => {
     if (snapshot.current.busy || snapshot.current.result) return { completed: false, denied: false }
     const version = currentSessionVersion(), request = generation.current
     const correction = snapshot.current.correction
@@ -61,10 +61,16 @@ export function useVisitCommand() {
     } catch (error) {
       if (!current()) return { completed: false, denied: false }
       const payload = error instanceof ApiError ? error.payload : null
+      const modeConflict = error instanceof ApiError && error.status === 409 && !!payload && typeof payload === 'object' && 'commercial_mode' in payload
+      if (modeConflict && !snapshot.current.hadUncertainty) {
+        generation.current += 1
+        publish({ ...empty(), attempted: true, error: messageOf(error) })
+        return { completed: false, denied: false, modeConflict: true }
+      }
       const hasCaseError = !!payload && typeof payload === 'object' && 'case_id' in payload
       const caseConflict = !!pending.body.commercial && !!pending.body.case_id && error instanceof ApiError && error.status === 409 && hasCaseError
       // Si hubo una respuesta incierta, el conflicto posterior del folio no libera la intención original.
-      const uncertain = !(error instanceof ApiError) || error.status >= 500 || [408, 429].includes(error.status) || (caseConflict && snapshot.current.hadUncertainty)
+      const uncertain = !(error instanceof ApiError) || error.status >= 500 || [408, 429].includes(error.status) || ((caseConflict || modeConflict) && snapshot.current.hadUncertainty)
       const benefitError = caseConflict || (error instanceof ApiError && error.status === 400 && !!payload && typeof payload === 'object' && ('benefit_id' in payload || hasCaseError))
       publish({ ...snapshot.current, busy: false, uncertain, hadUncertainty: snapshot.current.hadUncertainty || uncertain, errorStatus: error instanceof ApiError ? error.status : null, benefitError, error: messageOf(error) })
       return { completed: false, denied: !!pending.body.folder_id && error instanceof ApiError && [403, 404].includes(error.status) }

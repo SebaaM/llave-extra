@@ -778,3 +778,33 @@ describe('revocación del acceso administrativo', () => {
     expect(screen.queryByText('999')).toBeNull()
   })
 })
+
+it('actualiza una sesión LEGACY al entrar en consumo desde la SPA y envía v3 después del corte', async () => {
+  let mode = 'LEGACY', authReads = 0
+  const submissions: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo, init?: RequestInit) => {
+    const url = String(input)
+    if (url.endsWith('/auth/me/')) { authReads += 1; return json({ ...tourist, commercial_consumptions_mode: mode }) }
+    if (mockTouristAuth(url)) return mockTouristAuth(url)!
+    if (url.endsWith('/me/wallet/')) return json({ balance: 0, redemptions_frozen: false })
+    if (url.endsWith('/me/progress/')) return json({ total: 0, target: 5 })
+    if (url.endsWith('/me/consumptions/')) return json([])
+    if (url.includes('/consumptions/') && init?.method === 'POST' && !url.endsWith('/activity/scan/')) {
+      submissions.push(new URL(url, window.location.origin).pathname)
+      return json({ verification_id: 'verified', provider_id: 'provider', collaborator_id: null, award: 0, balance: 0, repeat_visit: true, case_id: null, created_at: '2026-12-22T12:00:00Z' }, 201)
+    }
+    return json({}, 404)
+  }))
+  const ProductApp = await prepareApp('/mi-viaje')
+  render(<ProductApp />)
+  await waitFor(() => expect(authReads).toBe(1))
+  await screen.findByRole('navigation', { name: 'Tu viaje' })
+  mode = 'ACTIVE'
+  const { navigate } = await import('./navigate')
+  act(() => navigate('/consumo#token=business-qr'))
+  await waitFor(() => expect(authReads).toBe(2))
+  fireEvent.change(await screen.findByLabelText('PIN del negocio'), { target: { value: '123456' } })
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Validar visita' }) as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(screen.getByRole('button', { name: 'Validar visita' }))
+  await waitFor(() => expect(submissions).toEqual(['/api/v3/consumptions/verify/']))
+})

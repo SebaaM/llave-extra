@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from accounts.models import User
 from accounts.security import rate_limit
 from accounts.views import client_origin, private_response
+from consumptions.serializers import VisitConflictResponseSerializer
 from providers.access import locked_owned_provider, owned_provider, selected_benefits
 from referrals.access import active_folder_access
 from referrals.models import CollaboratorProfile
@@ -48,7 +49,7 @@ class ConsumptionView(APIView):
         400: OpenApiResponse(description="QR, PIN o datos inválidos"),
         401: OpenApiResponse(description="Sesión requerida"),
         403: OpenApiResponse(description="Cliente, email o carpeta no habilitados"),
-        409: OpenApiResponse(description="Clave reutilizada o consumo ya registrado"),
+        409: OpenApiResponse(response=VisitConflictResponseSerializer, description="Modo incompatible (commercial_mode), clave reutilizada o consumo ya registrado"),
         429: OpenApiResponse(description="Control de intentos excedido o no disponible"),
     },
                    parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)])
@@ -75,7 +76,7 @@ class ReferredConsumptionView(ConsumptionView):
         request=ReferredConsumptionRequestSerializer,
         responses={201: ConsumptionResponseSerializer, 400: OpenApiResponse(description="Datos o beneficio inválidos"),
                    403: OpenApiResponse(description="Cliente, email o carpeta no habilitados"),
-                   409: OpenApiResponse(description="Clave reutilizada o consumo ya registrado")},
+                   409: OpenApiResponse(response=VisitConflictResponseSerializer, description="Modo incompatible (commercial_mode), clave reutilizada o consumo ya registrado")},
         parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)],
     )
     def post(self, request):

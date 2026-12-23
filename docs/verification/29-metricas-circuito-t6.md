@@ -35,3 +35,19 @@ Verificado sobre `46abd99` en `llaveextra-metricas-qa-20261217`, proyecto Docker
 - Se abrió el destino de correo desde el botón; la entrega externa no se ensayó. WhatsApp se verificó por pruebas automatizadas sin acceder al destino real. No hubo envíos, transferencias ni datos reales. Se cerraron la sesión y pestaña de QA y restauró el viewport.
 
 Pendientes: revisión independiente de T6 y publicación/despliegue compatible posteriores. No se activó el circuito operativo.
+
+## Ajuste tras revisión independiente (R1)
+
+Base `bf64d00`. Se corrigieron los dos hallazgos importantes y los menores de presentación/documentación.
+
+- v1/v2 y v3 incluyen `commercial_mode` en el 409 exclusivo de modo incompatible, junto al `detail` existente. Los demás conflictos de clave, consumo duplicado o folio conservan sus contratos y los replays recuperan la respuesta original antes de comprobar el modo.
+- La pantalla de validación consulta `auth/me` al entrar, recuperar foco/visibilidad y tras un rechazo definitivo por modo, con barreras de sesión y orden de solicitudes. Impide nuevos comandos hasta confirmar la consulta y permite reintentar una lectura fallida. Un 409 específico sin incertidumbre libera el intento anterior; habilita nuevas selecciones, consulta las opciones vigentes y crea una clave nueva al confirmar. Un intento de resultado incierto conserva endpoint, cuerpo y clave, inclusive ante un nuevo 409 de modo o lectura de modo fallida. Se conserva la navegación v3 durante PAUSED.
+- El resumen compatible del Colaborador documenta `valid_attributed_consumptions` como verificaciones válidas, incluidas las repetidas, sin DEMO ni anuladas, y separa vínculos históricos de E6.1. OpenAPI contiene ambas explicaciones. Las fichas CONTACT muestran «Falta declaración del Prestador» y el panel del Prestador «Consumos por declarar». La documentación aclara telemetría de mejor esfuerzo y alcance de la entrega externa de prueba.
+
+### Verificación R1
+
+- En Docker/PostgreSQL de métricas: `uv run --locked pytest -x -q consumptions/tests/test_visit_verification.py consumptions/tests/test_activity.py administration/tests/test_collaborator_summary.py referrals/tests/test_contextual_schema.py`: **30/30** en 104,01 s. Incluye 409 de modo LEGACY/ACTIVE/PAUSED, recuperación exacta del replay v2 y v3, resumen de colaborador y OpenAPI. `uv run --locked ruff check .`, `uv run --locked python manage.py makemigrations --check --dry-run` y `uv run --locked python manage.py spectacular --validate --fail-on-warn` aprobados.
+- `pnpm exec vitest run src/product/ConsumptionPage.test.tsx src/product/ProductApp.test.tsx src/product/QrFlow.test.tsx src/product/admin/Commissions.test.tsx --maxWorkers=1 --testTimeout=120000`: **125/125** en 119,91 s (33 validación, 31 SPA, 46 QR y 15 comisiones). Incluye transición al entrar en validación desde SPA LEGACY, recuperación de foco fallida, 409 específico definitivo con nueva clave, replay LEGACY incierto tras ACTIVE con respuesta 409 intermedia, flujo PAUSED v3 y etiquetas CONTACT/LEGACY. Una ejecución previa 124/125 detectó únicamente comparación de URL relativa en la prueba nueva; se corrigió la aserción. La regresión final incluye el arranque mediante microtarea cancelable que conserva el bloqueo inicial y resuelve la observación de lint sobre setState síncrono.
+- `pnpm lint`, `pnpm typecheck`, `pnpm build`: exit 0, build 13,18 s. Vite conserva advertencia de tamaño de bundle. `git diff --check` sin errores.
+
+Se conserva la QA sintética base documentada. Los casos nuevos de cambio de modo, foco, pausa y replay se verificaron por automatización. Pendiente re-review independiente de R1 y posterior publicación/despliegue compatible; el circuito operativo y las comunicaciones/pagos reales quedan fuera de este laboratorio.

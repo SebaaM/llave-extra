@@ -200,21 +200,22 @@ def test_legacy_v2_receipt_and_v3_entry_modes(network, visit, settings):
     tourist, _, benefit, profiles = network
     api = client(tourist)
     payload = {"folder_id": str(profiles[0].pk), "benefit_id": str(benefit.pk), "qr_token": visit, "pin": "123456"}
-    assert verify(network, visit, direct=True).status_code == 409
+    rejected_v3 = verify(network, visit, direct=True)
+    assert rejected_v3.status_code == 409 and rejected_v3.data["commercial_mode"] == "LEGACY"
     old = api.post("/api/v2/consumptions/", payload, format="json", HTTP_IDEMPOTENCY_KEY="legacy")
     assert old.status_code == 201
     assert VisitVerification.objects.get().pk == Consumption.objects.get().pk
     assert VisitVerification.objects.get().case_id == ConsumptionCase.objects.get().pk
     CommercialMode.objects.create(mode="ACTIVE")
     rejected = api.post("/api/v2/consumptions/", payload, format="json", HTTP_IDEMPOTENCY_KEY="old-client-new")
-    assert rejected.status_code == 409 and "Actualizá" in str(rejected.data)
+    assert rejected.status_code == 409 and rejected.data["commercial_mode"] == "ACTIVE"
     assert api.post("/api/v2/consumptions/", payload, format="json", HTTP_IDEMPOTENCY_KEY="legacy").data == old.data
     next_visit = verify(network, visit, key="next")
     assert next_visit.status_code == 201 and next_visit.data["repeat_visit"]
     CommercialMode.objects.filter(pk=1).update(mode="PAUSED")
     rejected = api.post("/api/v1/consumptions/", {"qr_token": visit, "pin": "123456"}, format="json",
                         HTTP_IDEMPOTENCY_KEY="old-client-paused")
-    assert rejected.status_code == 409 and "Actualizá" in str(rejected.data)
+    assert rejected.status_code == 409 and rejected.data["commercial_mode"] == "PAUSED"
     assert verify(network, visit, key="next").data == next_visit.data
     assert verify(network, visit, direct=True).status_code == 201
     assert api.get("/api/v1/auth/me/").data["commercial_consumptions_mode"] == "PAUSED"
