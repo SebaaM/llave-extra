@@ -12,7 +12,7 @@ PERIOD_BODY = """
 
 ADMIN_CHECK = """
     PERFORM id FROM accounts_user
-    WHERE id = NEW.actor_id AND role = 'ADMIN' AND is_active AND is_staff AND is_superuser FOR UPDATE;
+    WHERE id = NEW.actor_id AND role = 'ADMIN' AND is_active AND is_staff AND is_superuser FOR NO KEY UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Se requiere un administrador activo y autorizado' USING ERRCODE = '23514';
     END IF;

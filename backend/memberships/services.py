@@ -119,7 +119,8 @@ def policy_data(*, terms_id=None, date=None):
 
 
 def lock_admin(actor):
-    current = User.objects.select_for_update().get(pk=actor.pk)
+    # Serialize administrator changes while allowing existing audit foreign keys to commit.
+    current = User.objects.select_for_update(no_key=True).get(pk=actor.pk)
     require_admin(current)
 
 def save_plan(actor, key, payload, plan_id=None):

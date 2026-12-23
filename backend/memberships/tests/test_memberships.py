@@ -236,3 +236,72 @@ def test_policy_preview_binds_target_and_materialized_exclusions(network):
     assert prior["excluded"] == []
     assert command(client, path, {**body, "terms_id": str(first.pk), "version": prior["version"]}, "restore").status_code == 200
     assert effective_network_enrollment(provider.pk)
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("technical_insert", [False, True])
+def test_provider_edit_and_period_share_admin_without_deadlock(network, technical_insert):
+    from concurrent.futures import ThreadPoolExecutor
+    from queue import Queue
+    from time import monotonic, sleep
+
+    from django.db import connection, connections
+
+    from administration.models import AdminAudit
+    from memberships.services import enrollment_data, plan_data
+
+    actor, _, provider, _, client = network
+    plan = NetworkPlan.objects.create(name="Mensual", months=1, price=Decimal("10.00"))
+    today = timezone.localdate()
+    provider_url = f"/api/v1/admin/providers/{provider.pk}/"
+    provider_version = client.get(provider_url).data["version"]
+    body = {"plan_id": str(plan.pk), "plan_version": plan_data(plan)["version"],
+            "version": enrollment_data(provider)["version"], "starts_on": str(today),
+            "paid_on": str(today), "reference": "cobro-concurrente"}
+    backend_pid = Queue()
+
+    def register():
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_backend_pid()")
+                backend_pid.put(cursor.fetchone()[0])
+            if technical_insert:
+                NetworkEnrollmentPeriod.objects.create(
+                    provider=provider, plan=plan, plan_name=plan.name, months=1, price=plan.price,
+                    starts_on=today, ends_on=add_months(today, 1), paid_on=today,
+                    reference="cobro-concurrente", actor=actor,
+                )
+                return 201
+            thread_client = APIClient()
+            thread_client.force_authenticate(actor)
+            return command(thread_client, f"network-enrollments/{provider.pk}/periods/", body, "concurrent-period").status_code
+        finally:
+            connections.close_all()
+
+    assert connection.vendor == "postgresql"
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with transaction.atomic():
+            # The existing administrative edit takes Provider first. Wait until
+            # the period command (or its SQL trigger) is waiting for this lock.
+            Provider.objects.select_for_update().get(pk=provider.pk)
+            future = executor.submit(register)
+            pid = backend_pid.get(timeout=10)
+            deadline = monotonic() + 10
+            with connection.cursor() as cursor:
+                while monotonic() < deadline:
+                    cursor.execute("SELECT pg_backend_pid() = ANY(pg_blocking_pids(%s))", [pid])
+                    if cursor.fetchone()[0]:
+                        break
+                    sleep(0.02)
+                else:
+                    pytest.fail("El registro concurrente no esperó al Prestador bloqueado")
+            response = client.patch(provider_url, {"name": "Nombre actualizado", "version": provider_version}, format="json")
+            assert response.status_code == 200, response.data
+        # The edit's deferred audit FK must commit before the waiting period.
+        assert future.result(timeout=15) == 201
+
+    assert Provider.objects.get(pk=provider.pk).name == "Nombre actualizado"
+    assert NetworkEnrollmentPeriod.objects.filter(provider=provider, actor=actor).count() == 1
+    assert AdminAudit.objects.filter(actor=actor, action="providers.update", object_id=str(provider.pk)).count() == 1
+    if not technical_insert:
+        assert AdminAudit.objects.filter(actor=actor, action="network-period.register", object_id=str(provider.pk)).count() == 1
