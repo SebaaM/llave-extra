@@ -150,9 +150,15 @@
 
 - [x] T1: configurar canales explícitos del Prestador y política administrativa de elegibilidad/tasa comercial, compatible con la tasa anterior.
 - [x] T2: preparar ficha comercial, migración histórica, contactos idempotentes y detalle privado de beneficio con entrada comercial desactivada.
-- [ ] Integrar comisión y verificación, seguimiento, métricas y activación según el [plan](docs/superpowers/plans/2026-12-17-nuevo-circuito-consumos-comisiones.md).
+- [ ] Completar métricas, QA de integración y activación T6 según el [plan](docs/superpowers/plans/2026-12-17-nuevo-circuito-consumos-comisiones.md).
 
 
-- T3: comisión sobre ficha comercial y declaración remota implementadas en preparación; mantener LEGACY hasta integración. T4 incorpora verificación física independiente.
+- [x] T3: comisión sobre ficha comercial y declaración remota implementadas en preparación; mantener LEGACY hasta integración. T4 incorpora verificación física independiente.
 
 - [x] T4: verificaciones físicas independientes, elección de folio propio, registro de visitas adicionales y acreditación única E4, con anulación auditada. Activación de producción pendiente de T6.
+
+- [x] T5: plazo comercial, confirmación propia de recepción y conversación cronológica compartida. [Evidencia](docs/verification/28-seguimiento-comisiones-t5.md)
+
+## Seguimiento de comisiones comerciales (T5)
+
+En los nuevos consumos CONTACT con venta positiva, el Prestador indica la finalización (real o prevista) de la actividad y elige 48 horas, 7 días o el máximo administrativo vigente. Las opciones que superan el máximo quedan excluidas. La declaración conserva elección, días y versión de política. La aprobación positiva fija vencimiento según ese snapshot (48 horas transcurridas o días calendario en America/Argentina/Ushuaia). Una aprobación sin obligación no tiene vencimiento; los registros históricos conservan sus datos originales. La transferencia informa fecha/hora real y referencia externa. Un importe coincidente se presenta como Pagada · pendiente de confirmación; el Colaborador atribuido puede confirmar el informe vigente una sola vez, mediante versión e idempotencia. Administración conserva la conciliación externa. La conversación compartida intercala eventos automáticos y mensajes, usa cursor estable y omite consultas bancarias; las notas privadas y revelación administrativa conservan su ámbito. No se incorporaron archivos de comprobantes.

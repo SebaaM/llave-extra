@@ -373,3 +373,50 @@ it('administra la elegibilidad comercial y conserva el porcentaje en un comando 
     method: 'PATCH', body: { commissionable: true, rate: '7', version: null }, idempotencyKey: expect.any(String),
   }))
 })
+
+it('declara la hora de Ushuaia y el plazo comercial con versión de política', async () => {
+  const path = providerList + row.id + '/actions/declare/'
+  const detail = { ...row, origin: 'CONTACT', maximum_due_days: 5, payment_policy_version: 'policy-1' }
+  mockApi.mockImplementation(async url => {
+    if (url === path) return { id: row.id, state: 'TO_PAY' }
+    if (url === providerList + row.id + '/') return detail
+    if (url.includes('/messages/')) return { count: 0, next: null, previous: null, results: [], timeline: [], can_write: true, unread_count: 0 }
+    if (url.startsWith(providerList + '?')) return { ...page, results: [detail] }
+    throw new Error('Ruta inesperada: ' + url)
+  })
+  const user = userEvent.setup()
+  render(<ReferredConsumptions />)
+  await user.click(await screen.findByRole('button', { name: /Café con descuento/ }))
+  await user.selectOptions(await screen.findByLabelText('Resultado del consumo'), 'CONSUMED')
+  fireEvent.change(screen.getByLabelText('Importe aproximado (ARS)'), { target: { value: '100' } })
+  fireEvent.change(await screen.findByLabelText(/Finalización de la actividad/), { target: { value: '2026-12-19T13:30' } })
+  const choice = screen.getByLabelText('Plazo para pagar la comisión')
+  expect(screen.queryByRole('option', { name: '7 días' })).toBeNull()
+  await user.selectOptions(choice, 'MAXIMUM')
+  await user.click(screen.getByRole('button', { name: 'Declarar consumo' }))
+  await waitFor(() => expect(mockApi).toHaveBeenCalledWith(path, expect.objectContaining({
+    body: { version: row.version, outcome: 'CONSUMED', amount: '100', deadline_choice: 'MAXIMUM',
+      service_end_at: '2026-12-19T13:30:00-03:00', payment_policy_version: 'policy-1' },
+  })))
+})
+
+it('mantiene el estado anulado junto al progreso de pago y permite filtrar la recepción', async () => {
+  const annulled = { ...row, state: 'ANNULLED', payment_status: 'RECEIPT_CONFIRMED', actions: [], next_step: 'Consumo anulado' }
+  mockApi.mockImplementation(async url => {
+    if (url.startsWith(adminList + '?') || url.startsWith(providerList + '?')) return { ...page, results: [annulled] }
+    return lookups(url)
+  })
+  const user = userEvent.setup()
+  const rendered = renderCommissions()
+  const adminRow = (await screen.findByRole('link', { name: 'Café con descuento' })).closest('li')!
+  expect(within(adminRow).getByText('Anulado')).toBeTruthy()
+  expect(within(adminRow).getByText('Recepción confirmada')).toBeTruthy()
+  await user.selectOptions(screen.getByLabelText('Progreso de pago'), 'RECEIPT_CONFIRMED')
+  await user.click(screen.getByRole('button', { name: 'Filtrar' }))
+  await waitFor(() => expect(mockApi.mock.calls.some(([url]) => url.includes('payment_status=RECEIPT_CONFIRMED'))).toBe(true))
+  rendered.unmount()
+  render(<ReferredConsumptions />)
+  const providerRow = (await screen.findByRole('button', { name: /Café con descuento/ })).closest('article')!
+  expect(within(providerRow).getByText('Anulado')).toBeTruthy()
+  expect(within(providerRow).getByText('Recepción confirmada')).toBeTruthy()
+})

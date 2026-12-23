@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from .models import CommissionState, Outcome
+from .models import CommissionState, Outcome, PaymentDeadline
 
 
 class MoneyField(serializers.DecimalField):
@@ -40,6 +40,9 @@ class ApprovalRequestSerializer(ActionSerializer):
 class DeclarationRequestSerializer(ActionSerializer):
     outcome = serializers.ChoiceField(choices=Outcome.choices)
     amount = MoneyField(allow_null=True)
+    deadline_choice = serializers.ChoiceField(choices=PaymentDeadline.choices, required=False)
+    payment_policy_version = serializers.UUIDField(required=False)
+    service_end_at = serializers.DateTimeField(required=False)
 
     def validate(self, attrs):
         if attrs["outcome"] == Outcome.CONSUMED and attrs["amount"] is None:
@@ -50,7 +53,8 @@ class DeclarationRequestSerializer(ActionSerializer):
 
 
 class PaymentRequestSerializer(ActionSerializer):
-    date = serializers.DateField()
+    date = serializers.DateField(required=False)
+    transferred_at = serializers.DateTimeField(required=False)
     reference = serializers.CharField(max_length=120)
     approval_id = serializers.RegexField(r"\A[1-9][0-9]{0,18}\Z", required=False, trim_whitespace=False)
     amount = MoneyField()
@@ -59,6 +63,11 @@ class PaymentRequestSerializer(ActionSerializer):
         if value <= 0:
             raise serializers.ValidationError("El importe debe ser mayor que cero.")
         return value
+
+
+class PaymentPolicySerializer(StrictCommandSerializer):
+    version = serializers.UUIDField()
+    due_days = serializers.IntegerField(min_value=1, max_value=32767)
 
 
 class ReconcileRequestSerializer(ActionSerializer):
@@ -115,13 +124,24 @@ class EventSerializer(serializers.Serializer):
     receipt_confirmed = serializers.BooleanField(allow_null=True)
 
 
-class DeclarationSerializer(serializers.Serializer):
+class DeadlineSnapshotSerializer(serializers.Serializer):
+    deadline_choice = serializers.CharField()
+    deadline_days = serializers.IntegerField(allow_null=True)
+    deadline_policy_version = serializers.UUIDField(allow_null=True)
+    service_end_at = serializers.DateTimeField(allow_null=True)
+
+
+class DeclarationSerializer(DeadlineSnapshotSerializer):
     outcome = serializers.ChoiceField(choices=Outcome.choices)
     amount = MoneyField(allow_null=True)
+    deadline_choice = serializers.ChoiceField(choices=PaymentDeadline.choices, required=False)
+    payment_policy_version = serializers.UUIDField(required=False)
+    service_end_at = serializers.DateTimeField(required=False)
     created_at = serializers.DateTimeField()
 
 
-class ApprovalSerializer(serializers.Serializer):
+class ApprovalSerializer(DeadlineSnapshotSerializer):
+    due_at = serializers.DateTimeField(allow_null=True)
     base_amount = MoneyField()
     rate = RateField()
     amount = MoneyField()
@@ -133,6 +153,7 @@ class LateApprovalSerializer(ApprovalSerializer):
 
 
 class PaymentSerializer(serializers.Serializer):
+    transferred_at = serializers.DateTimeField(allow_null=True)
     approval_id = serializers.CharField(source="basis_id")
     date = serializers.DateField()
     reference = serializers.CharField()
@@ -140,7 +161,25 @@ class PaymentSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField()
 
 
-class CommissionSerializer(serializers.Serializer):
+class DeadlineDataSerializer(serializers.Serializer):
+    deadline_choice = serializers.CharField(allow_null=True)
+    deadline_days = serializers.IntegerField(allow_null=True)
+    service_end_at = serializers.DateTimeField(allow_null=True)
+    due_at = serializers.DateTimeField(allow_null=True)
+    overdue = serializers.BooleanField()
+    paid_late = serializers.BooleanField(allow_null=True)
+    payment_status = serializers.CharField(allow_null=True)
+    receipt_confirmed_at = serializers.DateTimeField(allow_null=True)
+
+
+class CommissionSerializer(DeadlineDataSerializer):
+    origin = serializers.CharField()
+    contact_open = serializers.BooleanField()
+    first_contact_channel = serializers.CharField(allow_null=True)
+    visit_verified_at = serializers.DateTimeField(allow_null=True)
+    visit_annulled_at = serializers.DateTimeField(allow_null=True)
+    maximum_due_days = serializers.IntegerField()
+    payment_policy_version = serializers.UUIDField()
     id = serializers.UUIDField()
     created_at = serializers.DateTimeField()
     provider_id = serializers.UUIDField()
@@ -184,6 +223,9 @@ class CommissionSummaryFiltersSerializer(serializers.Serializer):
 
 
 class CommissionFilterSerializer(CommissionSummaryFiltersSerializer):
+    payment_status = serializers.ChoiceField(choices=('UNPAID', 'REPORTED_MISMATCH', 'PAID_PENDING_RECEIPT', 'RECEIPT_CONFIRMED', 'RECONCILED'), required=False)
+    overdue = serializers.BooleanField(required=False)
+    outcome = serializers.ChoiceField(choices=Outcome.choices, required=False)
     contact_reference = serializers.UUIDField(required=False)
     state = serializers.ChoiceField(choices=CommissionState.choices, required=False)
 

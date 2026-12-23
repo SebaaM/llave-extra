@@ -189,3 +189,32 @@ def test_message_to_provider_can_commit_while_provider_waits_for_financial_recor
         assert msg.result(timeout=10) == 201
         assert declaration.result(timeout=10) == 200
     assert CommissionMailDelivery.objects.filter(message__commission_id=case.pk, recipient=owner).exists()
+
+
+def test_timeline_read_marks_only_visible_messages(network):
+    admin, _, profile, _, owner = network
+    case = referred(network)
+    another = referred(network, tourist=User.objects.create_user("another-thread@example.test"))
+    CommissionMessage.objects.bulk_create([
+        CommissionMessage(commission_id=case.pk, author=admin, author_name="Administración",
+                          author_role="ADMIN", text=f"Mensaje {i}")
+        for i in range(45)
+    ])
+    foreign = CommissionMessage.objects.create(commission_id=another.pk, author=admin, author_name="Administración",
+                                               author_role="ADMIN", text="Otra comisión")
+    p = client(owner)
+    path = messages(PROVIDER, case)
+    first = p.get(path, {"page_size": 20}).data
+    shown = [entry["message_id"] for entry in first["timeline"] if entry["message_id"]]
+    assert len(shown) == 20 and first["unread_count"] == 45
+    assert p.post(path + "read/", {"message_ids": [*shown, str(foreign.pk)]}, format="json").status_code == 404
+    assert p.get(path).data["unread_count"] == 45
+    assert p.post(path + "read/", {"message_ids": shown}, format="json").data == {"unread_count": 25}
+    assert p.post(path + "read/", {"message_ids": shown}, format="json").data == {"unread_count": 25}
+    second = p.get(path, {"page_size": 20, "cursor": first["timeline_next"]}).data
+    shown_second = [entry["message_id"] for entry in second["timeline"] if entry["message_id"]]
+    assert len(shown_second) == 20 and set(shown).isdisjoint(shown_second)
+    assert p.post(path + "read/", {"message_ids": shown_second}, format="json").data == {"unread_count": 5}
+    counts = unread_commission_messages(Consumption.objects.filter(pk__in=[case.pk, another.pk]), owner)
+    assert dict(counts.values_list("pk", "unread_count")) == {case.pk: 5, another.pk: 1}
+    assert client(profile.user).get(messages(COLLABORATOR, case)).data["unread_count"] == 45

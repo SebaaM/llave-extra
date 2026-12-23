@@ -25,11 +25,13 @@ from .views import (
     BankRevealView,
     CommissionDetailView,
     CommissionListView,
+    PaymentPolicyView,
     RuleListView,
     RuleWriteView,
 )
 
 urlpatterns = [
+    path("admin/commission-payment-policy/", PaymentPolicyView.as_view(), name="commission-payment-policy"),
     path(
         "provider/providers/<uuid:provider_id>/benefits/<uuid:benefit_id>/commission-rate/",
         BenefitRateView.as_view(), name="provider-benefit-commission-rate",

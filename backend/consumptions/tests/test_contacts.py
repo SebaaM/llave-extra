@@ -1,5 +1,6 @@
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from threading import Barrier
 
 import pytest
@@ -261,19 +262,93 @@ def test_remote_sale_without_visit(network):
                         format="json", HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()))
 
     assert command(owner_api, prefix, "declare", outcome="CONSUMED", amount="100000.00", extra=True).status_code == 400
-    assert command(owner_api, prefix, "declare", outcome="CONSUMED", amount="100000.00").status_code == 200
+    assert command(owner_api, prefix, "declare", outcome="CONSUMED", amount="100000.00", deadline_choice="AFTER_48H", payment_policy_version="00000000-0000-0000-0000-000000000001", service_end_at=(timezone.now() - timedelta(days=5)).isoformat()).status_code == 200
     case.refresh_from_db()
     assert not case.contact_open
     assert post(network, folder=1).status_code == 201
     assert ConsumptionCase.objects.filter(contact_open=True).count() == 1
     BenefitCommissionRule.objects.filter(benefit=benefit).update(commercial_rate=3)
     assert command(admin_api, admin_prefix, "approve", amount="100000.00", reason="").status_code == 200
-    assert Commission.objects.get(pk=case.pk).approval.amount == 7000
-    assert command(owner_api, prefix, "report-payment", date="2026-12-18", amount="7000.00",
+    approval = Commission.objects.get(pk=case.pk).approval
+    assert approval.amount == 7000
+    assert approval.deadline_days == 2
+    assert (approval.due_at - approval.service_end_at).total_seconds() == 48 * 3600
+    policy_path = "/api/v1/admin/commission-payment-policy/"
+    policy = admin_api.get(policy_path).data
+    assert admin_api.put(policy_path, {"version": policy["version"], "due_days": 10},
+                         format="json", HTTP_IDEMPOTENCY_KEY="policy-change").status_code == 200
+    assert Commission.objects.get(pk=case.pk).approval.due_at == approval.due_at
+    assert command(owner_api, prefix, "report-payment", transferred_at=timezone.now().isoformat(), amount="7000.00",
                    reference="transfer-remote").status_code == 200
+    collaborator_api = APIClient()
+    collaborator_api.force_authenticate(case.collaborator.user)
+    collaborator_prefix = "/api/v1/collaborator/commissions/"
+    item = collaborator_api.get(collaborator_prefix).data["results"][0]
+    assert item["payment_status"] == "PAID_PENDING_RECEIPT"
+    assert item["can_confirm_receipt"]
+    assert item["first_contact_channel"] == "WHATSAPP"
+    assert item["outcome"] == "CONSUMED" and item["deadline_days"] == 2
+    assert item["payment"]["reference"] == "transfer-remote" and item["payment"]["transferred_at"]
+
+    def assert_payment_filter(expected):
+        for api, url in ((owner_api, prefix), (admin_api, admin_prefix), (collaborator_api, collaborator_prefix)):
+            assert str(case.pk) in {entry["id"] for entry in api.get(url, {"payment_status": expected}).data["results"]}
+            for status in {"UNPAID", "REPORTED_MISMATCH", "PAID_PENDING_RECEIPT", "RECEIPT_CONFIRMED", "RECONCILED"} - {expected}:
+                assert str(case.pk) not in {entry["id"] for entry in api.get(url, {"payment_status": status}).data["results"]}
+
+    assert_payment_filter("PAID_PENDING_RECEIPT")
+    response = collaborator_api.post(f"{collaborator_prefix}{case.pk}/actions/confirm-receipt/",
+                                     {"version": item["version"], "payment_id": item["payment_id"]},
+                                     format="json", HTTP_IDEMPOTENCY_KEY="confirm-transfer")
+    assert response.status_code == 200
+    assert collaborator_api.post(f"{collaborator_prefix}{case.pk}/actions/confirm-receipt/",
+                                 {"version": item["version"], "payment_id": item["payment_id"]},
+                                 format="json", HTTP_IDEMPOTENCY_KEY="confirm-transfer").status_code == 200
+    assert collaborator_api.post(f"{collaborator_prefix}{case.pk}/actions/confirm-receipt/",
+                                 {"version": item["version"], "payment_id": item["payment_id"]},
+                                 format="json", HTTP_IDEMPOTENCY_KEY="confirm-again").status_code == 409
+    assert_payment_filter("RECEIPT_CONFIRMED")
+    thread_path = f"{prefix}{case.pk}/messages/"
+    assert owner_api.post(thread_path, {"text": "Transferencia recibida?"}, format="json",
+                          HTTP_IDEMPOTENCY_KEY="thread-message").status_code == 201
+    timeline = owner_api.get(thread_path).data["timeline"]
+    assert len([row for row in timeline if row["source"] == "case"]) == 2
+    assert timeline[0]["source"] == "message"
+    assert timeline == admin_api.get(f"{admin_prefix}{case.pk}/messages/").data["timeline"]
+    assert timeline == collaborator_api.get(f"{collaborator_prefix}{case.pk}/messages/").data["timeline"]
+    first_page = owner_api.get(thread_path, {"page_size": 1}).data
+    second_page = owner_api.get(thread_path, {"page_size": 1, "cursor": first_page["timeline_next"]}).data
+    assert first_page["timeline"][0]["id"] != second_page["timeline"][0]["id"]
+    other_collaborator = APIClient()
+    other_collaborator.force_authenticate(profiles[1].user)
+    assert other_collaborator.get(f"{collaborator_prefix}{case.pk}/messages/").status_code == 404
+    assert command(admin_api, admin_prefix, "reject-report", reason="Revisar transferencia").status_code == 200
+    assert_payment_filter("UNPAID")
+    for api, url in ((owner_api, prefix), (admin_api, admin_prefix), (collaborator_api, collaborator_prefix)):
+        for overdue in ("true", "false"):
+            rows = api.get(url, {"payment_status": "UNPAID", "overdue": overdue}).data["results"]
+            assert (str(case.pk) in {entry["id"] for entry in rows}) == (overdue == "true")
+    assert command(owner_api, prefix, "report-payment", transferred_at=timezone.now().isoformat(),
+                   amount="1.00", reference="transfer-mismatch").status_code == 200
+    assert_payment_filter("REPORTED_MISMATCH")
+    assert command(admin_api, admin_prefix, "reject-report", reason="Importe discrepante").status_code == 200
+    assert command(owner_api, prefix, "report-payment", transferred_at=timezone.now().isoformat(),
+                   amount="7000.00", reference="transfer-replaced").status_code == 200
+    replacement = collaborator_api.get(collaborator_prefix).data["results"][0]
+    assert replacement["payment_id"] != item["payment_id"]
+    assert replacement["payment"]["reference"] == "transfer-replaced"
+    assert replacement["can_confirm_receipt"] and replacement["receipt_confirmed_at"] is None
+    assert collaborator_api.post(f"{collaborator_prefix}{case.pk}/actions/confirm-receipt/",
+                                 {"version": replacement["version"], "payment_id": item["payment_id"]},
+                                 format="json", HTTP_IDEMPOTENCY_KEY="stale-payment").status_code == 409
+    assert collaborator_api.post(f"{collaborator_prefix}{case.pk}/actions/confirm-receipt/",
+                                 {"version": replacement["version"], "payment_id": replacement["payment_id"]},
+                                 format="json", HTTP_IDEMPOTENCY_KEY="confirm-replacement").status_code == 200
+    assert CommissionEvent.objects.filter(commission_id=case.pk, kind="RECEIPT_CONFIRMED").count() == 2
     assert command(admin_api, admin_prefix, "reconcile", receipt_checked=True, receipt_confirmed=True).status_code == 200
     assert not Consumption.objects.filter(tourist=tourist).exists()
     assert Commission.objects.get(pk=case.pk).state == "COMPLETED"
+    assert_payment_filter("RECONCILED")
 
 
 @pytest.mark.parametrize("outcome", ["NOT_CONSUMED", "NOT_RECEIVED", "NO_RESPONSE"])
@@ -318,7 +393,7 @@ def test_correction_of_closed_contact_preserves_second_open_case(network):
     assert command(admin_api, admin_path, "request-correction", reason="Revisar resultado").status_code == 200
     first.refresh_from_db()
     assert not first.contact_open and first.commission.declaration_id is None
-    assert command(owner_api, provider_path, "declare", outcome="CONSUMED", amount="100.00").status_code == 200
+    assert command(owner_api, provider_path, "declare", outcome="CONSUMED", amount="100.00", deadline_choice="AFTER_48H", payment_policy_version="00000000-0000-0000-0000-000000000001", service_end_at="2026-12-17T12:00:00-03:00").status_code == 200
     assert ConsumptionCase.objects.get(contact_open=True).pk == second.pk
     first.refresh_from_db()
     second.refresh_from_db()
@@ -341,6 +416,7 @@ def test_concurrent_contact_approvals_only_one_effective_event(network):
     path = f"/api/v1/provider/commissions/{case.pk}/"
     declare = owner_api.post(path + "actions/declare/", {
         "version": owner_api.get(path).data["version"], "outcome": "CONSUMED", "amount": "100000.00",
+        "deadline_choice": "AFTER_48H", "payment_policy_version": "00000000-0000-0000-0000-000000000001", "service_end_at": "2026-12-17T12:00:00-03:00",
     }, format="json", HTTP_IDEMPOTENCY_KEY="declare-concurrent")
     assert declare.status_code == 200
     path = f"/api/v1/admin/commissions/{case.pk}/"
@@ -374,6 +450,8 @@ def test_open_contact_cannot_receive_current_declaration_by_direct_update(networ
     event = CommissionEvent.objects.create(
         commission=case.commission, actor=tourist, actor_name="Cliente", kind="DECLARED",
         created_at=timezone.now(), outcome="CONSUMED", amount="100.00",
+        deadline_choice="AFTER_48H", deadline_days=2, service_end_at=timezone.now(),
+        deadline_policy_version=uuid.UUID("00000000-0000-0000-0000-000000000001"),
     )
     with pytest.raises(DatabaseError), transaction.atomic():
         Commission.objects.filter(pk=case.pk).update(
@@ -381,3 +459,52 @@ def test_open_contact_cannot_receive_current_declaration_by_direct_update(networ
         )
     case.refresh_from_db()
     assert case.contact_open and case.commission.declaration_id is None
+
+
+def test_commercial_deadline_policy_stale_and_maximum_snapshot(network):
+    _, provider, _, profiles = network
+    owner = User.objects.create_user("deadline-owner@example.test", role=User.Role.PROVIDER)
+    ProviderMembership.objects.create(provider=provider, user=owner)
+    admin = User.objects.create_superuser("deadline-admin@example.test")
+    replace_bank_details(profiles[0].user_id, cbu="0000000000000000000000", alias="")
+    owner_api, admin_api = APIClient(), APIClient()
+    owner_api.force_authenticate(owner)
+    admin_api.force_authenticate(admin)
+    assert post(network).status_code == 201
+    case = ConsumptionCase.objects.get()
+    path = f"/api/v1/provider/commissions/{case.pk}/"
+    detail = owner_api.get(path).data
+    policy_path = "/api/v1/admin/commission-payment-policy/"
+    policy = admin_api.get(policy_path).data
+    direct = {"commission": case.commission, "actor": owner, "actor_name": "Prestador",
+              "kind": "DECLARED", "created_at": timezone.now(), "outcome": "CONSUMED", "amount": "100",
+              "deadline_choice": "MAXIMUM", "service_end_at": timezone.now(), "deadline_days": 30,
+              "deadline_policy_version": uuid.UUID(policy["version"])}
+    for invalid in ({"deadline_days": 5}, {"deadline_policy_version": uuid.uuid4()}):
+        with pytest.raises(DatabaseError), transaction.atomic():
+            CommissionEvent.objects.create(**{**direct, **invalid})
+    update = admin_api.put(policy_path, {"version": policy["version"], "due_days": 5},
+                           format="json", HTTP_IDEMPOTENCY_KEY="shorten")
+    assert update.status_code == 200
+    with pytest.raises(DatabaseError), transaction.atomic():
+        CommissionEvent.objects.create(**direct)
+    payload = {"version": detail["version"], "outcome": "CONSUMED", "amount": "100",
+               "deadline_choice": "MAXIMUM", "service_end_at": "2026-12-17T12:00:00-03:00",
+               "payment_policy_version": detail["payment_policy_version"]}
+    assert owner_api.post(path + "actions/declare/", payload, format="json",
+                          HTTP_IDEMPOTENCY_KEY="stale").status_code == 409
+    payload["payment_policy_version"] = update.data["version"]
+    assert owner_api.post(path + "actions/declare/", {**payload, "deadline_choice": "AFTER_7D"},
+                          format="json", HTTP_IDEMPOTENCY_KEY="exceeds").status_code == 400
+    assert owner_api.post(path + "actions/declare/", payload, format="json",
+                          HTTP_IDEMPOTENCY_KEY="current").status_code == 200
+    assert admin_api.put(policy_path, {"version": update.data["version"], "due_days": 30},
+                         format="json", HTTP_IDEMPOTENCY_KEY="extend").status_code == 200
+    admin_path = f"/api/v1/admin/commissions/{case.pk}/"
+    assert admin_api.post(admin_path + "actions/approve/",
+                          {"version": admin_api.get(admin_path).data["version"], "amount": "100", "reason": ""},
+                          format="json", HTTP_IDEMPOTENCY_KEY="approve").status_code == 200
+    approval = Commission.objects.get(pk=case.pk).approval
+    assert approval.deadline_days == 5
+    assert approval.deadline_choice == "MAXIMUM"
+    assert (approval.due_at - approval.service_end_at).days == 5

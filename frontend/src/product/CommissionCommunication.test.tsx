@@ -82,3 +82,26 @@ describe('Comunicación de una comisión', () => {
     expect(updates).toEqual([{ enabled: false, version: 'v1' }])
   })
 })
+
+it('intercala eventos y mensajes, pagina con cursor y marca mensajes vistos en página anterior', async () => {
+  const requests: Array<{ url: string; body: unknown }> = []
+  const automatic = { id: 'commission-2', source: 'commission', message_id: null,
+    text: 'Pago informado', author_name: 'Prestador', created_at: '2026-12-06T16:30:00Z' }
+  const message = { ...entry, id: 'message-1', source: 'message', message_id: '1', author_role: 'COLLABORATOR' }
+  vi.stubGlobal('fetch', vi.fn(async (input: URL | RequestInfo, options?: RequestInit) => {
+    const url = String(input)
+    requests.push({ url, body: options?.body ? JSON.parse(String(options.body)) : null })
+    if (url.endsWith('/read/')) return json({ unread_count: 0 })
+    return json({ ...emptyPage, results: [], can_write: true, unread_count: 1,
+      timeline: url.includes('cursor=older') ? [message] : [automatic, { ...message, id: 'message-2', message_id: '2', text: 'Mensaje reciente' }],
+      timeline_next: url.includes('cursor=older') ? null : 'older' })
+  }))
+  render(<CommissionMessages scope="provider" id="thread-1" />)
+  expect(await screen.findByText('Pago informado')).toBeTruthy()
+  await waitFor(() => expect(requests.some(request => JSON.stringify(request.body) === '{"message_ids":["2"]}')).toBe(true))
+  expect(requests.some(request => JSON.stringify(request.body) === '{"message_ids":["1"]}')).toBe(false)
+  screen.getByRole('button', { name: 'Más antiguos' }).click()
+  expect(await screen.findByText(entry.text)).toBeTruthy()
+  await waitFor(() => expect(requests.some(request => JSON.stringify(request.body) === '{"message_ids":["1"]}')).toBe(true))
+  expect(requests.some(request => request.url.includes('?page=1&cursor=older'))).toBe(true)
+})
