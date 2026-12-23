@@ -2,7 +2,7 @@
 
 **Fecha:** 17/12/2026
 
-**Estado al 22/12/2026:** reglas de negocio acordadas implementadas en seis entregas revisadas. Los PRs quedan pendientes de integración y activación. Los precios y términos definitivos de adhesión y el alcance del corte operativo necesitan definición comercial del titular.
+**Estado al 23/12/2026:** reglas de negocio acordadas implementadas en seis entregas revisadas. PR #44–#47 integrados en `develop`; PR #48 y #49 pendientes de integración. La activación operativa continúa pendiente. Los precios y términos definitivos de adhesión y el alcance del corte operativo necesitan definición comercial del titular.
 
 ## 1. Objetivo comercial
 
