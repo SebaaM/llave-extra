@@ -142,6 +142,10 @@ class WalletEntry(models.Model):
 
 
 class Consumption(models.Model):
+    @property
+    def commission(self):
+        return self.commercial_case.commission
+
     class State(models.TextChoices):
         VALID = "VALID", "Válido"
         ANNULLED = "ANNULLED", "Anulado"

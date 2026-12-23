@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from accounts.models import CollaboratorBankDetails, User
 from administration.permissions import IsProgramAdmin
-from credits.models import Consumption
+from consumptions.models import ConsumptionCase
 from providers.models import Provider, ProviderMembership
 
 from .communication_queries import unread_commission_messages
@@ -61,12 +61,12 @@ class CommissionPagination(PageNumberPagination):
 
 
 def _cases(user, *, admin):
-    cases = Consumption.objects.filter(collaborator__isnull=False)
+    cases = ConsumptionCase.objects.filter(collaborator__isnull=False)
     if not admin:
         provider = ProviderMembership.objects.filter(user=user).values("provider_id")
         cases = cases.filter(provider_id__in=provider, commission__isnull=False)
     cases = cases.select_related(
-        "provider", "collaborator__user", "commission__declaration", "commission__approval", "commission__payment__basis",
+        "legacy_consumption", "provider", "collaborator__user", "commission__declaration", "commission__approval", "commission__payment__basis",
     ).prefetch_related(Prefetch(
         "commission__events",
         queryset=CommissionEvent.objects.order_by("id") if admin else
@@ -83,7 +83,7 @@ def _cases(user, *, admin):
         bank_version = CollaboratorBankDetails.objects.filter(
             user_id=OuterRef("collaborator__user_id"),
         ).values("version")
-        cases = cases.select_related("tourist", "annulled_by").annotate(
+        cases = cases.select_related("tourist", "legacy_consumption__annulled_by").annotate(
             bank_version=Subquery(bank_version), review_on=F("commission__follow_up__review_on"),
         )
     return unread_commission_messages(cases, user).order_by("-created_at", "-pk")
@@ -97,7 +97,7 @@ def _timeline_event(*, kind, created_at, actor, reason, event=None):
     reconciled = event is not None and kind == Event.PAYMENT_RECONCILED
     return {
         "id": event.pk if event else None, "basis_id": event.basis_id if event else None,
-        "kind": kind, "label": Event(kind).label, "created_at": created_at, "actor": actor, "reason": reason,
+        "kind": kind, "label": "Primer contacto" if kind == "CONTACT_STARTED" else Event(kind).label, "created_at": created_at, "actor": actor, "reason": reason,
         "outcome": (event.outcome or None) if event else None, "amount": event.amount if event else None,
         "base_amount": event.base_amount if event else None, "rate": event.rate if event else None,
         "reference": (event.reference or None) if event else None, "date": event.date if event else None,
@@ -108,7 +108,7 @@ def _timeline_event(*, kind, created_at, actor, reason, event=None):
 
 def _timeline(consumption, commission, *, admin):
     if commission:
-        return [
+        events = [
             _timeline_event(
                 kind=event.kind, created_at=event.created_at, event=event,
                 actor="Cliente" if not admin and event.kind == Event.VERIFIED else event.actor_name,
@@ -117,8 +117,14 @@ def _timeline(consumption, commission, *, admin):
                 ) else "",
             )
             for event in commission.visible_events
-            if event.id <= commission.last_event_id or event.kind == Event.BANK_REVEALED
+            if (commission.last_event_id and event.id <= commission.last_event_id) or event.kind == Event.BANK_REVEALED
         ]
+        if consumption.origin == ConsumptionCase.Origin.CONTACT:
+            events.insert(0, _timeline_event(
+                kind="CONTACT_STARTED", created_at=consumption.first_contact_at, actor="Cliente", reason="",
+            ))
+        return events
+    consumption = consumption.legacy_consumption
     events = [_timeline_event(
         kind=Event.VERIFIED, created_at=consumption.created_at, actor=_name(consumption.tourist), reason="",
     )]
@@ -130,7 +136,7 @@ def _timeline(consumption, commission, *, admin):
     return events
 
 
-def _serialize(cases, *, admin):
+def _serialize(cases, *, admin, detail=False):
     providers = {case.provider_id for case in cases}
     rules = {
         rule.provider_id: rule for rule in CommissionRule.objects.filter(
@@ -156,6 +162,9 @@ def _serialize(cases, *, admin):
             "payment_approvals": late_approvals(commission),
             "events": _timeline(case, commission, admin=admin), "actions": actions,
             "incident": bool(commission and commission.incident), "current_rate": rate,
+            "rate_origin": case.commercial_source or (commission.verified_source if commission else "") or None,
+            "rate_fixed_at_origin": case.origin == ConsumptionCase.Origin.CONTACT,
+            "contact_references": list(case.interactions.values_list("pk", flat=True)) if detail and not admin else [],
             "rate_fixed_at_validation": bool(commission and commission.verified_rate is not None),
             "unread_count": case.unread_count,
         }
@@ -193,6 +202,8 @@ class CommissionListView(PrivateView):
             if "provider" in params:
                 raise ValidationError({"provider": "El Prestador se determina por la sesión."})
             cases = filter_parties(cases, params)
+            if "contact_reference" in params:
+                cases = cases.filter(interactions__pk=params["contact_reference"])
             if "state" in params:
                 cases = cases.filter(commission_state=params["state"])
         pagination = CommissionPagination()
@@ -214,7 +225,7 @@ class AdminCommissionSummaryView(PrivateView):
 class CommissionDetailView(PrivateView):
     def get(self, request, pk):
         consumption = get_object_or_404(_cases(request.user, admin=self.admin), pk=pk)
-        item = next(_serialize([consumption], admin=self.admin))
+        item = next(_serialize([consumption], admin=self.admin, detail=True))
         serializer = AdminCommissionSerializer if self.admin else CommissionSerializer
         return Response(serializer(item).data)
 

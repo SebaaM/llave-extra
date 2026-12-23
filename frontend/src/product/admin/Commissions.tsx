@@ -198,7 +198,7 @@ function CommissionRecord({ id, tab, search }: { id: string; tab: string; search
       <header className="commission-record-head">
         <div>
           <h2 ref={heading} tabIndex={-1}>{data.benefit_title || 'Beneficio no registrado'}</h2>
-          <p className="commission-muted">Folio {data.id} · Validado el <time dateTime={data.created_at}>{localDateTime(data.created_at)}</time></p>
+          <p className="commission-muted">Folio {data.id} · {data.rate_fixed_at_origin ? "Contactado el" : "Validado el"} <time dateTime={data.created_at}>{localDateTime(data.created_at)}</time></p>
         </div>
         <div className="commission-record-status">
           {data.incident && <strong className="admin-state-label" data-tone="closed">Incidencia abierta</strong>}

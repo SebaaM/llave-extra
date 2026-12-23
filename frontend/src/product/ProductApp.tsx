@@ -86,7 +86,8 @@ export default function ProductApp() {
     const account = await api<User>('/api/v1/auth/me/')
     if (!stillCurrent(version, identity) || account.id !== identity) return
     setUser(current => current?.email === account.email && current.role === account.role
-      && current.email_verified === account.email_verified ? current : account)
+      && current.email_verified === account.email_verified
+      && current.commercial_consumptions_mode === account.commercial_consumptions_mode ? current : account)
   }, [stillCurrent])
 
   async function resendVerification(account: User) {
@@ -372,7 +373,7 @@ export default function ProductApp() {
       refreshProfile()
       retry(user.id)
     }} />
-    if (path === '/consumo') return <ConsumePage key={`${user.id}:${renderedSessionVersion}`} context={qr.state} command={visit} onReferenceDenied={qr.block} onDirect={() => qr.clear()} onComplete={result => {
+    if (path === '/consumo') return <ConsumePage key={`${user.id}:${renderedSessionVersion}`} context={qr.state} mode={user.commercial_consumptions_mode} command={visit} onReferenceDenied={qr.block} onDirect={() => qr.clear()} onComplete={result => {
       const version = currentSessionVersion(), identity = user.id
       if (!stillCurrent(renderedSessionVersion, identity)) return
       if (result?.state === 'VALID' && window.location.pathname === '/consumo') {

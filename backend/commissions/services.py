@@ -11,7 +11,7 @@ from django.views.decorators.debug import sensitive_variables
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from accounts.models import User
-from credits.models import Consumption
+from consumptions.models import ConsumptionCase
 from providers.access import locked_owned_provider
 from providers.models import Provider
 
@@ -81,6 +81,8 @@ def commercial_rate(benefit_id) -> Decimal | None:
 
 
 def case_rate(commission, rule):
+    if commission and commission.case.origin == ConsumptionCase.Origin.CONTACT:
+        return commission.case.commercial_rate
     if commission and commission.verified_rate is not None:
         return commission.verified_rate
     return rule.rate if rule else None
@@ -117,15 +119,26 @@ def record_referral(consumption, *, benefit=None):
             snapshot = {"verified_rate": global_rate(), "verified_source": RuleSource.GLOBAL}
         else:
             snapshot = {"verified_rate": Decimal(selected), "verified_source": RuleSource.BENEFIT}
-    commission = Commission.objects.create(consumption=consumption, **snapshot)
+    commission = Commission.objects.create(case_id=consumption.pk, **snapshot)
     verified = _event(commission, consumption.tourist, Event.VERIFIED, created_at=consumption.created_at)
     _save(commission, verified)
+
+
+def record_referral_case(case, *, rate, source):
+    if not connection.in_atomic_block:
+        raise RuntimeError("La comisión requiere la transacción del contacto.")
+    if case.commercial_rate != rate or case.commercial_source != source or case.origin != ConsumptionCase.Origin.CONTACT:
+        raise ValueError("La tasa no corresponde a la ficha comercial.")
+    return Commission.objects.create(case=case)
 
 
 def record_annulment(consumption, actor, reason):
     if not connection.in_atomic_block:
         raise RuntimeError("La ficha debe anularse en la misma transacción que el consumo.")
-    commission = Commission.objects.select_for_update().filter(pk=consumption.pk).first()
+    case = ConsumptionCase.objects.select_for_update().filter(legacy_consumption_id=consumption.pk).first()
+    if case is None:
+        return
+    commission = Commission.objects.select_for_update().filter(case=case).first()
     if commission is None:
         return
     commission.state = State.ANNULLED
@@ -139,11 +152,11 @@ def record_annulment(consumption, actor, reason):
 
 def version(consumption, commission, rule):
     rule_signature = None
-    if (commission and commission.verified_rate is None and rule and not commission.approval_id
+    if (commission and consumption.origin == ConsumptionCase.Origin.LEGACY and commission.verified_rate is None and rule and not commission.approval_id
             and commission.state in (State.AWAITING_PROVIDER, State.NO_COMMISSION, State.TO_PAY)):
         rule_signature = (rule.version, rule.rate)
     return digest("version", [
-        consumption.pk, consumption.state, commission.last_event_id if commission else None, rule_signature,
+        consumption.pk, consumption.legacy_state if consumption.legacy_consumption_id else consumption.contact_open, commission.last_event_id if commission else None, rule_signature,
     ])
 
 
@@ -249,6 +262,9 @@ def _declare(commission, actor, data, rule):
         commission, actor, Event.DECLARED, outcome=data["outcome"], amount=data["amount"],
     )
     commission.state = State.TO_PAY if data["amount"] else State.NO_COMMISSION
+    if commission.case.contact_open:
+        commission.case.contact_open = False
+        commission.case.save(update_fields=["contact_open"])
     return commission.declaration
 
 
@@ -264,10 +280,10 @@ def _approve(commission, actor, data, rule):
     amount = (base * rate / 100).quantize(CENT, rounding=ROUND_HALF_UP)
     bank_version = None
     if amount > 0:
-        bank_version = locked_bank_version(commission.consumption.collaborator.user_id)
+        bank_version = locked_bank_version(commission.case.collaborator.user_id)
         if bank_version is None:
             conflict("El Colaborador debe configurar sus datos bancarios antes de aprobar.")
-    source = commission.verified_source or (RuleSource.PROVIDER if rule and rule.provider_id else RuleSource.GLOBAL)
+    source = commission.case.commercial_source or commission.verified_source or (RuleSource.PROVIDER if rule and rule.provider_id else RuleSource.GLOBAL)
     commission.approval = _event(
         commission, actor, Event.APPROVED, basis=commission.declaration, base_amount=base,
         amount=amount, rate=rate, rule_source=source,
@@ -294,7 +310,7 @@ def _report(commission, actor, data, rule):
         raise ValidationError({"approval_id": "La transferencia debe corresponder a la aprobación vigente."})
     reference = data["reference"]
     claim, _ = PaymentReference.objects.get_or_create(
-        provider_id=commission.consumption.provider_id, reference=reference, defaults={"commission": commission},
+        provider_id=commission.case.provider_id, reference=reference, defaults={"commission": commission},
     )
     if claim.commission_id != commission.pk:
         conflict("Esa referencia de pago ya se usó en otra comisión del Prestador.")
@@ -365,17 +381,17 @@ TRANSITIONS = {
 
 
 def _locked_case(pk, *, provider=None):
-    qs = Consumption.objects.select_for_update(of=("self",)).filter(collaborator__isnull=False)
+    qs = ConsumptionCase.objects.select_for_update(of=("self",)).filter(collaborator__isnull=False)
     if provider is not None:
         qs = qs.filter(provider=provider, commission__isnull=False)
-    consumption = qs.select_related("collaborator").filter(pk=pk).first()
+    consumption = qs.select_related("collaborator", "legacy_consumption").filter(pk=pk).first()
     if consumption is None:
         raise NotFound()
     commission = Commission.objects.select_for_update(of=("self",)).select_related(
         "approval", "declaration", "payment__basis",
     ).filter(pk=pk).first()
     if commission:
-        commission.consumption = consumption
+        commission.case = consumption
     return consumption, commission
 
 
@@ -384,7 +400,7 @@ def apply_action(user, *, admin, pk, action, key, data, payload):
     actor = _actor(user, admin=admin)
     provider = None
     if not admin:
-        provider_id = Consumption.objects.filter(pk=pk, collaborator__isnull=False, commission__isnull=False).values_list(
+        provider_id = ConsumptionCase.objects.filter(pk=pk, collaborator__isnull=False, commission__isnull=False).values_list(
             "provider_id", flat=True,
         ).first()
         if provider_id is None:
@@ -398,7 +414,7 @@ def apply_action(user, *, admin, pk, action, key, data, payload):
         return replay
 
     rule = None
-    if commission is None or commission.verified_rate is None:
+    if commission is None or (consumption.origin == ConsumptionCase.Origin.LEGACY and commission.verified_rate is None):
         if action == "approve":
             _rule_lock()
         rule = applicable_rule(consumption.provider_id)

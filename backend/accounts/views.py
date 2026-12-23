@@ -39,6 +39,7 @@ from .security import (
 from .serializers import (
     EmailSerializer,
     LoginSerializer,
+    MeSerializer,
     RegisterSerializer,
     ResetSerializer,
     TokenSerializer,
@@ -162,11 +163,12 @@ class LoginView(APIView):
 class MeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
-    @extend_schema(responses={200: None})
+    @extend_schema(responses={200: MeSerializer})
     def get(self, request):
         user = request.user
         return private_response({"id": user.pk, "email": user.email, "role": user.role,
-                                 "email_verified": user.email_verified})
+                                 "email_verified": user.email_verified,
+                                 "commercial_consumptions_mode": settings.COMMERCIAL_CONSUMPTIONS_MODE})
 
 
 @method_decorator(csrf_protect, name="dispatch")

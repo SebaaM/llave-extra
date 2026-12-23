@@ -60,9 +60,9 @@ class BenefitCommissionRule(models.Model):
 
 
 class Commission(models.Model):
-    consumption = models.OneToOneField(
-        "credits.Consumption", verbose_name="Consumo", on_delete=models.PROTECT,
-        primary_key=True, related_name="commission",
+    case = models.OneToOneField(
+        "consumptions.ConsumptionCase", verbose_name="Consumo", on_delete=models.PROTECT,
+        primary_key=True, related_name="commission", db_column="consumption_id",
     )
     state = models.CharField(
         "Estado", max_length=24, choices=CommissionState.choices, default=CommissionState.AWAITING_PROVIDER,
@@ -128,11 +128,14 @@ class EventKind(models.TextChoices):
     INCIDENT_CLOSED = "INCIDENT_CLOSED", "Incidencia cerrada"
     ANNULLED = "ANNULLED", "Consumo anulado"
     BANK_REVEALED = "BANK_REVEALED", "Datos bancarios consultados"
+    VISIT_ANNULLED = "VISIT_ANNULLED", "Verificación presencial anulada"
 
 
 class Outcome(models.TextChoices):
     CONSUMED = "CONSUMED", "Se concretó"
     NOT_CONSUMED = "NOT_CONSUMED", "No consumió"
+    NOT_RECEIVED = "NOT_RECEIVED", "No fue recibido"
+    NO_RESPONSE = "NO_RESPONSE", "Sin respuesta"
 
 
 class RuleSource(models.TextChoices):
@@ -179,7 +182,7 @@ class CommissionEvent(models.Model):
             models.CheckConstraint(
                 condition=~Q(kind="DECLARED")
                 | Q(outcome="CONSUMED", amount__isnull=False)
-                | Q(outcome="NOT_CONSUMED", amount__isnull=True),
+                | Q(outcome__in=("NOT_CONSUMED", "NOT_RECEIVED", "NO_RESPONSE"), amount__isnull=True),
                 name="commission_declaration_complete",
             ),
             models.CheckConstraint(

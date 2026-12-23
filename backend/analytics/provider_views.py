@@ -20,6 +20,7 @@ from analytics.visit_series import (
     visit_series,
 )
 from commissions.models import CommissionState
+from consumptions.models import ConsumptionCase
 from credits.models import Consumption
 from providers.access import owned_provider
 from providers.models import ProviderMembership
@@ -182,7 +183,7 @@ class ProviderPendingCountsView(PrivateProviderAnalyticsView):
         if request.query_params:
             raise ValidationError({"detail": "Este informe no admite filtros."})
 
-        cases = Consumption.objects.filter(collaborator__isnull=False, commission__isnull=False)
+        cases = ConsumptionCase.objects.filter(collaborator__isnull=False, commission__isnull=False)
         report = (
             ProviderMembership.objects.filter(
                 user=request.user, user__is_active=True, user__role=User.Role.PROVIDER,

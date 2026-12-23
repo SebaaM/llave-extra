@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from consumptions.views import VisitAnnulView
 from credits.views import ConsumptionOptionsView, ReferredConsumptionView
 
 from .contact import ContactView
@@ -9,6 +10,7 @@ from .contact import ContactView
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/health/", include("config.health_urls")),
+    path("api/v1/admin/visit-verifications/<uuid:verification_id>/annul/", VisitAnnulView.as_view()),
     path("api/v1/contact/", ContactView.as_view(), name="contact"),
     path("api/v1/auth/", include("accounts.urls")),
     path("api/v1/", include("referrals.urls")),

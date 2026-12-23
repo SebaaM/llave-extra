@@ -158,12 +158,39 @@ def _fingerprint(folder_id, token: str, pin: str, benefit_id=None) -> str:
     return hmac.new(settings.SECRET_KEY.encode(), payload.encode(), hashlib.sha256).hexdigest()
 
 
+def validate_credential(provider, version, pin):
+    credential = ProviderConsumptionCredential.objects.select_for_update().filter(provider=provider).first()
+    if (credential is None or credential.qr_version != version or not credential.pin_hash
+            or not check_password(pin, credential.pin_hash)):
+        raise ValidationError({"qr_token": "QR o PIN inválido"})
+
+
+def grant_first_visit(actor, provider, profile, benefit):
+    from .milestones import grant_eligible, valid_visits
+
+    policy, _ = CreditPolicy.objects.select_for_update().get_or_create(singleton=1)
+    rule = ProviderCreditRule.objects.select_for_update().filter(provider=provider).first()
+    award = rule.reward if rule is not None else policy.base_reward
+    source = "provider" if rule is not None else "global"
+    consumption = Consumption.objects.create(
+        tourist=actor, provider=provider, collaborator=profile, award=award,
+        benefit_id=benefit.pk if benefit else None, benefit_title=benefit.title if benefit else "",
+        benefit_demo=bool(benefit and (benefit.demo or provider.demo)),
+        rule_snapshot={"source": source, "amount": award, "target_visits": policy.target_visits},
+    )
+    wallet = _wallet_locked(actor.pk)
+    if award:
+        _entry(wallet, WalletEntry.Kind.EARN, award, f"consumption:{consumption.pk}:earn")
+    if policy.revision:
+        grant_eligible(wallet, valid_visits(actor.pk))
+    return consumption, wallet
+
+
 def award_consumption(user: User, folder_id, qr_token: str, pin: str, key: str, *, origin: str | None = None,
                       benefit_id=None):
     from commissions.services import record_referral
     from consumptions.services import record_legacy_case
-
-    from .milestones import grant_eligible, valid_visits
+    from consumptions.visits import record_legacy_verification
 
     digest = _fingerprint(folder_id, qr_token, pin, benefit_id)
     with transaction.atomic():
@@ -184,40 +211,27 @@ def award_consumption(user: User, folder_id, qr_token: str, pin: str, key: str, 
         rate_limit("consumption", f"account:{actor.pk}")
         if not actor.email_verified:
             raise PermissionDenied("Verificá tu email antes de acreditar")
+        if settings.COMMERCIAL_CONSUMPTIONS_MODE != "LEGACY":
+            raise Conflict("Actualizá Llave Extra para validar la visita con el nuevo circuito")
         if folder_id is not None and benefit_id is None and settings.REQUIRE_REFERRED_BENEFIT:
             raise Conflict("Actualizá Llave Extra y elegí el beneficio antes de validar la visita")
         if folder_id is None and benefit_id is not None:
             raise ValidationError({"benefit_id": "Elegí un beneficio dentro de una recomendación activa"})
         provider_id, version = parse_provider_qr(qr_token)
         rate_limit("consumption", f"account-provider:{actor.pk}:{provider_id}")
+        _wallet_locked(actor.pk)
         with locked_provider_eligibility(actor, folder_id, provider_id, benefit_id=benefit_id) as (profile, provider):
-            credential = ProviderConsumptionCredential.objects.select_for_update().filter(provider=provider).first()
-            if (credential is None or credential.qr_version != version or not credential.pin_hash
-                    or not check_password(pin, credential.pin_hash)):
-                raise ValidationError({"qr_token": "QR o PIN inválido"})
+            validate_credential(provider, version, pin)
             existing = Consumption.objects.filter(tourist=actor, provider=provider).first()
             if existing:
                 raise Conflict("Consumo ya registrado para este prestador")
             benefit = Benefit.objects.get(pk=benefit_id) if benefit_id is not None else None
-            policy, _ = CreditPolicy.objects.select_for_update().get_or_create(singleton=1)
-            rule = ProviderCreditRule.objects.select_for_update().filter(provider=provider).first()
-            award = rule.reward if rule is not None else policy.base_reward
-            source = "provider" if rule is not None else "global"
-            consumption = Consumption.objects.create(
-                tourist=actor, provider=provider, collaborator=profile, award=award,
-                benefit_id=benefit.pk if benefit else None,
-                benefit_title=benefit.title if benefit else "",
-                benefit_demo=bool(benefit and (benefit.demo or provider.demo)),
-                rule_snapshot={"source": source, "amount": award, "target_visits": policy.target_visits},
-            )
+            consumption, wallet = grant_first_visit(actor, provider, profile, benefit)
             record_legacy_case(consumption)
             if benefit is not None and not consumption.benefit_demo:
                 record_referral(consumption, benefit=benefit)
-            if award:
-                credit_wallet(actor.pk, award, f"consumption:{consumption.pk}:earn")
-            wallet = _wallet_locked(actor.pk)
-            if policy.revision:
-                grant_eligible(wallet, valid_visits(actor.pk))
+            record_legacy_verification(consumption)
+            award = consumption.award
             response = {"id": str(consumption.pk), "provider_id": str(provider.pk),
                         "collaborator_id": str(profile.pk) if profile is not None else None, "award": award,
                         "balance": wallet.balance, "state": consumption.state,
@@ -252,6 +266,9 @@ def annul_consumption(consumption_id, actor: User, reason: str) -> AdjustmentCas
         consumption.annulled_by = actor
         consumption.annul_reason = reason.strip()
         consumption.save(update_fields=["state", "annulled_at", "annulled_by", "annul_reason"])
+        from consumptions.visits import reflect_credit_annulment
+
+        reflect_credit_annulment(consumption)
         record_annulment(consumption, actor, reason.strip())
         return reverse_visit(wallet, consumption)
 

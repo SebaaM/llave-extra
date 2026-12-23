@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api, currentSessionVersion } from './api'
-import type { ConsumptionResult } from './api'
+import type { ConsumptionResult, VerificationResult } from './api'
 import { consumptionToken, setConsumptionToken } from './qr-intent'
 import { messageOf } from './shared'
 
-type Body = { qr_token: string; pin: string; folder_id?: string; benefit_id?: string }
+type Body = { qr_token: string; pin: string; folder_id?: string; benefit_id?: string; case_id?: string; commercial?: boolean }
 type VisitState = { pending: { body: Body; key: string } | null; correction: Body | null; result: ConsumptionResult | null; busy: boolean; uncertain: boolean; hadUncertainty: boolean; attempted: boolean; errorStatus: number | null; benefitError: boolean; error: string }
 const empty = (): VisitState => ({ pending: null, correction: null, result: null, busy: false, uncertain: false, hadUncertainty: false, attempted: false, errorStatus: null, benefitError: false, error: '' })
 
@@ -44,17 +44,28 @@ export function useVisitCommand() {
     publish({ ...snapshot.current, pending, attempted: true, busy: true, error: '' })
     const current = () => mounted.current && version === currentSessionVersion() && request === generation.current
     try {
-      const path = pending.body.benefit_id ? '/api/v2/consumptions/' : '/api/v1/consumptions/'
-      const result = await api<ConsumptionResult>(path, { method: 'POST', body: pending.body, idempotencyKey: pending.key })
+      const { commercial, ...requestBody } = pending.body
+      const path = commercial ? '/api/v3/consumptions/verify/' : pending.body.benefit_id ? '/api/v2/consumptions/' : '/api/v1/consumptions/'
+      const options = { method: 'POST' as const, body: requestBody, idempotencyKey: pending.key }
+      let result: ConsumptionResult
+      if (commercial) {
+        const response = await api<VerificationResult>(path, options)
+        result = { ...response, id: response.verification_id, state: 'VALID' }
+      } else {
+        result = await api<ConsumptionResult>(path, options)
+      }
       if (!current()) return { completed: false, denied: false }
       if (consumptionToken === pending.body.qr_token) setConsumptionToken(null)
       publish({ ...empty(), result })
       return { completed: result, denied: false }
     } catch (error) {
       if (!current()) return { completed: false, denied: false }
-      const uncertain = !(error instanceof ApiError) || error.status >= 500 || [408, 429].includes(error.status)
       const payload = error instanceof ApiError ? error.payload : null
-      const benefitError = error instanceof ApiError && error.status === 400 && !!payload && typeof payload === 'object' && 'benefit_id' in payload
+      const hasCaseError = !!payload && typeof payload === 'object' && 'case_id' in payload
+      const caseConflict = !!pending.body.commercial && !!pending.body.case_id && error instanceof ApiError && error.status === 409 && hasCaseError
+      // Si hubo una respuesta incierta, el conflicto posterior del folio no libera la intención original.
+      const uncertain = !(error instanceof ApiError) || error.status >= 500 || [408, 429].includes(error.status) || (caseConflict && snapshot.current.hadUncertainty)
+      const benefitError = caseConflict || (error instanceof ApiError && error.status === 400 && !!payload && typeof payload === 'object' && ('benefit_id' in payload || hasCaseError))
       publish({ ...snapshot.current, busy: false, uncertain, hadUncertainty: snapshot.current.hadUncertainty || uncertain, errorStatus: error instanceof ApiError ? error.status : null, benefitError, error: messageOf(error) })
       return { completed: false, denied: !!pending.body.folder_id && error instanceof ApiError && [403, 404].includes(error.status) }
     }

@@ -20,7 +20,7 @@ class StrictCommandSerializer(serializers.Serializer):
         if hasattr(data, "keys"):
             extra = set(data) - set(self.fields)
             if extra:
-                raise serializers.ValidationError("La solicitud contiene campos desconocidos.")
+                raise serializers.ValidationError({"non_field_errors": ["La solicitud contiene campos desconocidos."]})
         return super().to_internal_value(data)
 
 
@@ -44,7 +44,7 @@ class DeclarationRequestSerializer(ActionSerializer):
     def validate(self, attrs):
         if attrs["outcome"] == Outcome.CONSUMED and attrs["amount"] is None:
             raise serializers.ValidationError({"amount": "Ingresá el importe aproximado, incluso si fue cero."})
-        if attrs["outcome"] == Outcome.NOT_CONSUMED and attrs["amount"] is not None:
+        if attrs["outcome"] != Outcome.CONSUMED and attrs["amount"] is not None:
             raise serializers.ValidationError({"amount": "Dejá el importe vacío si el consumo no se concretó."})
         return attrs
 
@@ -160,6 +160,9 @@ class CommissionSerializer(serializers.Serializer):
     incident = serializers.BooleanField()
     current_rate = RateField(allow_null=True)
     rate_fixed_at_validation = serializers.BooleanField()
+    rate_origin = serializers.CharField(allow_null=True)
+    rate_fixed_at_origin = serializers.BooleanField()
+    contact_references = serializers.ListField(child=serializers.UUIDField())
     unread_count = serializers.IntegerField(min_value=0)
 
 
@@ -181,6 +184,7 @@ class CommissionSummaryFiltersSerializer(serializers.Serializer):
 
 
 class CommissionFilterSerializer(CommissionSummaryFiltersSerializer):
+    contact_reference = serializers.UUIDField(required=False)
     state = serializers.ChoiceField(choices=CommissionState.choices, required=False)
 
 

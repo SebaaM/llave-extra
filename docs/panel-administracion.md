@@ -161,3 +161,10 @@ En la ficha de un Prestador, editá WhatsApp y correo electrónico de contacto p
 En **Beneficios**, abrí la ficha y elegí **Configurar comisión comercial**. Marcá «Beneficio comisionable» cuando corresponda y seleccioná 3 %, 7 %, 10 % o la tasa global. Guardá la política. Esta configuración prepara el circuito comercial futuro y comienza desactivada para todos los beneficios. Durante la preparación, las tasas existentes editadas desde el espacio del Prestador conservan su función en la acreditación referida anterior. La configuración nueva está reservada al Administrador.
 
 T2 prepara las fichas LEGACY para los consumos existentes, incluidos los registros anulados, DEMO y sin beneficio histórico. En la Red Llave Extra privada, el botón de contacto se habilitará al completar el circuito. La atribución de una ficha iniciada por contacto y su tasa quedan fijadas al primer contacto elegible. La política comercial sigue configurable y la operación vigente del panel continúa utilizando las comisiones por acreditación referida anterior.
+
+
+Las fichas comerciales CONTACT muestran fecha de contacto y tasa fijada. El Prestador declara venta o cierre sin venta, sin necesidad de QR para la comisión. La aprobación y conciliación conservan controles bancarios existentes. El Prestador puede buscar una referencia de contacto de su negocio. El circuito permanece en LEGACY hasta integración.
+
+### Verificaciones presenciales
+
+T4 prepara una operación administrativa versionada y auditada para anular una verificación física. Cuando otorgó créditos, aplica la reversión E4 y el eventual ajuste con hitos. Tras una visita adicional, solo se anula esa visita. Si una venta CONTACT se declaró remotamente, la anulación de su presencia no revierte la obligación ni el pago comercial; el historial de la comisión registra la anulación física. Las analíticas y la interfaz administrativa para seleccionar una verificación se integrarán con T6. El programa mantiene LEGACY durante la preparación.
