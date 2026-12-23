@@ -2,7 +2,7 @@
 
 **Fecha:** 17/12/2026
 
-**Estado:** borrador para análisis con el titular de Llave Extra. Recoge la conversación y las decisiones de diseño propuestas para el plan. Las reglas pendientes necesitan definición antes de activar el circuito correspondiente.
+**Estado al 22/12/2026:** reglas de negocio acordadas implementadas en seis entregas revisadas. Los PRs quedan pendientes de integración y activación. Los precios y términos definitivos de adhesión y el alcance del corte operativo necesitan definición comercial del titular.
 
 ## 1. Objetivo comercial
 

@@ -10,7 +10,22 @@
 
 **Especificación:** [informe de reglas de negocio del 17/12/2026](../specs/2026-12-17-nuevo-circuito-consumos-comisiones-design.md).
 
-**Estado:** implementación autorizada el 17/12/2026 con las correcciones del titular en el informe. Aplicar las resoluciones de cada decisión allí descritas. Reutilizar capacidades ya integradas en `develop`; los contratos existentes se mantienen hasta el corte explícito.
+**Estado al 22/12/2026:** implementación de las seis etapas completada y revisada. La entrega se organiza en PRs acumulativos en borrador contra `develop`. Quedan pendientes su integración, el despliegue compatible y la activación operativa acordada con el titular.
+
+## Estado de ejecución
+
+| Etapa | Entrega | Evidencia de implementación y revisión |
+| --- | --- | --- |
+| 1. Canales y elegibilidad | [PR #44](https://github.com/SebaaM/llave-extra/pull/44) | [Configuración y contacto](../../verification/20-contacto-politica-comercial.md) |
+| 2. Consumos desde contacto | [PR #45](https://github.com/SebaaM/llave-extra/pull/45) | [Ficha y deduplicación](../../verification/25-contactos-consumos-t2.md) |
+| 3. Verificación y comisiones | [PR #46](https://github.com/SebaaM/llave-extra/pull/46) | [Comisiones](../../verification/26-comisiones-consumos-t3.md), [verificación QR y PIN](../../verification/27-verificaciones-consumos-t4.md) |
+| 4. Seguimiento y plazos | [PR #47](https://github.com/SebaaM/llave-extra/pull/47) | [Conversación y pagos](../../verification/28-seguimiento-comisiones-t5.md) |
+| 5. Métricas y activación | [PR #48](https://github.com/SebaaM/llave-extra/pull/48) | [Métricas, modo y QA de escritorio/móvil](../../verification/29-metricas-circuito-t6.md) |
+| 6. Adhesión de Prestadores | `feature/adhesion-red-prestadores` | [Planes, términos, corte de laboratorio y concurrencia](../../verification/30-adhesion-red-t7.md) |
+
+Las revisiones por funcionalidad y la revisión integrada quedaron aprobadas. El modo comercial inicial es LEGACY y la adhesión comienza en preparación. Se ensayaron los modos activos y el corte sobre bases PostgreSQL sintéticas, incluyendo el recorrido de los cuatro roles. Se conservan los recibos históricos de visita, los contactos exactos recuperables mientras se mantiene el acceso al canal y las obligaciones previas al vencimiento.
+
+Los pasos operativos pendientes son integrar los PRs, acordar precios y texto definitivo de condiciones de adhesión, revisar el conjunto real de comercios afectados y activar las políticas mediante los comandos administrativos documentados. La entrega externa de WhatsApp/correo y las transferencias bancarias reales quedan por comprobar en la operación correspondiente. El seguimiento incluye referencia de transferencia, confirmación del Colaborador y conciliación administrativa. La carga de adjuntos y las rectificaciones de cobros de adhesión pueden definirse como mejoras posteriores.
 
 ## Entregas y dependencias
 
