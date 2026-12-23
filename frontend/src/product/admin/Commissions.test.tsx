@@ -387,6 +387,7 @@ it('declara la hora de Ushuaia y el plazo comercial con versión de política', 
   const user = userEvent.setup()
   render(<ReferredConsumptions />)
   await user.click(await screen.findByRole('button', { name: /Café con descuento/ }))
+  expect(screen.getAllByText('Falta declaración del Prestador').length).toBeGreaterThan(0)
   await user.selectOptions(await screen.findByLabelText('Resultado del consumo'), 'CONSUMED')
   fireEvent.change(screen.getByLabelText('Importe aproximado (ARS)'), { target: { value: '100' } })
   fireEvent.change(await screen.findByLabelText(/Finalización de la actividad/), { target: { value: '2026-12-19T13:30' } })

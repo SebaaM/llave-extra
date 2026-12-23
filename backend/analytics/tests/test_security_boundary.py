@@ -13,6 +13,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import AuthSession, User
 from accounts.security import issue_session
+from consumptions.tests.factories import legacy_credit
 from credits.models import Consumption
 from providers.models import Benefit, FolderBenefit, Provider, ProviderMembership, Publication
 from referrals.models import CollaboratorProfile
@@ -78,7 +79,7 @@ def create_visit(alias, provider, *, collaborator=None, benefit=None):
     if benefit is not None:
         values.update(benefit_id=benefit.pk, benefit_title=benefit.title)
     with patch("django.utils.timezone.now", return_value=when):
-        return Consumption.objects.create(**values)
+        return legacy_credit(**values)
 
 
 def authenticated_client(user):

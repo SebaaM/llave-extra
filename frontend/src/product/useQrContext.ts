@@ -29,13 +29,14 @@ export function useQrContext(user: User | null, route: string) {
   const flight = useRef<{ key: string; promise: Promise<void> } | null>(null)
   const initialized = useRef('')
   const intent = useRef(referralToken)
+  const redemptionEvent = useRef<string | null>(null)
   const [draftToken, setDraftToken] = useState(referralToken ?? '')
   const publish = useCallback((next: QrContext) => { stateRef.current = next; setState(next) }, [])
   const cancel = useCallback(() => { request.current += 1; controller.current?.abort(); flight.current = null }, [])
   const clear = useCallback((keepIntent = false) => {
     cancel(); clearQrHint()
     publish(empty(owner.current, stateRef.current.revision + 1))
-    if (!keepIntent) { intent.current = null; setReferralToken(null, false); setDraftToken('') }
+    if (!keepIntent) { intent.current = null; redemptionEvent.current = null; setReferralToken(null, false); setDraftToken('') }
   }, [cancel, publish])
   const block = useCallback(() => {
     cancel(); clearQrHint()
@@ -93,12 +94,13 @@ export function useQrContext(user: User | null, route: string) {
     const key = `redeem:${account}:${version}:${token}`
     if (flight.current?.key === key) return flight.current.promise
     cancel(); clearQrHint()
+    if (intent.current !== token || !redemptionEvent.current) redemptionEvent.current = crypto.randomUUID()
     intent.current = token; setReferralToken(token, false); setDraftToken(token)
     const sequence = request.current
     const abort = new AbortController(); controller.current = abort
     const current = () => !abort.signal.aborted && sequence === request.current && account === owner.current && version === currentSessionVersion() && intent.current === token
     publish({ ...empty(account, stateRef.current.revision + 1), status: 'loading' })
-    const promise = api<{ collaborator_id: string; collaborator_name: string; granted_at: string }>('/api/v1/referrals/redeem/', { method: 'POST', body: { token }, signal: abort.signal }).then(async result => {
+    const promise = api<{ collaborator_id: string; collaborator_name: string; granted_at: string }>('/api/v1/referrals/redeem/', { method: 'POST', body: { token, event_key: redemptionEvent.current }, signal: abort.signal }).then(async result => {
       if (!current()) return
       if (!/^[a-zA-Z0-9-]{1,100}$/.test(result.collaborator_id)) throw new Error('El QR recibido no es válido.')
       intent.current = null; setReferralToken(null, false); setDraftToken('')
@@ -113,7 +115,7 @@ export function useQrContext(user: User | null, route: string) {
   }, [cancel, publish, load])
 
   const changeToken = useCallback((value: string) => {
-    cancel(); clearQrHint(); intent.current = value || null
+    cancel(); clearQrHint(); redemptionEvent.current = null; intent.current = value || null
     setReferralToken(value || null, false); setDraftToken(value)
     publish({ ...empty(owner.current, stateRef.current.revision + 1), status: value ? 'pending' : 'none' })
     window.dispatchEvent(new Event('llave:qr-context-changed'))

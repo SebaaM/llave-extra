@@ -69,6 +69,7 @@ export function TripProgress({ progress }: { progress: Progress | null }) {
         <span>{statusLabel[item.status]}</span>
       </li>)}</ul>
     </details>}
+    <p className="trip-milestone-note">Cada negocio suma una sola visita al progreso. Las visitas adicionales se registran sin sumar créditos.</p>
     <p className="trip-milestone-note">Gastar créditos no borra tus visitas.</p>
   </section>
 }

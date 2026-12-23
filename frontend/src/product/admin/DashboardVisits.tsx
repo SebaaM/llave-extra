@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { ProductLink } from '../navigation'
+import { BenefitActivity } from './BenefitActivity'
 import { useAdminLoad } from './hooks'
 import { LoadState } from './UI'
 import { loadVisitReport, recentVisitDates, visitReportPath } from './visit-report'
@@ -17,6 +18,7 @@ const baseline = 124
 
 export function DashboardVisits() {
   const [days, setDays] = useState(30)
+  const dates = recentVisitDates(days)
   return <section className="admin-dashboard-section admin-visits-overview" aria-labelledby="dashboard-visits">
     <header className="admin-visit-hero">
       <h2 id="dashboard-visits">Visitas atribuidas</h2>
@@ -25,6 +27,7 @@ export function DashboardVisits() {
       </div>
     </header>
     <VisitSnapshot key={days} days={days} />
+    <BenefitActivity key={"activity-" + days} {...dates} compact />
   </section>
 }
 

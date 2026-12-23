@@ -211,8 +211,10 @@ def award_consumption(user: User, folder_id, qr_token: str, pin: str, key: str, 
         rate_limit("consumption", f"account:{actor.pk}")
         if not actor.email_verified:
             raise PermissionDenied("Verificá tu email antes de acreditar")
-        if settings.COMMERCIAL_CONSUMPTIONS_MODE != "LEGACY":
-            raise Conflict("Actualizá Llave Extra para validar la visita con el nuevo circuito")
+        from consumptions.mode import effective_mode
+        mode = effective_mode(locked=True)
+        if mode != "LEGACY":
+            raise Conflict({"detail": "Actualizá Llave Extra para validar la visita con el nuevo circuito", "commercial_mode": mode})
         if folder_id is not None and benefit_id is None and settings.REQUIRE_REFERRED_BENEFIT:
             raise Conflict("Actualizá Llave Extra y elegí el beneficio antes de validar la visita")
         if folder_id is None and benefit_id is not None:

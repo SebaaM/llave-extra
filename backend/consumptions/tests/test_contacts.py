@@ -11,7 +11,13 @@ from rest_framework.test import APIClient
 from accounts.bank import replace_bank_details
 from accounts.models import User
 from commissions.models import BenefitCommissionRule, Commission, CommissionEvent, CommissionRule
-from consumptions.models import CaseEvent, ConsumptionCase, ContactCommand, ContactInteraction
+from consumptions.models import (
+    CaseEvent,
+    CommercialMode,
+    ConsumptionCase,
+    ContactCommand,
+    ContactInteraction,
+)
 from consumptions.tests.factories import legacy_credit
 from credits.models import Consumption
 from providers.models import Benefit, FolderBenefit, Provider, ProviderMembership, Publication
@@ -22,8 +28,9 @@ URL = "/api/v3/consumptions/contacts/"
 
 
 @pytest.fixture
-def network(settings):
-    settings.COMMERCIAL_CONSUMPTIONS_MODE = "ACTIVE"
+def network(request):
+    if request.node.name not in ("test_legacy_mode_rejects_new_contact", "test_legacy_v2_receipt_and_v3_entry_modes", "test_legacy_visits_counted_once"):
+        CommercialMode.objects.create(mode="ACTIVE")
     tourist = User.objects.create_user("contact@example.test", email_verified=True)
     provider = Provider.objects.create(
         name="Negocio", slug="negocio", status=Publication.PUBLISHED,
@@ -157,7 +164,6 @@ def test_channel_changed_since_card_read(network):
 
 
 def test_legacy_mode_rejects_new_contact(network, settings):
-    settings.COMMERCIAL_CONSUMPTIONS_MODE = "LEGACY"
     assert post(network).status_code == 409
     assert not ContactInteraction.objects.exists()
 

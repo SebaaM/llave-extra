@@ -19,7 +19,7 @@ export function HowItWorks({ variant = 'home' }: { variant?: 'home' | 'catalog' 
         <li><div className="client-journey-step">
           <h3>Sumá créditos</h3>
           <div>
-            <p>Cada negocio suma una visita y acredita créditos una sola vez. Los créditos sirven para canjear en la tienda, pero el canje aún no está habilitado.</p>
+            <p>Cada negocio suma una visita a tu progreso y acredita créditos una sola vez. Las visitas adicionales pueden quedar registradas sin nuevos créditos. Los créditos sirven para canjear en la tienda, pero el canje aún no está habilitado.</p>
             <ButtonLink href="/tienda" tone="dark">Conocer la tienda</ButtonLink>
           </div>
         </div></li>

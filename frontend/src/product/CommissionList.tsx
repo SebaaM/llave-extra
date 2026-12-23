@@ -314,7 +314,7 @@ export function CommissionList({ scope, messageHref }: {
               <span>{row.rate_fixed_at_origin ? "Contactado el" : "Validado el"} <time dateTime={row.created_at}>{localDateTime(row.created_at)}</time></span>
               <span className="commission-folio">Folio {row.id}</span></span>
             <span className="commission-parties"><span>Colaborador <strong>{row.collaborator_name}</strong></span></span>
-            <span className="commission-summary-state"><strong className={`commission-state state-${row.state.toLowerCase()}`}>{commissionStateLabel(row.state, row.payment_status)}{row.state === 'COMPLETED' && (!row.approval || Number(row.approval.amount) === 0) ? ' · Sin comisión' : ''}</strong>
+            <span className="commission-summary-state"><strong className={`commission-state state-${row.state.toLowerCase()}`}>{commissionStateLabel(row.state, row.payment_status, row.origin)}{row.state === 'COMPLETED' && (!row.approval || Number(row.approval.amount) === 0) ? ' · Sin comisión' : ''}</strong>
               {row.payment_status && <span>{paymentProgressLabels[row.payment_status]}</span>}
               {row.next_step && <span>{row.next_step}</span>}
               {row.incident && <span className="commission-incident">Incidencia abierta</span>}</span>

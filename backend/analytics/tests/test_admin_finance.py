@@ -14,6 +14,7 @@ from analytics.provenance import (
     DEMO_ACTIVITY_RESOURCE,
     LEGACY_ACCESS_SEED_KEY,
 )
+from consumptions.tests.factories import legacy_credit
 from credits.models import AdjustmentCase, Consumption, Wallet, WalletEntry
 from providers.models import DemoSeedState, Provider
 from referrals.models import CollaboratorProfile
@@ -61,7 +62,7 @@ def create_consumption(customer, provider, created_at, *, collaborator=None, sta
             annul_reason="Anulación de prueba",
         )
     with patch("django.utils.timezone.now", return_value=created_at):
-        return Consumption.objects.create(**values)
+        return legacy_credit(**values)
 
 
 def create_entry(wallet, kind, delta, reference, created_at, *, source_entry=None):

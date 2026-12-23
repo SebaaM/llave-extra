@@ -79,13 +79,17 @@ def parse_period(query_params, *, today=None):
 
 
 def parse_collaborator_id(query_params):
-    value = _single_value(query_params, "collaborator_id")
+    return parse_uuid_filter(query_params, "collaborator_id")
+
+
+def parse_uuid_filter(query_params, name):
+    value = _single_value(query_params, name)
     if value is None:
         return None
     try:
         return uuid.UUID(value)
     except (AttributeError, ValueError) as exc:
-        raise ValueError("El parámetro collaborator_id debe ser un UUID válido.") from exc
+        raise ValueError(f"El parámetro {name} debe ser un UUID válido.") from exc
 
 
 def parse_page(query_params):

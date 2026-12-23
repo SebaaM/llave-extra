@@ -228,7 +228,7 @@ function CommissionRecord({ id, tab, search }: { id: string; tab: string; search
         </div>
         <div className="commission-record-status">
           {data.incident && <strong className="admin-state-label" data-tone="closed">Incidencia abierta</strong>}
-          <strong className="admin-state-label" data-tone={data.state === 'COMPLETED' ? 'positive' : undefined}>{commissionStateLabel(data.state, data.payment_status)}</strong>
+          <strong className="admin-state-label" data-tone={data.state === 'COMPLETED' ? 'positive' : undefined}>{commissionStateLabel(data.state, data.payment_status, data.origin)}</strong>
           {data.payment_status && <p>{paymentProgressLabels[data.payment_status]}</p>}
           {data.next_step && <p>{data.next_step}</p>}
         </div>

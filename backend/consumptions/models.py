@@ -134,3 +134,51 @@ class VisitVerification(models.Model):
             models.CheckConstraint(condition=Q(repeat_visit=True, credit__isnull=True) | Q(repeat_visit=False, credit__isnull=False), name="visit_credit_complete"),
             models.CheckConstraint(condition=Q(annulled_at__isnull=True, annulled_by__isnull=True, annul_reason="") | (Q(annulled_at__isnull=False, annulled_by__isnull=False) & ~Q(annul_reason="")), name="visit_annul_complete"),
         ]
+
+
+class CommercialMode(models.Model):
+    class Mode(models.TextChoices):
+        LEGACY = "LEGACY", "Preparación"
+        ACTIVE = "ACTIVE", "Activo"
+        PAUSED = "PAUSED", "Pausado"
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    mode = models.CharField("Modo", max_length=6, choices=Mode.choices, default=Mode.LEGACY)
+    revision = models.UUIDField("Revisión", default=uuid.uuid4, editable=False)
+
+    class Meta:
+        verbose_name = "Modo de consumos comerciales"
+        constraints = [
+            models.CheckConstraint(condition=Q(id=1, mode__in=("LEGACY", "ACTIVE", "PAUSED")), name="commercial_mode_singleton"),
+        ]
+
+
+class BenefitInteraction(models.Model):
+    class Kind(models.TextChoices):
+        BENEFIT_VIEW = "BENEFIT_VIEW", "Vista de beneficio"
+        COLLABORATOR_QR_OPEN = "COLLABORATOR_QR_OPEN", "Apertura de QR de colaborador"
+        PROVIDER_QR_SCAN = "PROVIDER_QR_SCAN", "Escaneo de QR de prestador"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tourist = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="Cliente", null=True, on_delete=models.PROTECT)
+    provider = models.ForeignKey("providers.Provider", verbose_name="Prestador", null=True, on_delete=models.PROTECT)
+    collaborator = models.ForeignKey("referrals.CollaboratorProfile", verbose_name="Colaborador", null=True, on_delete=models.PROTECT)
+    benefit_id = models.UUIDField("Beneficio", null=True)
+    kind = models.CharField("Tipo", max_length=20, choices=Kind.choices)
+    key = models.UUIDField("Clave de evento")
+    demo = models.BooleanField("Demostración", default=False)
+    created_at = models.DateTimeField("Fecha", default=timezone.now)
+
+    class Meta:
+        verbose_name = "Interacción de beneficio"
+        verbose_name_plural = "Interacciones de beneficios"
+        constraints = [
+            models.UniqueConstraint(fields=["tourist", "key"], nulls_distinct=False, name="activity_event_actor_key"),
+            models.CheckConstraint(condition=(
+                Q(kind="BENEFIT_VIEW", provider__isnull=False, benefit_id__isnull=False)
+                & (Q(collaborator__isnull=True) | Q(tourist__isnull=False))
+                | Q(kind="COLLABORATOR_QR_OPEN", tourist__isnull=False, collaborator__isnull=False, provider__isnull=True, benefit_id__isnull=True)
+                | Q(kind="PROVIDER_QR_SCAN", tourist__isnull=False, provider__isnull=False, benefit_id__isnull=True)
+            ), name="activity_event_scope"),
+        ]
+        indexes = [models.Index(fields=["kind", "created_at"], name="activity_kind_date_idx")]

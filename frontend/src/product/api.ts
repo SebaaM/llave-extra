@@ -100,7 +100,7 @@ function readSessionIdentity(token: string): SessionIdentity | null {
 
 function endpoint(path: string) {
   const url = new URL(path, window.location.origin)
-  const versionedConsumption = ['/api/v2/consumptions/', '/api/v2/consumptions/options/', '/api/v3/consumptions/contacts/', '/api/v3/consumptions/options/', '/api/v3/consumptions/verify/'].includes(url.pathname)
+  const versionedConsumption = ['/api/v2/consumptions/', '/api/v2/consumptions/options/', '/api/v3/consumptions/contacts/', '/api/v3/consumptions/options/', '/api/v3/consumptions/verify/', '/api/v3/consumptions/activity/view/', '/api/v3/consumptions/activity/scan/'].includes(url.pathname)
   if (url.origin !== window.location.origin || (!url.pathname.startsWith('/api/v1/') && !versionedConsumption)) throw new Error('Ruta de API no autorizada')
   return url
 }

@@ -80,14 +80,17 @@ export default function ProductApp() {
     user?.role === 'TOURIST' ? user.id : undefined, path, stillCurrent, showPageError,
   )
 
+  const accountRefreshSequence = useRef(0)
   const refreshAccount = useCallback(async () => {
+    const sequence = ++accountRefreshSequence.current
     const version = currentSessionVersion(), identity = identityRef.current
     if (identity === null) return
     const account = await api<User>('/api/v1/auth/me/')
-    if (!stillCurrent(version, identity) || account.id !== identity) return
+    if (sequence !== accountRefreshSequence.current || !stillCurrent(version, identity) || account.id !== identity) return
     setUser(current => current?.email === account.email && current.role === account.role
       && current.email_verified === account.email_verified
       && current.commercial_consumptions_mode === account.commercial_consumptions_mode ? current : account)
+    return account
   }, [stillCurrent])
 
   async function resendVerification(account: User) {
@@ -319,7 +322,7 @@ export default function ProductApp() {
     if (path === '/tienda' || path === '/tienda/') return <ShopPage />
     if (path.startsWith('/tienda/')) return <ShopDetail slug={path.slice('/tienda/'.length).replace(/\/$/, '')} />
     if (path === '/beneficios') return <CatalogPage search={search} />
-    if (path.startsWith('/beneficios/')) return <BenefitDetail id={path.slice('/beneficios/'.length)} />
+    if (path.startsWith('/beneficios/')) return <BenefitDetail id={path.slice('/beneficios/'.length)} tourist={user?.role === "TOURIST"} />
     if (path === '/creditos-imagenes') return <CreditsPage />
     if (path === '/contacto' || path === '/contacto/') return <ContactPage settings={site.settings} />
     if (!authReady) return <main id="contenido" className="product-loading" role="status">Preparando tu viaje…</main>
@@ -373,7 +376,7 @@ export default function ProductApp() {
       refreshProfile()
       retry(user.id)
     }} />
-    if (path === '/consumo') return <ConsumePage key={`${user.id}:${renderedSessionVersion}`} context={qr.state} mode={user.commercial_consumptions_mode} command={visit} onReferenceDenied={qr.block} onDirect={() => qr.clear()} onComplete={result => {
+    if (path === '/consumo') return <ConsumePage key={`${user.id}:${renderedSessionVersion}`} context={qr.state} mode={user.commercial_consumptions_mode} refreshMode={refreshAccount} command={visit} onReferenceDenied={qr.block} onDirect={() => qr.clear()} onComplete={result => {
       const version = currentSessionVersion(), identity = user.id
       if (!stillCurrent(renderedSessionVersion, identity)) return
       if (result?.state === 'VALID' && window.location.pathname === '/consumo') {

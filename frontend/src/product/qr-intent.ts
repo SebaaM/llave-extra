@@ -7,6 +7,7 @@ function readFragmentAt(path: string) {
 
 export let referralToken: string | null = readFragmentAt('/referencia')
 export let consumptionToken: string | null = readFragmentAt('/consumo')
+export let consumptionEventKey: string | null = consumptionToken ? crypto.randomUUID() : null
 export let verifyToken: string | null = readFragmentAt('/verificar-email')
 export let resetToken: string | null = readFragmentAt('/restablecer-clave')
 
@@ -16,6 +17,7 @@ export function setReferralToken(value: string | null, notify = true) {
 }
 export function setConsumptionToken(value: string | null) {
   consumptionToken = value
+  consumptionEventKey = value ? crypto.randomUUID() : null
   if (value) window.dispatchEvent(new Event('llave:consumption-intent'))
 }
 export function captureQrIntent() {

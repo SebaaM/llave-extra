@@ -6,7 +6,12 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 from rest_framework.exceptions import APIException
 
-from accounts.demo_activity.activity import seed_customer, seed_payment, summary
+from accounts.demo_activity.activity import (
+    seed_benefit_activity,
+    seed_customer,
+    seed_payment,
+    summary,
+)
 from accounts.demo_activity.catalog import PREFIX, Credentials, bootstrap, email, identity
 from accounts.models import User
 from providers.models import DemoSeedState
@@ -49,6 +54,7 @@ class Command(BaseCommand):
                 raise CommandError("El administrador demo fue modificado; no se restablece automáticamente")
             for index in range(count):
                 seed_customer(credentials, index)
+                seed_benefit_activity(credentials, index)
                 seed_payment(index)
                 if (index + 1) % 50 == 0:
                     self.stdout.write(f"Clientes procesados: {index + 1}/{count}")

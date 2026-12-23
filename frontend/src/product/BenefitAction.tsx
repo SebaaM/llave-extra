@@ -70,6 +70,13 @@ function PrivateAction({ item, folderId, className, children, onDenied, onSelect
   }
 
   const benefit = detail && typeof detail === 'object' ? detail : null
+  const recorded = useRef(false)
+  useEffect(() => {
+    if (!open) recorded.current = false
+    if (!benefit || recorded.current) return
+    recorded.current = true
+    void api("/api/v3/consumptions/activity/view/", { method: "POST", body: { event_key: crypto.randomUUID(), benefit_id: benefit.id, folder_id: folderId } }).catch(() => {})
+  }, [benefit, folderId, open])
   const photo = benefit && (privateSelectionMedia(benefit.image_url, folderId, provider.id, id)
     ?? privateSelectionMedia(provider.image_url, folderId, provider.id))
   return <>

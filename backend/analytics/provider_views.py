@@ -20,8 +20,7 @@ from analytics.visit_series import (
     visit_series,
 )
 from commissions.models import CommissionState
-from consumptions.models import ConsumptionCase
-from credits.models import Consumption
+from consumptions.models import ConsumptionCase, VisitVerification
 from providers.access import owned_provider
 from providers.models import ProviderMembership
 
@@ -93,11 +92,11 @@ class ProviderVisitsAnalyticsView(PrivateProviderAnalyticsView):
             raise ValidationError({"detail": str(exc)}) from exc
 
         previous = preceding_period(period)
-        scoped_visits = exclude_activity_demo_tourists(Consumption.objects.filter(
+        scoped_visits = exclude_activity_demo_tourists(VisitVerification.objects.filter(
             provider_id=provider.pk,
             provider__demo=False,
-            state=Consumption.State.VALID,
-            benefit_demo=False,
+            annulled_at__isnull=True,
+            demo=False,
         ))
         visits = scoped_visits.filter(**period.datetime_filters())
         direct_visits = (

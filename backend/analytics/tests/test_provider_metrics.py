@@ -11,6 +11,7 @@ from accounts.models import User
 from accounts.security import issue_session
 from administration.models import AdminAudit
 from commissions.models import Commission, CommissionEvent, CommissionState
+from consumptions.models import VisitVerification
 from consumptions.tests.factories import legacy_credit
 from credits.models import Consumption
 from providers.models import Benefit, Provider, ProviderMembership
@@ -237,7 +238,7 @@ def test_report_counts_valid_direct_referred_and_null_benefit_while_excluding_de
     assert "example.test" not in str(response.data)
     consumption_queries = [
         query["sql"] for query in queries.captured_queries
-        if Consumption._meta.db_table.lower() in query["sql"].lower()
+        if VisitVerification._meta.db_table.lower() in query["sql"].lower()
     ]
     assert len(consumption_queries) == 1
 
@@ -304,7 +305,7 @@ def test_report_totals_and_benefits_share_one_postgres_snapshot(provider_account
         lowered_sql = sql.lower()
         if (
             not inserted
-            and Consumption._meta.db_table.lower() in lowered_sql
+            and VisitVerification._meta.db_table.lower() in lowered_sql
             and "count(" in lowered_sql
         ):
             inserted = True
@@ -364,7 +365,7 @@ def test_report_query_rechecks_current_membership_and_provider_role(
         lowered_sql = sql.lower()
         if (
             not mutation_applied
-            and Consumption._meta.db_table.lower() in lowered_sql
+            and VisitVerification._meta.db_table.lower() in lowered_sql
             and "count(" in lowered_sql
         ):
             mutation_applied = True

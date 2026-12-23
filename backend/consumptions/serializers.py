@@ -74,4 +74,5 @@ class VisitAnnulResponseSerializer(serializers.Serializer):
 
 class VisitConflictResponseSerializer(serializers.Serializer):
     detail = serializers.CharField(required=False)
+    commercial_mode = serializers.CharField(required=False)
     case_id = serializers.CharField(required=False)

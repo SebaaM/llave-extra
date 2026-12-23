@@ -5,6 +5,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
+from consumptions.tests.factories import legacy_credit
 from credits.models import Consumption
 from providers.models import Provider
 from referrals.models import CollaboratorProfile, FolderAccess
@@ -41,7 +42,7 @@ def test_summary_distinct_historical_clients_valid_attribution_and_no_join_multi
     ]):
         provider = Provider.objects.create(slug=f"summary-{index}", name=f"Local {index}")
         annulled = {"annulled_at": timezone.now(), "annulled_by": admin, "annul_reason": "Prueba"} if state == Consumption.State.ANNULLED else {}
-        Consumption.objects.create(tourist=tourists[0], provider=provider, collaborator=collaborator,
+        legacy_credit(tourist=tourists[0], provider=provider, collaborator=collaborator,
                                    award=100, rule_snapshot={}, state=state, **annulled)
     CollaboratorProfile.set_enabled(profile.pk, False)
     with django_assert_num_queries(3):

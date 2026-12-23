@@ -1,6 +1,8 @@
 from django.urls import path
 
-from .analytics import AdminFinanceAnalyticsView, AttributedVisitsView
+from consumptions.views import CommercialModeView
+
+from .analytics import AdminFinanceAnalyticsView, AttributedVisitsView, BenefitActivityView
 from .credit_settings import CreditEstimateView, CreditRetryView, CreditSettingsView
 from .dashboard import DashboardView
 from .home_proposals import AdminHomeProposalsView
@@ -36,6 +38,8 @@ from .views import (
 )
 
 urlpatterns = [
+    path("admin/analytics/benefit-activity/", BenefitActivityView.as_view(), name="admin-benefit-activity"),
+    path("admin/commercial-mode/", CommercialModeView.as_view(), name="admin-commercial-mode"),
     path("site-settings/", PublicSiteSettingsView.as_view(), name="site-settings"),
     path("admin/settings/general/", GeneralSettingsView.as_view(), name="admin-settings-general"),
     path("admin/settings/catalog/", CatalogSettingsView.as_view(), name="admin-settings-catalog"),

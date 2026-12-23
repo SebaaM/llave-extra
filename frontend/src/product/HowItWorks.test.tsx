@@ -25,7 +25,7 @@ describe('recorrido del Cliente', () => {
     expect(within(steps[0]).getByText(/QR de recomendaciones es opcional.*después de iniciar sesión.*no valida una visita/i)).toBeTruthy()
     expect(within(steps[1]).getByText(/QR y el PIN del negocio.*cuenta con email verificado/)).toBeTruthy()
     expect(within(steps[1]).getByText(/no necesitás una recomendación/i)).toBeTruthy()
-    expect(within(steps[2]).getByText(/Cada negocio suma una visita y acredita créditos una sola vez/)).toBeTruthy()
+    expect(within(steps[2]).getByText(/Cada negocio suma una visita a tu progreso y acredita créditos una sola vez/)).toBeTruthy()
     expect(within(steps[2]).getByText(/el canje aún no está habilitado/)).toBeTruthy()
     const shopLink = within(journey).getByRole('link', { name: 'Conocer la tienda' })
     expect(shopLink.getAttribute('href')).toBe('/tienda')
