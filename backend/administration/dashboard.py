@@ -1,5 +1,4 @@
 from django.conf import settings
-from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -8,6 +7,7 @@ from rest_framework.views import APIView
 
 from accounts.models import User
 from credits.models import AdjustmentCase, CreditPolicy
+from providers.catalog import catalog_benefits
 from providers.models import Benefit, CatalogConfig, Provider, Publication
 from referrals.models import CollaboratorProfile
 from shop.models import CancellationRequest, Order, Product, ShopSettings
@@ -58,17 +58,13 @@ class DashboardView(APIView):
 
     @extend_schema(responses=DashboardSerializer)
     def get(self, request):
-        today = timezone.localdate()
         catalog = CatalogConfig.objects.filter(pk=1).first() or CatalogConfig()
         credits = CreditPolicy.objects.filter(pk=1).first() or CreditPolicy()
         shop = ShopSettings.objects.filter(pk=1).first() or ShopSettings()
         counts = {
             "active_users": User.objects.filter(is_active=True).count(),
             "published_providers": Provider.objects.filter(status=Publication.PUBLISHED).count(),
-            "current_benefits": Benefit.objects.filter(status=Publication.PUBLISHED,
-                provider__status=Publication.PUBLISHED).filter(
-                Q(valid_from__isnull=True) | Q(valid_from__lte=today),
-                Q(valid_until__isnull=True) | Q(valid_until__gte=today)).count(),
+            "current_benefits": catalog_benefits().count(),
             "enabled_collaborators": CollaboratorProfile.objects.filter(enabled=True, user__is_active=True).count(),
         }
         queues = {

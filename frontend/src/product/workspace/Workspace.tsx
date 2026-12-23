@@ -18,7 +18,7 @@ export function Workspace({ user, path, notice, onResend }: { user: User; path: 
   const provider = user.role === 'PROVIDER'
   const base = workspaceHome(user)
   const thread = participantMessageRoute(path, user.role)
-  const links = provider ? [['', 'Resumen', '◫'], ['/negocio', 'Mi negocio', '⌂'], ['/beneficios', 'Mis beneficios', '✳'], ['/consumos-referidos', 'Consumos referidos', '◫'], ['/qr', 'QR y PIN', '▦'], ['/cuenta', 'Mi cuenta', '○']] : [['', 'Resumen', '◫'], ['/recomendaciones', 'Mis recomendaciones', '♡'], ['/catalogo', 'Explorar catálogo', '✳'], ['/comisiones', 'Mis comisiones', '◎'], ['/qr', 'Mi QR', '▦'], ['/cuenta', 'Mi cuenta', '○']]
+  const links = provider ? [['', 'Resumen', '◫'], ['/negocio', 'Mi negocio', '⌂'], ['/adhesion', 'Mi adhesión', '▤'], ['/beneficios', 'Mis beneficios', '✳'], ['/consumos-referidos', 'Consumos referidos', '◫'], ['/qr', 'QR y PIN', '▦'], ['/cuenta', 'Mi cuenta', '○']] : [['', 'Resumen', '◫'], ['/recomendaciones', 'Mis recomendaciones', '♡'], ['/catalogo', 'Explorar catálogo', '✳'], ['/comisiones', 'Mis comisiones', '◎'], ['/qr', 'Mi QR', '▦'], ['/cuenta', 'Mi cuenta', '○']]
   const selected = links.find(([suffix]) => `${base}${suffix}` === (thread?.base ?? path))
   const summary = selected?.[0] === ''
   const title = summary ? (provider ? 'Resultados del prestador' : 'Resultados del colaborador') : thread ? 'Mensajes de la comisión' : selected?.[1] ?? 'Sección no disponible'

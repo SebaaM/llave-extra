@@ -8,6 +8,8 @@ import { Dashboard } from './Dashboard'
 import { isDirectoryResource } from './directory'
 import { Commissions } from './Commissions'
 import { resourceByKey } from './data'
+import { ProviderMembershipPlans } from './ProviderMembershipPlans'
+import { ProviderMembershipDetail } from './ProviderMembershipDetail'
 import { FeaturedBenefitsPage } from './FeaturedBenefitsPage'
 import { FinanceAnalyticsPage } from './FinanceAnalyticsPage'
 import { HomeProposalsPage } from './HomeProposalsPage'
@@ -25,7 +27,7 @@ import './directory.css'
 import './benefit-editorial.css'
 import './management.css'
 
-const mainLinks = [['', 'Inicio', '⌂'], ['usuarios', 'Usuarios', '◉'], ['prestadores', 'Prestadores', '▣'], ['beneficios', 'Beneficios', '✳'], ['beneficios-destacados', 'Beneficios destacados', '★'], ['propuestas-inicio', 'Propuestas del inicio', '✳'], ['colaboradores', 'Colaboradores', '♡'], ['incorporar-cliente', 'Incorporar cliente a la red', '＋'], ['consumos', 'Consumos', '◫'], ['comisiones', 'Comisiones', '◎'], ['reglas-comisiones', 'Reglas de comisión', '▤'], ['billeteras', 'Billeteras', '▤'], ['ajustes', 'Ajustes de créditos', '↗'], ['productos', 'Productos', '◈'], ['categorias-tienda', 'Categorías de tienda', '▣'], ['pedidos', 'Pedidos', '▦'], ['cancelaciones', 'Cancelaciones', '⊘'], ['reglas-creditos', 'Reglas de créditos', '✦'], ['movimientos-stock', 'Movimientos de stock', '⇅'], ['operaciones-pago', 'Operaciones de pago', '◎'], ['actividad', 'Actividad', '◷'], ['configuracion', 'Configuración', '⚙'], ['cuenta', 'Mi cuenta', '○']] as const
+const mainLinks = [['', 'Inicio', '⌂'], ['usuarios', 'Usuarios', '◉'], ['prestadores', 'Prestadores', '▣'], ['planes-de-adhesion', 'Planes de adhesión', '▤'], ['beneficios', 'Beneficios', '✳'], ['beneficios-destacados', 'Beneficios destacados', '★'], ['propuestas-inicio', 'Propuestas del inicio', '✳'], ['colaboradores', 'Colaboradores', '♡'], ['incorporar-cliente', 'Incorporar cliente a la red', '＋'], ['consumos', 'Consumos', '◫'], ['comisiones', 'Comisiones', '◎'], ['reglas-comisiones', 'Reglas de comisión', '▤'], ['billeteras', 'Billeteras', '▤'], ['ajustes', 'Ajustes de créditos', '↗'], ['productos', 'Productos', '◈'], ['categorias-tienda', 'Categorías de tienda', '▣'], ['pedidos', 'Pedidos', '▦'], ['cancelaciones', 'Cancelaciones', '⊘'], ['reglas-creditos', 'Reglas de créditos', '✦'], ['movimientos-stock', 'Movimientos de stock', '⇅'], ['operaciones-pago', 'Operaciones de pago', '◎'], ['actividad', 'Actividad', '◷'], ['configuracion', 'Configuración', '⚙'], ['cuenta', 'Mi cuenta', '○']] as const
 const analyticsLink = ['analitica/visitas', 'Analítica de visitas', '◷'] as const
 const financeLink = ['analitica/actividad', 'Actividad financiera', '↗'] as const
 export function AdminWorkspace({ user, path, search }: { user: User; path: string; search: string }) {
@@ -79,6 +81,7 @@ export function AdminWorkspace({ user, path, search }: { user: User; path: strin
   else if (commissions) content = <Commissions section={section === 'comisiones' ? 'commissions' : 'commission-rules'} search={search}
     id={section === 'comisiones' && parts[1] !== 'avisos' ? parts[1] : undefined}
     tab={section === 'comisiones' ? parts[1] === 'avisos' ? 'avisos' : parts[2] : undefined} />
+  else if (section === 'planes-de-adhesion') content = parts[1] ? <ProviderMembershipDetail key={parts[1]} providerId={parts[1]} /> : <ProviderMembershipPlans />
   else if (section === 'beneficios-destacados') content = <FeaturedBenefitsPage search={search} />
   else if (routePath === 'propuestas-inicio') content = <HomeProposalsPage search={search} />
   else if (isAnalyticsRoute) content = <VisitAnalyticsPage search={search} />
@@ -119,7 +122,7 @@ export function AdminWorkspace({ user, path, search }: { user: User; path: strin
 
 const primaryRoutes: readonly string[] = ['', 'pedidos', 'productos', 'beneficios', 'comisiones']
 const navGroups: readonly { id: string; label: string; icon: string; routes: readonly string[] }[] = [
-  { id: 'red', label: 'Red y usuarios', icon: '◉', routes: ['usuarios', 'prestadores', 'colaboradores', 'incorporar-cliente'] },
+  { id: 'red', label: 'Red y usuarios', icon: '◉', routes: ['usuarios', 'prestadores', 'planes-de-adhesion', 'colaboradores', 'incorporar-cliente'] },
   { id: 'tienda', label: 'Tienda', icon: '▦', routes: ['categorias-tienda', 'movimientos-stock', 'cancelaciones', 'operaciones-pago'] },
   { id: 'creditos', label: 'Créditos y visitas', icon: '✦', routes: ['consumos', 'billeteras', 'ajustes', 'reglas-creditos', 'reglas-comisiones', 'analitica'] },
   { id: 'administracion', label: 'Administración', icon: '⚙', routes: ['actividad', 'configuracion'] },
