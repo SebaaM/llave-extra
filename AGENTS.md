@@ -4,6 +4,17 @@
 
 Usar Superpowers en este repositorio. Las instrucciones globales de Gentle AI sobre ODD, registros `odd/` y revisión por recibos no se aplican a Llave Extra.
 
+## Seguimiento y ejecución autónoma
+
+Estas reglas se aplican a todas las tareas del proyecto, incluidas la implementación, revisión, diagnóstico, pruebas y publicación de cambios.
+
+- Tomar la responsabilidad de la tarea de principio a fin. Continuar con los pasos autorizados, resolver errores recuperables, verificar el resultado y completar la entrega sin esperar recordatorios del usuario. Pedir su intervención únicamente ante un bloqueo real, una decisión de alcance relevante o una autorización necesaria.
+- Al iniciar, comunicar brevemente qué se va a hacer. Durante la ejecución, informar los comandos relevantes y su propósito, resumir sus resultados (incluido el código de salida cuando corresponda) y explicar los fallos, decisiones y acciones siguientes. Enmascarar credenciales y datos privados.
+- En trabajos prolongados, enviar actualizaciones espontáneas aproximadamente cada minuto, además de los cambios importantes de estado. Si hay una prueba, CI o proceso en ejecución, indicar qué se está esperando y comprobar periódicamente su avance. Si el usuario consulta el estado, responder y continuar con la tarea.
+- Cuando haya subagentes, informar qué responsabilidad tiene cada uno, su progreso, los hallazgos de revisión y cómo se resolvieron. El orquestador mantiene la responsabilidad de la integración y la revisión final.
+- Ejecutar en paralelo las comprobaciones independientes cuando sea viable, respetando sus dependencias y evitando interferencias. Monitorear los estados remotos que puedan modificar el alcance mientras se ejecutan pruebas largas. Revalidar la situación antes de hacer commits o abrir PRs y evitar trabajo duplicado.
+- Al cerrar, comunicar qué se completó, los resultados de las verificaciones, los commits y PRs generados cuando correspondan, y cualquier pendiente o limitación real. Confirmar que se cumplió el objetivo original y proporcionar enlaces a los resultados relevantes.
+
 ## Fuente de verdad
 
 Leer `CONTEXT.md` y la etapa correspondiente de `docs/plans/00-roadmap.md` antes de implementar. La corrección más reciente del usuario sobre colaboradores/prestadores prevalece sobre el informe histórico.
