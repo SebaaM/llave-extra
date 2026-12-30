@@ -151,7 +151,8 @@
 - [x] T1: configurar canales explícitos del Prestador y política administrativa de elegibilidad/tasa comercial, compatible con la tasa anterior.
 - [x] T2: preparar ficha comercial, migración histórica, contactos idempotentes y detalle privado de beneficio con entrada comercial desactivada.
 - [x] T6: registrar actividad comercial, informe de visitas y comercios, alerta de visitas adicionales y modo persistido monotónico.
-- [ ] Completar QA integrado en navegador, revisión independiente y corte operativo autorizado de T6 según el [plan](docs/superpowers/plans/2026-12-17-nuevo-circuito-consumos-comisiones.md).
+- [x] QA integrado en navegador, pruebas PostgreSQL y revisión independiente de T6 aprobadas. [Evidencia](docs/verification/29-metricas-circuito-t6.md).
+- [ ] Integrar PR #48 y #49, desplegar y autorizar el corte operativo según el [plan](docs/superpowers/plans/2026-12-17-nuevo-circuito-consumos-comisiones.md).
 
 
 - [x] T3: comisión sobre ficha comercial y declaración remota implementadas en preparación; mantener LEGACY hasta integración. T4 incorpora verificación física independiente.
@@ -163,3 +164,6 @@
 ## Seguimiento de comisiones comerciales (T5)
 
 En los nuevos consumos CONTACT con venta positiva, el Prestador indica la finalización (real o prevista) de la actividad y elige 48 horas, 7 días o el máximo administrativo vigente. Las opciones que superan el máximo quedan excluidas. La declaración conserva elección, días y versión de política. La aprobación positiva fija vencimiento según ese snapshot (48 horas transcurridas o días calendario en America/Argentina/Ushuaia). Una aprobación sin obligación no tiene vencimiento; los registros históricos conservan sus datos originales. La transferencia informa fecha/hora real y referencia externa. Un importe coincidente se presenta como Pagada · pendiente de confirmación; el Colaborador atribuido puede confirmar el informe vigente una sola vez, mediante versión e idempotencia. Administración conserva la conciliación externa. La conversación compartida intercala eventos automáticos y mensajes, usa cursor estable y omite consultas bancarias; las notas privadas y revelación administrativa conservan su ámbito. No se incorporaron archivos de comprobantes.
+
+- [x] T7: planes, períodos manuales, términos versionados, aceptación expresa y vigencia efectiva. QA integrada y revisión independiente final aprobadas. [Evidencia](docs/verification/30-adhesion-red-t7.md).
+- [ ] Definir los precios y términos definitivos y revisar el conjunto real de comercios antes de activar la exigencia.

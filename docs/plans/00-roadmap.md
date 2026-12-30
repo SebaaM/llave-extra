@@ -118,3 +118,5 @@ En los nuevos consumos CONTACT con venta positiva, el Prestador indica la finali
 ## T6 — Actividad y corte del nuevo circuito comercial
 
 Implementación del informe de actividad por período civil de Ushuaia y filtros de beneficio, negocio y Colaborador, migración de las lecturas de visitas a `VisitVerification` y alerta de visitas adicionales en Inicio. Las acreditaciones, hitos y saldos E4 siguen bajo la unicidad vitalicia. El modo efectivo LEGACY → ACTIVE ↔ PAUSED queda persistido y auditado; el despliegue y activación efectiva requieren compatibilidad del servidor, frontend y laboratorio revisado.
+
+T7 agrega la adhesión comercial independiente de ProviderMembership. La política de red exige cobertura por fechas locales y aceptación expresa de condiciones publicadas solo en modo exigido. El modo preparación permite gestionar el circuito antes del corte aprobado.

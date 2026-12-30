@@ -59,6 +59,7 @@ export function DirectoryDetail({ kind, id, data, search, editor, media, editing
 
   return <>
     <section className="admin-panel admin-directory-overview" aria-labelledby="directory-record-title">
+      {provider && <ProductLink href={`/gestion/planes-de-adhesion/${id}`}>Gestionar adhesión</ProductLink>}
       <div className="admin-directory-heading">
         <div>
           {user ? <DirectoryState value={data.is_active} positive="Cuenta activa" neutral="Cuenta inactiva" /> : provider

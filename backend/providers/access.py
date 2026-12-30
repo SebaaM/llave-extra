@@ -1,14 +1,12 @@
 from contextlib import contextmanager
 
-from django.db import models
-from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from accounts.models import User
 from referrals.access import active_folder_access, locked_folder_access
 from referrals.models import CollaboratorProfile
 
-from .models import Benefit, Provider, ProviderMembership, Publication
+from .models import Provider, ProviderMembership, Publication
 
 
 def selected_benefits(profile_id):
@@ -52,11 +50,9 @@ def visible_provider(user: User, profile_id, provider_id) -> Provider:
 
 
 def visible_benefits(provider: Provider):
-    today = timezone.localdate()
-    return Benefit.objects.filter(provider=provider, status=Publication.PUBLISHED).filter(
-        models.Q(valid_from__isnull=True) | models.Q(valid_from__lte=today),
-        models.Q(valid_until__isnull=True) | models.Q(valid_until__gte=today),
-    )
+    from .catalog import catalog_benefits
+
+    return catalog_benefits().filter(provider=provider)
 
 
 @contextmanager
@@ -64,7 +60,12 @@ def locked_provider_eligibility(user: User, profile_id, provider_id, *, benefit_
     """Lock the referred folder, then provider and current benefit; contacts derive the provider."""
     if profile_id is None:
         provider = Provider.objects.select_for_update().filter(pk=provider_id).first()
-        if provider is None or provider.status != Publication.PUBLISHED or not visible_benefits(provider).select_for_update().exists():
+        if provider is None or provider.status != Publication.PUBLISHED:
+            raise PermissionDenied("Prestador sin beneficio vigente")
+        benefits = visible_benefits(provider).select_for_update(of=("self",))
+        if benefit_id is not None:
+            benefits = benefits.filter(pk=benefit_id)
+        if not benefits.exists():
             raise PermissionDenied("Prestador sin beneficio vigente")
         yield None, provider
         return

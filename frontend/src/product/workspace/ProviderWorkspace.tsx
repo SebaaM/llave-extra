@@ -11,6 +11,7 @@ import { useCurrent, useResource } from './hooks'
 import { Empty, Feedback } from './UI'
 import { WorkspaceQR } from './WorkspaceQR'
 import { BenefitCommissionRate } from './BenefitCommissionRate'
+import { OwnEnrollment } from '../admin/ProviderMembershipPlans'
 import { OperationalDashboard } from './OperationalDashboard'
 
 export function ProviderWorkspace({ section }: { section: string }) {
@@ -35,6 +36,7 @@ export function ProviderWorkspace({ section }: { section: string }) {
     catch (failure) { if (current()) { setActionError(messageOf(failure)); if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403)) setDenied(true) } }
     finally { if (current()) setBusy('') }
   }
+  if (section === '/adhesion') return <OwnEnrollment key={provider.id} providerId={provider.id} />
   if (section === '/qr') return <WorkspaceQR kind="provider" credentialPath={`${providerPath(provider.id)}consumption-credential/`} />
   return <>
     <Feedback error={actionError} notice={notice} />

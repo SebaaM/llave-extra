@@ -10,7 +10,8 @@ class PrivateAPIHeadersMiddleware:
             response["Cache-Control"] = "no-store"
             response["Referrer-Policy"] = "no-referrer"
         if (request.path.startswith(("/api/v3/consumptions/", "/api/v1/admin/commercial-mode/",
-                                     "/api/v1/admin/analytics/benefit-activity/"))
+                                     "/api/v1/admin/analytics/benefit-activity/", "/api/v1/admin/network-",
+                                     "/api/v1/provider/network-enrollments/"))
                 or (request.resolver_match and request.resolver_match.url_name == "folder-benefit-detail")):
             response["Cache-Control"] = "private, no-store"
         return response

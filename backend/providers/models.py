@@ -232,7 +232,12 @@ class FolderBenefit(models.Model):
 
     def save(self, *args, **kwargs):
         with transaction.atomic():
-            self.lock_target(self.collaborator_id, self.benefit_id)
+            benefit = self.lock_target(self.collaborator_id, self.benefit_id)
+            if self._state.adding:
+                from memberships.policy import effective_network_enrollment
+
+                if not effective_network_enrollment(benefit.provider_id):
+                    raise ValidationError("El prestador no tiene adhesión vigente")
             self.clean()
             return super().save(*args, **kwargs)
 
